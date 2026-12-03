@@ -8,21 +8,21 @@
 .panel,
 .container {
   background: var(--bg-elevated);
-  border: 1px solid rgba(34, 211, 238, 0.3);
+  border: 1px solid var(--border-default);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(34, 211, 238, 0.1);
+  box-shadow: var(--shadow-lg);
   pointer-events: auto;
   display: flex;
   flex-direction: column;
-  animation: slideIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: slideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   width: 480px;
   max-height: 80vh;
   position: absolute;
 }
 
 @keyframes slideIn {
-  from { opacity: 0; transform: scale(0.95) translateY(-10px); }
+  from { opacity: 0; transform: scale(0.97) translateY(-6px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
@@ -40,11 +40,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 14px;
-  background: rgba(14, 14, 24, 0.8);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 9px 12px;
+  background: var(--bg-rail);
+  border-bottom: 1px solid var(--border-subtle);
   cursor: grab;
 }
+
 .header:active {
   cursor: grabbing;
 }
@@ -59,7 +60,10 @@
 }
 
 .icon {
-  font-size: 14px;
+  font-size: 13px;
+  color: var(--accent-bright);
+  display: inline-flex;
+  align-items: center;
 }
 
 .title {
@@ -73,19 +77,13 @@
 }
 
 .liveBadge {
-  background: var(--danger-neon);
-  color: white;
+  background: var(--danger-color);
+  color: #ffffff;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  letter-spacing: 0.5px;
-  animation: pulseLive 2s infinite;
-}
-
-@keyframes pulseLive {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  letter-spacing: 0.4px;
 }
 
 .actions {
@@ -101,8 +99,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   padding: 2px 8px;
   border-radius: 6px;
   margin-right: 4px;
@@ -110,13 +108,17 @@
 
 .volIcon {
   font-size: 11px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
 }
 
 .volSlider {
   width: 60px;
   height: 4px;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.15);
+  appearance: none;
+  background: var(--border-default);
   border-radius: 2px;
   outline: none;
   cursor: pointer;
@@ -127,7 +129,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--neon-color, #22d3ee);
+  background: var(--accent-primary);
   cursor: pointer;
 }
 
@@ -135,7 +137,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--neon-color, #22d3ee);
+  background: var(--accent-primary);
   border: none;
   cursor: pointer;
 }
@@ -147,9 +149,10 @@
   min-width: 28px;
 }
 
-.actionBtn, .closeBtn {
-  background: rgba(255, 255, 255, 0.05);
-  border: none;
+.actionBtn,
+.closeBtn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   width: 24px;
   height: 24px;
@@ -158,17 +161,20 @@
   justify-content: center;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  font-size: 11px;
 }
 
 .actionBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated-hover);
   color: var(--text-primary);
+  border-color: var(--border-default);
 }
 
 .closeBtn:hover {
-  background: rgba(244, 63, 94, 0.2);
-  color: var(--danger-neon);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-color);
 }
 
 .videoContainer {
@@ -176,7 +182,7 @@
   width: 100%;
   flex: 1;
   min-height: 0;
-  background: #000;
+  background: #000000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -201,24 +207,18 @@
 .sharingOverlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(12, 14, 18, 0.85);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: var(--text-primary);
+  color: #f3f4f6;
 }
 
 .sharingIcon {
-  font-size: 48px;
-  animation: pulseShare 2s infinite;
-}
-
-@keyframes pulseShare {
-  0% { transform: scale(0.9); opacity: 0.8; }
-  50% { transform: scale(1.1); opacity: 1; }
-  100% { transform: scale(0.9); opacity: 0.8; }
+  font-size: 38px;
+  color: var(--accent-bright);
 }
 
 .multiStreamSwitcher {
@@ -226,38 +226,37 @@
   align-items: center;
   gap: 4px;
   margin-left: 8px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-surface);
   padding: 2px 4px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle);
 }
 
 .streamPillBtn {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 2px 6px;
+  border-radius: 5px;
+  padding: 3px 8px;
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
 }
 
 .streamPillBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
 .streamPillBtnActive {
-  background: rgba(34, 211, 238, 0.2);
-  border-color: rgba(34, 211, 238, 0.5);
-  color: #22d3ee;
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.25);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
 }
 
 .multiStreamSwitcherBar {
@@ -265,8 +264,8 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  background: rgba(10, 11, 20, 0.95);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -278,7 +277,7 @@
 .switcherLabel {
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-muted, #9ca3af);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -292,6 +291,8 @@
 
 .pillIcon {
   font-size: 11px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .pillName {
@@ -305,6 +306,5 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #22d3ee;
-  box-shadow: 0 0 6px #22d3ee;
+  background: var(--accent-primary);
 }

@@ -10,11 +10,16 @@ export function getStoredTheme(): ThemeMode {
   return 'dark';
 }
 
-export function applyTheme(theme: ThemeMode) {
+let storageListenerRegistered = false;
+
+export function applyTheme(theme: ThemeMode, persist = true) {
   try {
     const effectiveTheme: ThemeMode = theme === 'light' ? 'light' : 'dark';
-    localStorage.setItem(THEME_KEY, effectiveTheme);
+    if (persist) {
+      localStorage.setItem(THEME_KEY, effectiveTheme);
+    }
     document.documentElement.setAttribute('data-theme', effectiveTheme);
+    document.documentElement.style.colorScheme = effectiveTheme;
     if (document.body) {
       document.body.setAttribute('data-theme', effectiveTheme);
     }
@@ -33,6 +38,14 @@ export function toggleTheme(): ThemeMode {
 
 export function initTheme(): ThemeMode {
   const current = getStoredTheme();
-  applyTheme(current);
+  applyTheme(current, false);
+  if (!storageListenerRegistered && typeof window !== 'undefined') {
+    storageListenerRegistered = true;
+    window.addEventListener('storage', (e: StorageEvent) => {
+      if (e.key === THEME_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+        applyTheme(e.newValue, false);
+      }
+    });
+  }
   return current;
 }

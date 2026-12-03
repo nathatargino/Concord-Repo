@@ -329,21 +329,21 @@ export const LobbyPage: React.FC = () => {
         {tab === 'home' && (
           <div className={styles.homeActions}>
             <button className={styles.primaryBtn} onClick={() => { setTab('servers-menu'); setError(''); }}>
-              <span className={styles.btnIcon}>🏠</span>
+              <span className={styles.btnIcon}><i className="fa-solid fa-server" /></span>
               <div className={styles.btnContent}>
                 <span className={styles.btnTitle}>Servidores</span>
                 <span className={styles.btnSub}>Links permanentes, múltiplos canais e membros</span>
               </div>
-              <span className={styles.btnArrow}>→</span>
+              <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
             </button>
 
             <button className={styles.secondaryBtn} onClick={() => { setTab('rooms-menu'); setError(''); }}>
-              <span className={styles.btnIcon}>⚡</span>
+              <span className={styles.btnIcon}><i className="fa-solid fa-bolt" /></span>
               <div className={styles.btnContent}>
                 <span className={styles.btnTitle}>Salas Temporárias</span>
                 <span className={styles.btnSub}>Chamada rápida com validade de 14 horas</span>
               </div>
-              <span className={styles.btnArrow}>→</span>
+              <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
             </button>
           </div>
         )}
@@ -352,10 +352,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'rooms-menu' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('home'); setError(''); }}>
-              ← Voltar ao início
+              <i className="fa-solid fa-arrow-left" /> Voltar ao início
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>⚡</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-bolt" /></div>
               <h2 className={styles.panelTitle}>Salas Temporárias</h2>
               <p className={styles.panelDesc}>
                 Crie ou entre em uma chamada rápida e segura com duração de 14h.
@@ -364,21 +364,21 @@ export const LobbyPage: React.FC = () => {
             
             <div className={styles.homeActions}>
               <button className={styles.primaryBtn} onClick={() => { setTab('create-room'); setError(''); }}>
-                <span className={styles.btnIcon}>✨</span>
+                <span className={styles.btnIcon}><i className="fa-solid fa-plus" /></span>
                 <div className={styles.btnContent}>
                   <span className={styles.btnTitle}>Criar Nova Sala</span>
                   <span className={styles.btnSub}>Gera link instantâneo de 14 horas</span>
                 </div>
-                <span className={styles.btnArrow}>→</span>
+                <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
               </button>
 
               <button className={styles.secondaryBtn} onClick={() => { setTab('join-room'); setError(''); setCode(''); }}>
-                <span className={styles.btnIcon}>🚀</span>
+                <span className={styles.btnIcon}><i className="fa-solid fa-arrow-right-to-bracket" /></span>
                 <div className={styles.btnContent}>
                   <span className={styles.btnTitle}>Entrar em uma Sala</span>
                   <span className={styles.btnSub}>Use um código de convite de 6 dígitos</span>
                 </div>
-                <span className={styles.btnArrow}>→</span>
+                <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
               </button>
             </div>
           </div>
@@ -388,10 +388,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'create-room' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('rooms-menu'); setError(''); }}>
-              ← Voltar
+              <i className="fa-solid fa-arrow-left" /> Voltar
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>✨</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-plus" /></div>
               <h2 className={styles.panelTitle}>Criar Sala Temporária</h2>
               <p className={styles.panelDesc}>
                 Uma sala de 14 horas será gerada. Você poderá convidar amigos compartilhando o código.
@@ -403,7 +403,7 @@ export const LobbyPage: React.FC = () => {
               onClick={handleCreateRoom}
               disabled={loading}
             >
-              {loading ? <span className={styles.spinner} /> : '✨ Criar Sala Agora'}
+              {loading ? <span className={styles.spinner} /> : <><i className="fa-solid fa-bolt" /> Criar Sala Agora</>}
             </button>
           </div>
         )}
@@ -412,10 +412,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'join-room' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('rooms-menu'); setError(''); setCode(''); }}>
-              ← Voltar
+              <i className="fa-solid fa-arrow-left" /> Voltar
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>🚀</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-arrow-right-to-bracket" /></div>
               <h2 className={styles.panelTitle}>Entrar em uma Sala</h2>
               <p className={styles.panelDesc}>
                 Digite o código compartilhado pelo criador da sala.
@@ -447,16 +447,16 @@ export const LobbyPage: React.FC = () => {
               onClick={handleJoinRoom}
               disabled={loading || !code.trim()}
             >
-              {loading ? <span className={styles.spinner} /> : '🚀 Entrar na Sala'}
+              {loading ? <span className={styles.spinner} /> : <><i className="fa-solid fa-arrow-right-to-bracket" /> Entrar na Sala</>}
             </button>
             
             {!(window as any).electron && code.trim().length >= 4 && (
               <a 
                 href={`concord://join?code=${code.trim().toUpperCase()}`}
-                className={styles.actionBtnSecondary}
-                style={{ marginTop: '10px', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '14px', borderRadius: '12px', fontSize: '1rem', fontWeight: 600, transition: 'all 0.2s ease' }}
+                className={styles.secondaryBtn}
+                style={{ marginTop: '6px', textDecoration: 'none', justifyContent: 'center', fontWeight: 600 }}
               >
-                💻 Abrir no App Desktop
+                <i className="fa-solid fa-desktop" /> Abrir no App Desktop
               </a>
             )}
           </div>
@@ -466,10 +466,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'servers-menu' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('home'); setError(''); }}>
-              ← Voltar ao início
+              <i className="fa-solid fa-arrow-left" /> Voltar ao início
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>🏠</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-server" /></div>
               <h2 className={styles.panelTitle}>Servidores</h2>
               <p className={styles.panelDesc}>
                 Espaços permanentes com múltiplos canais de chat, histórico salvo e membros.
@@ -478,30 +478,30 @@ export const LobbyPage: React.FC = () => {
             
             <div className={styles.homeActions}>
               <button className={styles.primaryBtn} onClick={() => { setTab('create-server'); setError(''); setLocalServerName(''); }}>
-                <span className={styles.btnIcon}>🛡️</span>
+                <span className={styles.btnIcon}><i className="fa-solid fa-shield-halved" /></span>
                 <div className={styles.btnContent}>
                   <span className={styles.btnTitle}>Criar Servidor</span>
                   <span className={styles.btnSub}>Gera link único que nunca expira</span>
                 </div>
-                <span className={styles.btnArrow}>→</span>
+                <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
               </button>
 
               <button className={styles.secondaryBtn} onClick={() => { setTab('join-server'); setError(''); setCode(''); }}>
-                <span className={styles.btnIcon}>🌐</span>
+                <span className={styles.btnIcon}><i className="fa-solid fa-globe" /></span>
                 <div className={styles.btnContent}>
                   <span className={styles.btnTitle}>Entrar em um Servidor</span>
                   <span className={styles.btnSub}>Digite o código ou link permanente</span>
                 </div>
-                <span className={styles.btnArrow}>→</span>
+                <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
               </button>
 
               <button className={styles.tertiaryBtn} onClick={() => { setTab('my-servers'); setError(''); loadSavedServers(); }}>
-                <span className={styles.btnIcon}>📜</span>
+                <span className={styles.btnIcon}><i className="fa-solid fa-list" /></span>
                 <div className={styles.btnContent}>
                   <span className={styles.btnTitle}>Meus Servidores</span>
                   <span className={styles.btnSub}>Servidores que você criou ou participa ({savedServers.length})</span>
                 </div>
-                <span className={styles.btnArrow}>→</span>
+                <span className={styles.btnArrow}><i className="fa-solid fa-arrow-right" /></span>
               </button>
             </div>
           </div>
@@ -511,10 +511,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'my-servers' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('servers-menu'); setError(''); }}>
-              ← Voltar
+              <i className="fa-solid fa-arrow-left" /> Voltar
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>📜</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-list" /></div>
               <h2 className={styles.panelTitle}>Meus Servidores</h2>
               <p className={styles.panelDesc}>
                 Seus servidores permanentes salvos. Clique em um para entrar.
@@ -547,14 +547,15 @@ export const LobbyPage: React.FC = () => {
                       <div className={styles.serverCardCode}>Código: {s.code}</div>
                     </div>
                     <span className={`${styles.serverRoleBadge} ${s.role === 'owner' ? styles.ownerBadge : styles.memberBadge}`}>
-                      {s.role === 'owner' ? '👑 Dono' : '👤 Membro'}
+                      <i className={s.role === 'owner' ? 'fa-solid fa-crown' : 'fa-solid fa-user'} />
+                      {s.role === 'owner' ? 'Dono' : 'Membro'}
                     </span>
                     <button 
                       className={styles.serverDeleteBtn} 
                       onClick={(e) => handleRemoveSavedServer(e, s.id)}
                       title="Remover da lista"
                     >
-                      ✕
+                      <i className="fa-solid fa-xmark" />
                     </button>
                   </div>
                 ))}
@@ -567,10 +568,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'create-server' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('servers-menu'); setError(''); }}>
-              ← Voltar
+              <i className="fa-solid fa-arrow-left" /> Voltar
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>🛡️</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-shield-halved" /></div>
               <h2 className={styles.panelTitle}>Criar Novo Servidor</h2>
               <p className={styles.panelDesc}>
                 Dê um nome exclusivo para o seu servidor permanente. Ele sempre estará ativo e disponível.
@@ -607,7 +608,7 @@ export const LobbyPage: React.FC = () => {
               onClick={handleCreateServer}
               disabled={loading || !localServerName.trim()}
             >
-              {loading ? <span className={styles.spinner} /> : '🛡️ Criar Servidor Permanente'}
+              {loading ? <span className={styles.spinner} /> : <><i className="fa-solid fa-shield-halved" /> Criar Servidor Permanente</>}
             </button>
           </div>
         )}
@@ -616,10 +617,10 @@ export const LobbyPage: React.FC = () => {
         {tab === 'join-server' && (
           <div className={styles.actionPanel}>
             <button className={styles.backBtn} onClick={() => { setTab('servers-menu'); setError(''); setCode(''); }}>
-              ← Voltar
+              <i className="fa-solid fa-arrow-left" /> Voltar
             </button>
             <div className={styles.panelHeader}>
-              <div className={styles.panelIconLarge}>🌐</div>
+              <div className={styles.panelIconLarge}><i className="fa-solid fa-globe" /></div>
               <h2 className={styles.panelTitle}>Entrar em um Servidor</h2>
               <p className={styles.panelDesc}>
                 Digite o código ou link permanente do servidor compartilhado com você.
@@ -651,16 +652,16 @@ export const LobbyPage: React.FC = () => {
               onClick={handleJoinRoom}
               disabled={loading || !code.trim()}
             >
-              {loading ? <span className={styles.spinner} /> : '🚪 Entrar no Servidor'}
+              {loading ? <span className={styles.spinner} /> : <><i className="fa-solid fa-arrow-right-to-bracket" /> Entrar no Servidor</>}
             </button>
 
             {!(window as any).electron && code.trim().length >= 4 && (
               <a 
                 href={`concord://join?code=${code.trim().toUpperCase()}`}
-                className={styles.actionBtnSecondary}
-                style={{ marginTop: '10px', textDecoration: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255, 255, 255, 0.05)', color: 'rgba(255, 255, 255, 0.8)', border: '1px solid rgba(255, 255, 255, 0.1)', padding: '14px', borderRadius: '12px', fontSize: '1rem', fontWeight: 600, transition: 'all 0.2s ease' }}
+                className={styles.secondaryBtn}
+                style={{ marginTop: '6px', textDecoration: 'none', justifyContent: 'center', fontWeight: 600 }}
               >
-                💻 Abrir no App Desktop
+                <i className="fa-solid fa-desktop" /> Abrir no App Desktop
               </a>
             )}
           </div>

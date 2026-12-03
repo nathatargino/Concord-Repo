@@ -1,19 +1,19 @@
 .panel {
-  background: var(--bg-elevated);
-  border-radius: 14px;
-  border: 1px solid rgba(34, 211, 238, 0.3);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(34, 211, 238, 0.1);
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  animation: fadeIn 0.3s ease-out;
+  animation: fadeIn 0.2s ease-out;
   flex-shrink: 0;
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -25,9 +25,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  background: rgba(14, 14, 24, 0.8);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 9px 12px;
+  background: var(--bg-surface-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .headerLeft {
@@ -37,37 +37,34 @@
 }
 
 .headerIcon {
-  font-size: 15px;
+  font-size: 13px;
+  color: var(--accent-bright);
+  display: inline-flex;
+  align-items: center;
 }
 
 .headerTitle {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
 .liveBadge {
-  background: var(--danger-neon, #f43f5e);
-  color: #fff;
+  background: var(--danger-color);
+  color: #ffffff;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  letter-spacing: 0.5px;
-  animation: pulseLive 2s infinite;
-}
-
-@keyframes pulseLive {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  letter-spacing: 0.4px;
 }
 
 .headerRight {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .viewerBadge {
@@ -75,14 +72,25 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgba(34, 211, 238, 0.12);
-  border: 1px solid rgba(34, 211, 238, 0.3);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
   border-radius: 6px;
   padding: 2px 6px;
-  color: #22D3EE;
+  color: var(--accent-bright);
   font-size: 11px;
   font-weight: 700;
   cursor: default;
+}
+
+.eyeIcon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+}
+
+.viewerCount {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .viewerBadge:hover .viewerTooltip {
@@ -96,24 +104,24 @@
   top: 100%;
   right: 0;
   margin-top: 6px;
-  background: #181824;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: var(--bg-popover);
+  border: 1px solid var(--border-default);
   border-radius: 8px;
   padding: 8px 12px;
   min-width: 140px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-md);
   z-index: 50;
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   pointer-events: none;
 }
 
 .tooltipTitle {
   font-size: 10px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
   font-weight: 700;
   display: block;
   margin-bottom: 4px;
@@ -121,13 +129,13 @@
 
 .viewerNameItem {
   font-size: 12px;
-  color: white;
+  color: var(--text-primary);
   padding: 2px 0;
 }
 
 .closeBtn {
-  background: rgba(255, 255, 255, 0.05);
-  border: none;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
   border-radius: 6px;
   width: 22px;
   height: 22px;
@@ -136,31 +144,33 @@
   justify-content: center;
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  font-size: 11px;
 }
 
 .closeBtn:hover {
-  background: rgba(244, 63, 94, 0.2);
-  color: var(--danger-neon, #f43f5e);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-color);
 }
 
 .videoWrapper {
   position: relative;
   width: 100%;
   height: 110px;
-  background: #050508;
+  background: var(--bg-media-stage);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .previewVideo {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  background: #000;
+  background: #000000;
   display: block;
 }
 
@@ -169,39 +179,32 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   text-align: center;
   padding: 8px;
 }
 
 .pulseIcon {
-  font-size: 22px;
-  animation: pulseShare 2s infinite;
-}
-
-@keyframes pulseShare {
-  0% { transform: scale(0.95); opacity: 0.8; }
-  50% { transform: scale(1.1); opacity: 1; }
-  100% { transform: scale(0.95); opacity: 0.8; }
+  font-size: 20px;
+  color: var(--accent-bright);
 }
 
 .placeholderTitle {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #f3f4f6;
 }
 
 .placeholderSubtitle {
-  font-size: 10px;
-  color: var(--text-muted);
-  opacity: 0.7;
+  font-size: 10.5px;
+  color: #94a3b8;
 }
 
 .footer {
   padding: 8px 12px;
   display: flex;
   gap: 8px;
-  background: rgba(14, 14, 24, 0.4);
+  background: var(--bg-surface-subtle);
 }
 
 .changeBtn {
@@ -209,23 +212,23 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(34, 211, 238, 0.12);
-  border: 1px solid rgba(34, 211, 238, 0.35);
-  color: #22d3ee;
-  font-size: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
 }
 
 .changeBtn:hover {
-  background: rgba(34, 211, 238, 0.25);
-  border-color: rgba(34, 211, 238, 0.6);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.2);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
 }
 
 .stopBtn {
@@ -233,30 +236,30 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.35);
-  color: var(--danger-neon, #f43f5e);
-  font-size: 11px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
 }
 
 .stopBtn:hover {
-  background: rgba(244, 63, 94, 0.25);
-  border-color: rgba(244, 63, 94, 0.6);
-  box-shadow: 0 0 12px rgba(244, 63, 94, 0.2);
+  background: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
 }
 
 /* ── Other Active Streams (Simultaneous Viewing) ── */
 .otherStreamsSection {
   padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.25);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--bg-surface-subtle);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -265,7 +268,7 @@
 .otherStreamsLabel {
   font-size: 10.5px;
   font-weight: 700;
-  color: #9ca3af;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -281,31 +284,33 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
-  font-size: 11px;
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   text-align: left;
 }
 
 .watchOtherBtn:hover {
-  background: rgba(124, 58, 237, 0.18);
-  border-color: rgba(124, 58, 237, 0.4);
-  color: #ffffff;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
 }
 
 .watchOtherBtnActive {
-  background: rgba(34, 211, 238, 0.15);
-  border-color: rgba(34, 211, 238, 0.4);
-  color: #22d3ee;
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-bright);
 }
 
 .watchOtherIcon {
   font-size: 12px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .watchOtherName {
@@ -314,5 +319,3 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-

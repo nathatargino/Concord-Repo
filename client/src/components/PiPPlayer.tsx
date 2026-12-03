@@ -126,9 +126,20 @@ export const PiPPlayer: React.FC = () => {
     }
   };
 
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
+
   // Movimentação dinâmica da janela através do mouse
   const handleDragMouseDown = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('button, input, a')) return;
+
+    dragCleanupRef.current?.();
 
     let startX = e.screenX;
     let startY = e.screenY;
@@ -143,13 +154,19 @@ export const PiPPlayer: React.FC = () => {
       }
     };
 
-    const onMouseUp = () => {
+    const cleanup = () => {
       window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mouseup', cleanup);
+      window.removeEventListener('blur', cleanup);
+      if (dragCleanupRef.current === cleanup) {
+        dragCleanupRef.current = null;
+      }
     };
 
+    dragCleanupRef.current = cleanup;
     window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mouseup', cleanup);
+    window.addEventListener('blur', cleanup);
   };
 
   const formatTime = (secs: number) => {
@@ -284,6 +301,15 @@ export const PiPPlayer: React.FC = () => {
     } else {
       loadPlayer();
     }
+
+    return () => {
+      if (playerRef.current) {
+        try {
+          playerRef.current.destroy();
+        } catch {}
+        playerRef.current = null;
+      }
+    };
   }, [videoId, injectPiPCSS, isStreaming]);
 
   const defaultTitle = isStreaming
@@ -298,14 +324,14 @@ export const PiPPlayer: React.FC = () => {
           <span className={styles.gripIcon}>⠿</span>
           <span className={styles.dragTitle}>{title || defaultTitle}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {isStreaming && (
             <button className={styles.restoreBtn} onClick={handleClose} title="Restaurar vídeo na janela principal">
-              ↙️
+              <i className="fa-solid fa-arrow-down-left-and-up-right-to-center" style={{ fontSize: '11px' }} />
             </button>
           )}
           <button className={styles.closeBtn} onClick={handleClose} title="Fechar PiP">
-            ✕
+            <i className="fa-solid fa-xmark" style={{ fontSize: '12px' }} />
           </button>
         </div>
       </div>

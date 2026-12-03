@@ -386,7 +386,7 @@ export const ServerRail: React.FC<ServerRailProps> = ({ onOpenProfile }) => {
                 <i className={`fa-solid fa-bell-slash ${styles.contextItemIcon}`} />
                 <span>Silenciar Servidor</span>
               </div>
-              <i className="fa-solid fa-chevron-right" style={{ fontSize: '10px', color: '#9ca3af' }} />
+              <i className="fa-solid fa-chevron-right" style={{ fontSize: '10px', color: 'var(--text-muted)' }} />
             </button>
 
             {muteSubmenuOpen && (

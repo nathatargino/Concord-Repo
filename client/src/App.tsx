@@ -1017,12 +1017,12 @@ export default function App() {
         position="bottom-center"
         toastOptions={{
           style: {
-            background: 'var(--bg-elevated, #1A1A28)',
-            color: 'var(--text-primary, #EEF0FF)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
+            background: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-default)',
             borderRadius: '10px',
-            fontSize: '14px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            fontSize: '13.5px',
+            boxShadow: 'var(--shadow-md)',
           },
           error: {
             style: {
@@ -1030,7 +1030,7 @@ export default function App() {
               color: '#ffffff',
               fontWeight: 600,
               border: '1px solid #b91c1c',
-              boxShadow: '0 8px 30px rgba(220, 38, 38, 0.5)',
+              boxShadow: 'var(--shadow-md)',
             },
             iconTheme: {
               primary: '#ffffff',

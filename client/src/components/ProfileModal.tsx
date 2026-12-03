@@ -1020,7 +1020,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                 <p className={styles.serverInfoLabel}>Identificador do Servidor</p>
                 <p className={styles.serverInfoCode} onClick={handleCopyCode} title="Clique para copiar">
                   <span>{room.code}</span>
-                  <i className="fa-solid fa-copy" style={{ fontSize: '11px', color: '#9ca3af' }}></i>
+                  <i className="fa-solid fa-copy" style={{ fontSize: '11px', color: 'var(--text-muted)' }}></i>
                 </p>
               </div>
               <span className={styles.serverBadge}>
@@ -1166,20 +1166,20 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <i 
                     className={`fa-solid ${inviteCopied ? 'fa-check' : 'fa-link'}`} 
                     style={{ 
-                      color: inviteCopied ? '#10b981' : '#7c5cff',
+                      color: inviteCopied ? 'var(--success-color)' : 'var(--accent-primary)',
                       transition: 'all 0.2s ease',
-                      transform: inviteCopied ? 'scale(1.15)' : 'scale(1)'
+                      transform: inviteCopied ? 'scale(1.1)' : 'scale(1)'
                     }}
                   />
-                  <span style={{ color: inviteCopied ? '#10b981' : undefined, fontWeight: inviteCopied ? 600 : undefined }}>
-                    {inviteCopied ? 'Convite Copiado! ✓' : 'Convidar Amigos'}
+                  <span style={{ color: inviteCopied ? 'var(--success-text)' : undefined, fontWeight: inviteCopied ? 600 : undefined }}>
+                    {inviteCopied ? 'Convite Copiado!' : 'Convidar Amigos'}
                   </span>
                 </span>
                 <i 
                   className={`fa-solid ${inviteCopied ? 'fa-circle-check' : 'fa-chevron-right'}`} 
                   style={{ 
                     fontSize: '11px', 
-                    color: inviteCopied ? '#10b981' : '#6b7280',
+                    color: inviteCopied ? 'var(--success-color)' : 'var(--text-muted)',
                     transition: 'all 0.2s ease'
                   }} 
                 />
@@ -1192,10 +1192,10 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                 className={styles.actionBtn}
               >
                 <span className={styles.actionBtnContent}>
-                  <i className="fa-solid fa-house" style={{ color: '#9ca3af' }}></i>
+                  <i className="fa-solid fa-house" style={{ color: 'var(--text-muted)' }}></i>
                   <span>Voltar ao Menu</span>
                 </span>
-                <i className="fa-solid fa-chevron-right" style={{ fontSize: '11px', color: '#6b7280' }}></i>
+                <i className="fa-solid fa-chevron-right" style={{ fontSize: '11px', color: 'var(--text-faint)' }}></i>
               </button>
 
               {/* Sair do Servidor */}
@@ -1515,7 +1515,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
             <div className={styles.noiseSection}>
               <div className={styles.sectionHeader}>
                 <label className={styles.label} style={{ margin: 0 }}>
-                  <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#7c5cff', marginRight: '6px' }} />
+                  <i className="fa-solid fa-wand-magic-sparkles" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                   Supressão de Ruído
                 </label>
                 <span className={styles.sectionHelp}>
@@ -1613,7 +1613,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={styles.manualSensitivityWrapper}>
                     <div className={styles.sliderHeader}>
                       <span className={styles.sliderLabel}>
-                        <i className="fa-solid fa-sliders" style={{ color: '#7c5cff', marginRight: '6px' }} />
+                        <i className="fa-solid fa-sliders" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                         Limiar de Sensibilidade
                       </span>
                       <span className={styles.sliderValue}>{noiseGateThreshold} dB</span>
@@ -1641,7 +1641,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               <div className={styles.keybindHeaderRow}>
                 <div>
                   <label className={styles.label} style={{ margin: 0 }}>
-                    <i className="fa-solid fa-keyboard" style={{ color: '#22d3ee', marginRight: '6px' }} />
+                    <i className="fa-solid fa-keyboard" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                     Teclas de Atalho (Keybinds Globais em Jogos)
                   </label>
                   <span className={styles.sectionHelp}>
@@ -1664,7 +1664,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={`${styles.keybindItem} ${recordingKeybind === 'mic' ? styles.keybindItemRecording : ''}`}>
                     <div className={styles.keybindInfo}>
                       <div className={styles.keybindTitle}>
-                        <i className="fa-solid fa-microphone-slash" style={{ color: '#f43f5e' }} />
+                        <i className="fa-solid fa-microphone-slash" style={{ color: 'var(--danger-color)' }} />
                         <span>Mutar / Desmutar Microfone</span>
                       </div>
                       <span className={styles.keybindDesc}>
@@ -1691,7 +1691,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={`${styles.keybindItem} ${recordingKeybind === 'deafen' ? styles.keybindItemRecording : ''}`}>
                     <div className={styles.keybindInfo}>
                       <div className={styles.keybindTitle}>
-                        <i className="fa-solid fa-volume-xmark" style={{ color: '#a855f7' }} />
+                        <i className="fa-solid fa-volume-xmark" style={{ color: 'var(--warning-color)' }} />
                         <span>Ensurdecer / Mutar Áudio da Call</span>
                       </div>
                       <span className={styles.keybindDesc}>
@@ -1733,7 +1733,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
             <div className={styles.screenQualitySection}>
               <div className={styles.sectionHeader}>
                 <label className={styles.label} style={{ margin: 0 }}>
-                  <i className="fa-solid fa-desktop" style={{ color: '#38bdf8', marginRight: '6px' }} />
+                  <i className="fa-solid fa-desktop" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                   Qualidade Padrão de Transmissão de Tela
                 </label>
                 <span className={styles.sectionHelp}>

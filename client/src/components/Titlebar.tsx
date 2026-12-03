@@ -9,13 +9,18 @@ export function Titlebar() {
 
     useEffect(() => {
         if (!isElectron) {
+            let attempts = 0;
             const check = () => {
+                attempts += 1;
                 if (typeof window !== 'undefined' && (/electron/i.test(navigator.userAgent) || !!(window as any).electron)) {
                     setIsElectron(true);
+                    clearInterval(interval);
+                } else if (attempts >= 20) {
+                    clearInterval(interval);
                 }
             };
-            check();
             const interval = setInterval(check, 100);
+            check();
             return () => clearInterval(interval);
         }
     }, [isElectron]);

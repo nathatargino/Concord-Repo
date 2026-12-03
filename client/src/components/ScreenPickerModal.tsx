@@ -163,7 +163,9 @@ export const ScreenPickerModal: React.FC<ScreenPickerModalProps> = ({
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.titleArea}>
-            <span className={styles.headerIcon}>🖥️</span>
+            <span className={styles.headerIcon}>
+              <i className="fa-solid fa-desktop" />
+            </span>
             <h2 className={styles.headerTitle}>Compartilhar Tela</h2>
           </div>
           <button
@@ -172,7 +174,7 @@ export const ScreenPickerModal: React.FC<ScreenPickerModalProps> = ({
             aria-label="Fechar"
             title="Fechar (Esc)"
           >
-            ✕
+            <i className="fa-solid fa-xmark" />
           </button>
         </div>
 
@@ -210,12 +212,16 @@ export const ScreenPickerModal: React.FC<ScreenPickerModalProps> = ({
         <div className={styles.content}>
           {loading ? (
             <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>⏳</div>
+              <div className={styles.emptyIcon}>
+                <i className="fa-solid fa-spinner fa-spin" />
+              </div>
               <p>Carregando telas e janelas disponíveis...</p>
             </div>
           ) : displayedSources.length === 0 ? (
             <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>🔍</div>
+              <div className={styles.emptyIcon}>
+                <i className="fa-solid fa-magnifying-glass" />
+              </div>
               <p>Nenhuma {activeTab === 'screens' ? 'tela' : 'janela'} encontrada</p>
             </div>
           ) : (
@@ -239,11 +245,13 @@ export const ScreenPickerModal: React.FC<ScreenPickerModalProps> = ({
                         />
                       ) : (
                         <div className={styles.noThumbnail}>
-                          {source.isScreen ? '🖥️' : '🪟'}
+                          <i className={source.isScreen ? 'fa-solid fa-desktop' : 'fa-regular fa-window-maximize'} />
                         </div>
                       )}
                       {isSelected && (
-                        <div className={styles.selectedIndicator}>✓</div>
+                        <div className={styles.selectedIndicator}>
+                          <i className="fa-solid fa-check" />
+                        </div>
                       )}
                     </div>
                     <div className={styles.cardInfo}>
@@ -254,7 +262,10 @@ export const ScreenPickerModal: React.FC<ScreenPickerModalProps> = ({
                           className={styles.appIcon}
                         />
                       ) : (
-                        <span>{source.isScreen ? '🖥️' : '🪟'}</span>
+                        <i
+                          className={source.isScreen ? 'fa-solid fa-desktop' : 'fa-regular fa-window-maximize'}
+                          style={{ color: 'var(--text-muted)', fontSize: '13px' }}
+                        />
                       )}
                       <span className={styles.sourceName}>{source.name}</span>
                     </div>

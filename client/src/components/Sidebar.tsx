@@ -779,8 +779,8 @@ export const Sidebar: React.FC<Props> = ({
                   style={{ objectFit: 'contain', padding: '2px', background: 'transparent' }} 
                 />
               ) : (
-                <div className={styles.serverAvatarFallback} style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}>
-                  <i className="fa-solid fa-compass" style={{ fontSize: '16px', color: '#fff' }} />
+                <div className={styles.serverAvatarFallback}>
+                  <i className="fa-solid fa-compass" style={{ fontSize: '15px' }} />
                 </div>
               )}
               <span className={styles.serverOnlineBadge} />
@@ -788,7 +788,7 @@ export const Sidebar: React.FC<Props> = ({
             <div className={styles.serverInfo}>
               <h1 className={styles.serverTitle}>
                 <span>Hub Concord</span>
-                <i className="fa-solid fa-compass" style={{ color: '#7c5cff', fontSize: '12px' }} />
+                <i className="fa-solid fa-compass" style={{ color: 'var(--text-muted)', fontSize: '12px' }} />
               </h1>
               <p className={styles.serverSubtitle}>Início & Salas Rápidas</p>
             </div>
@@ -815,7 +815,7 @@ export const Sidebar: React.FC<Props> = ({
             <div className={styles.serverInfo}>
               <h1 className={styles.serverTitle} title={room?.name || serverName || 'Concord'}>
                 <span>{room?.name || serverName || 'Concord'}</span>
-                <i className="fa-solid fa-circle-check" style={{ color: '#7c5cff', fontSize: '12px' }} />
+                <i className="fa-solid fa-circle-check" style={{ color: 'var(--accent-bright)', fontSize: '12px' }} />
               </h1>
               <p className={styles.serverSubtitle}>
                 {users.length} {users.length === 1 ? 'Membro' : 'Membros'} • {voiceUsers.length} na call
@@ -851,7 +851,7 @@ export const Sidebar: React.FC<Props> = ({
                   }}
                 >
                   <span className={styles.channelItemLeft}>
-                    <i className="fa-solid fa-house" style={{ color: '#7c5cff' }} />
+                    <i className="fa-solid fa-house" style={{ color: 'var(--accent-bright)' }} />
                     <span className={styles.channelName}>Central de Início</span>
                   </span>
                 </button>
@@ -865,7 +865,7 @@ export const Sidebar: React.FC<Props> = ({
                   }}
                 >
                   <span className={styles.channelItemLeft}>
-                    <i className="fa-solid fa-user-group" style={{ color: '#818cf8' }} />
+                    <i className="fa-solid fa-user-group" style={{ color: 'var(--accent-bright)' }} />
                     <span className={styles.channelName}>Amigos</span>
                   </span>
                   {friends.filter(f => f.status === 'pending').length > 0 && (
@@ -880,7 +880,7 @@ export const Sidebar: React.FC<Props> = ({
                   onClick={() => setCreateRoomPromptOpen(true)}
                 >
                   <span className={styles.channelItemLeft}>
-                    <i className="fa-solid fa-bolt" style={{ color: '#10b981' }} />
+                    <i className="fa-solid fa-bolt" style={{ color: 'var(--success-color)' }} />
                     <span className={styles.channelName}>Criar Sala (14h)</span>
                   </span>
                 </button>
@@ -890,7 +890,7 @@ export const Sidebar: React.FC<Props> = ({
                   onClick={() => openActionModal('create-server')}
                 >
                   <span className={styles.channelItemLeft}>
-                    <i className="fa-solid fa-plus-circle" style={{ color: '#a78bfa' }} />
+                    <i className="fa-solid fa-plus-circle" style={{ color: 'var(--accent-bright)' }} />
                     <span className={styles.channelName}>Criar Servidor</span>
                   </span>
                 </button>
@@ -901,14 +901,14 @@ export const Sidebar: React.FC<Props> = ({
             <section className={styles.section}>
               <div className={styles.sectionLabel}>
                 <div className={styles.sectionLabelLeft}>
-                  <i className="fa-solid fa-clock" style={{ fontSize: '11px', color: '#fbbf24' }} />
+                  <i className="fa-solid fa-clock" style={{ fontSize: '11px', color: 'var(--warning-color)' }} />
                   <span>Salas Ativas (14h)</span>
                 </div>
                 {recentRooms.length > 0 && <span className={styles.badgeCount}>{recentRooms.length}</span>}
               </div>
               <div className={styles.channelList}>
                 {recentRooms.length === 0 ? (
-                  <div style={{ padding: '12px 8px', fontSize: '12px', color: '#6b7280', textAlign: 'center' }}>
+                  <div style={{ padding: '12px 8px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
                     Nenhuma sala ativa
                   </div>
                 ) : (
@@ -924,10 +924,10 @@ export const Sidebar: React.FC<Props> = ({
                         title={`Entrar na sala #${r.code}`}
                       >
                         <span className={styles.channelItemLeft}>
-                          <i className="fa-solid fa-door-open" style={{ color: '#fbbf24' }} />
+                          <i className="fa-solid fa-door-open" style={{ color: 'var(--warning-color)' }} />
                           <span className={styles.channelName}>{r.name}</span>
                         </span>
-                        <span style={{ fontSize: '10px', color: '#fbbf24', marginLeft: 'auto', fontWeight: 600 }}>
+                        <span style={{ fontSize: '10px', color: 'var(--warning-color)', marginLeft: 'auto', fontWeight: 600 }}>
                           {formatRoomTimeRemaining(r.expiresAt).replace(' restantes', '')}
                         </span>
                       </button>
@@ -972,14 +972,14 @@ export const Sidebar: React.FC<Props> = ({
             <section className={styles.section}>
               <div className={styles.sectionLabel}>
                 <div className={styles.sectionLabelLeft}>
-                  <i className="fa-solid fa-message" style={{ fontSize: '11px', color: '#818cf8' }} />
+                  <i className="fa-solid fa-message" style={{ fontSize: '11px', color: 'var(--accent-bright)' }} />
                   <span>Mensagens Diretas</span>
                 </div>
                 {directChats.length > 0 && <span className={styles.badgeCount}>{directChats.length}</span>}
               </div>
               <div className={styles.channelList}>
                 {directChats.length === 0 ? (
-                  <div style={{ padding: '10px 8px', fontSize: '12px', color: '#6b7280', textAlign: 'center' }}>
+                  <div style={{ padding: '10px 8px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
                     Nenhuma conversa iniciada
                   </div>
                 ) : (
@@ -1014,7 +1014,7 @@ export const Sidebar: React.FC<Props> = ({
                               {partnerAvatar ? (
                                 <img src={partnerAvatar} alt={partnerName} style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover' }} />
                               ) : (
-                                <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#6366f1', color: '#fff', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+                                <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', color: 'var(--text-primary)', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
                                   {partnerName.slice(0, 2).toUpperCase()}
                                 </div>
                               )}
@@ -1024,7 +1024,7 @@ export const Sidebar: React.FC<Props> = ({
                           {isMuted && (
                             <i
                               className="fa-solid fa-bell-slash"
-                              style={{ fontSize: '11px', color: '#9ca3af', marginLeft: 'auto', opacity: 0.8 }}
+                              style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: 'auto', opacity: 0.85 }}
                               title="Notificações silenciadas"
                             />
                           )}
@@ -1078,7 +1078,7 @@ export const Sidebar: React.FC<Props> = ({
                     }}
                   >
                     <span className={styles.channelItemLeft}>
-                      <i className="fa-solid fa-hashtag" style={{ color: isActive ? '#7c5cff' : '#6b7280' }} />
+                      <i className="fa-solid fa-hashtag" style={{ color: isActive ? 'var(--accent-bright)' : 'var(--text-faint)' }} />
                       <span className={styles.channelName}>{channel.name}</span>
                     </span>
                     {unreadCount > 0 && (
@@ -1154,7 +1154,7 @@ export const Sidebar: React.FC<Props> = ({
               }}
             >
               <span className={styles.voiceChannelLeft}>
-                <i className="fa-solid fa-volume-high" style={{ color: inVoice ? '#7c5cff' : '#10b981' }} />
+                <i className="fa-solid fa-volume-high" style={{ color: inVoice ? 'var(--success-color)' : 'var(--text-muted)' }} />
                 <span>Call Geral</span>
               </span>
               <span className={styles.voiceCountBadge}>{voiceUsers.length}</span>
@@ -1336,9 +1336,9 @@ export const Sidebar: React.FC<Props> = ({
                         <span 
                           className={styles.userRoleBadge} 
                           style={{
-                            borderColor: member.customRole.color || '#7c5cff',
-                            color: member.customRole.color || '#a78bfa',
-                            background: `${member.customRole.color || '#7c5cff'}22`,
+                            borderColor: member.customRole.color || '#d97706',
+                            color: member.customRole.color || '#e5a93c',
+                            background: `${member.customRole.color || '#d97706'}1f`,
                           }}
                           title={`Cargo: ${member.customRole.name}`}
                         >
@@ -1633,7 +1633,7 @@ export const Sidebar: React.FC<Props> = ({
                     {editLogoUrl ? (
                       <img src={editLogoUrl} alt="Prévia" />
                     ) : (
-                      <span>🛡️</span>
+                      <i className="fa-solid fa-shield-halved" style={{ fontSize: '24px', color: 'var(--accent-bright)' }} />
                     )}
                   </div>
                   <div>
@@ -1649,7 +1649,8 @@ export const Sidebar: React.FC<Props> = ({
                       className={styles.uploadLogoBtn}
                       onClick={() => logoInputRef.current?.click()}
                     >
-                      📁 Escolher Imagem
+                      <i className="fa-solid fa-folder-open" style={{ marginRight: 6 }} />
+                      Escolher Imagem
                     </button>
                   </div>
                 </div>
@@ -1672,7 +1673,8 @@ export const Sidebar: React.FC<Props> = ({
                 />
                 {!isOwner && (
                   <span className={styles.disabledNotice}>
-                    🔒 Apenas o Dono do servidor pode alterar o nome.
+                    <i className="fa-solid fa-lock" style={{ marginRight: 5 }} />
+                    Apenas o Dono do servidor pode alterar o nome.
                   </span>
                 )}
               </div>
@@ -1710,7 +1712,13 @@ export const Sidebar: React.FC<Props> = ({
           <div className={styles.contextMenuHeader}>
             <span>{targetDisplayName}</span>
             <span className={styles.contextMenuUserTag}>
-              {isTargetOwner ? '👑 Dono' : isTargetSubOwner ? '🛡 Sub Dono' : '👤 Membro'}
+              {isTargetOwner ? (
+                <><i className="fa-solid fa-crown" style={{ marginRight: 4, color: 'var(--warning-color)' }} />Dono</>
+              ) : isTargetSubOwner ? (
+                <><i className="fa-solid fa-shield-halved" style={{ marginRight: 4, color: 'var(--accent-bright)' }} />Sub Dono</>
+              ) : (
+                <><i className="fa-solid fa-user" style={{ marginRight: 4 }} />Membro</>
+              )}
             </span>
           </div>
 
@@ -1734,7 +1742,7 @@ export const Sidebar: React.FC<Props> = ({
               setContextMenu(null);
             }}
           >
-            <i className="fa-solid fa-id-card" style={{ width: 14, color: '#7c5cff' }} />
+            <i className="fa-solid fa-id-card" style={{ width: 14, color: 'var(--accent-bright)' }} />
             Ver Perfil
           </button>
 
@@ -1774,7 +1782,7 @@ export const Sidebar: React.FC<Props> = ({
                   }
                 }}
               >
-                <i className="fa-solid fa-message" style={{ width: 14, color: '#38bdf8' }} />
+                <i className="fa-solid fa-message" style={{ width: 14, color: 'var(--text-muted)' }} />
                 Mensagem Direta
               </button>
             );
@@ -1926,7 +1934,7 @@ export const Sidebar: React.FC<Props> = ({
               max="200" 
               value={userVolumes[contextMenu.targetId] ?? 100}
               onChange={(e) => setUserVolume(contextMenu.targetId, Number(e.target.value))}
-              style={{ width: '100%', accentColor: '#7c5cff' }}
+              style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
             />
           </div>
 
@@ -1957,7 +1965,7 @@ export const Sidebar: React.FC<Props> = ({
                     setContextMenu(null);
                   }}
                 >
-                  <i className="fa-solid fa-shield" style={{ width: 14, color: '#7c5cff' }} />
+                  <i className="fa-solid fa-shield" style={{ width: 14, color: 'var(--accent-bright)' }} />
                   Promover a Sub Dono
                 </button>
               ) : (
@@ -2275,9 +2283,9 @@ const UserCard: React.FC<UserCardProps> = ({
               <span
                 className={styles.userRoleBadge}
                 style={{
-                  borderColor: customRole.color || '#7c5cff',
-                  color: customRole.color || '#a78bfa',
-                  background: `${customRole.color || '#7c5cff'}22`,
+                  borderColor: customRole.color || '#d97706',
+                  color: customRole.color || '#e5a93c',
+                  background: `${customRole.color || '#d97706'}1f`,
                 }}
                 title={`Cargo: ${customRole.name}`}
               >

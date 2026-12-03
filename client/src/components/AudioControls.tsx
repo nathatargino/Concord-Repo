@@ -62,6 +62,12 @@ export const AudioControls: React.FC<Props> = ({ onUnlockAudio }) => {
       <div
         className={`${styles.header} ${!isOpen ? styles.headerCollapsed : ''}`}
         onClick={toggleDropdown}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleDropdown();
+          }
+        }}
         role="button"
         tabIndex={0}
         title={isOpen ? 'Recolher Controle de Áudio' : 'Expandir Controle de Áudio'}
@@ -102,7 +108,7 @@ export const AudioControls: React.FC<Props> = ({ onUnlockAudio }) => {
             >
               <i
                 className={`fa-solid ${micMuted ? 'fa-microphone-slash' : 'fa-microphone'}`}
-                style={{ color: micMuted ? '#f43f5e' : '#10b981' }}
+                style={{ color: micMuted ? 'var(--danger-color)' : 'var(--success-color)' }}
               ></i>
               <span>{micMuted ? 'Mic Off' : 'Mic On'}</span>
             </button>
@@ -115,18 +121,18 @@ export const AudioControls: React.FC<Props> = ({ onUnlockAudio }) => {
             >
               <i
                 className={`fa-solid ${callMuted ? 'fa-phone-slash' : 'fa-phone'}`}
-                style={{ color: callMuted ? '#f43f5e' : '#10b981' }}
+                style={{ color: callMuted ? 'var(--danger-color)' : 'var(--success-color)' }}
               ></i>
               <span>{callMuted ? 'Call Off' : 'Call On'}</span>
             </button>
           </div>
 
-      {/* Volume Sliders matching prototype */}
+      {/* Volume Sliders */}
       <div className={styles.slidersList}>
         <div className={styles.sliderGroup}>
           <div className={styles.sliderHeader}>
             <span className={styles.sliderLabel}>
-              <i className="fa-solid fa-microphone" style={{ color: '#7c5cff' }}></i>
+              <i className="fa-solid fa-microphone" style={{ color: 'var(--text-muted)' }}></i>
               Microfone
             </span>
             <span className={styles.sliderValue}>{micVol}%</span>
@@ -145,7 +151,7 @@ export const AudioControls: React.FC<Props> = ({ onUnlockAudio }) => {
         <div className={styles.sliderGroup}>
           <div className={styles.sliderHeader}>
             <span className={styles.sliderLabel}>
-              <i className="fa-solid fa-users" style={{ color: '#7c5cff' }}></i>
+              <i className="fa-solid fa-users" style={{ color: 'var(--text-muted)' }}></i>
               Voz dos Usuários
             </span>
             <span className={styles.sliderValue}>{remoteVol}%</span>
@@ -164,7 +170,7 @@ export const AudioControls: React.FC<Props> = ({ onUnlockAudio }) => {
         <div className={styles.sliderGroup}>
           <div className={styles.sliderHeader}>
             <span className={styles.sliderLabel}>
-              <i className="fa-solid fa-tv" style={{ color: '#a78bfa' }}></i>
+              <i className="fa-solid fa-tv" style={{ color: 'var(--text-muted)' }}></i>
               Streaming
             </span>
             <span className={styles.sliderValue}>{ytVol}%</span>

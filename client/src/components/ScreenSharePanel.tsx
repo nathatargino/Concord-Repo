@@ -189,7 +189,9 @@ export const ScreenSharePanel: React.FC<Props> = ({
         >
           <div className={`${styles.header} drag-handle`}>
             <div className={styles.titleArea}>
-              <span className={styles.icon}>🖥️</span>
+              <span className={styles.icon}>
+                <i className="fa-solid fa-desktop" />
+              </span>
               <span className={styles.title} title={`Tela de ${screenShareUserName}`}>
                 Tela de {screenShareUserName}
               </span>
@@ -207,7 +209,7 @@ export const ScreenSharePanel: React.FC<Props> = ({
                 onClick={handleReloadVideo}
                 title="Recarregar Vídeo e Desbloquear Áudio (resolve tela preta)"
               >
-                🔄
+                <i className="fa-solid fa-arrows-rotate" />
               </button>
               <div 
                 className={styles.volControl} 
@@ -221,7 +223,7 @@ export const ScreenSharePanel: React.FC<Props> = ({
                   title={screenShareVol === 0 ? "Desmutar transmissão" : "Mutar transmissão"}
                   style={{ cursor: 'pointer', userSelect: 'none' }}
                 >
-                  {screenShareVol === 0 ? '🔇' : '🔊'}
+                  <i className={`fa-solid ${screenShareVol === 0 ? 'fa-volume-xmark' : 'fa-volume-high'}`} />
                 </span>
                 <input
                   type="range"
@@ -240,13 +242,13 @@ export const ScreenSharePanel: React.FC<Props> = ({
                 <span className={styles.volText}>{Math.min(100, Math.max(0, screenShareVol))}%</span>
               </div>
               <button className={styles.actionBtn} onClick={togglePiP} title="Picture-in-Picture">
-                📌
+                <i className="fa-regular fa-clone" />
               </button>
               <button className={styles.actionBtn} onClick={toggleFullscreen} title="Tela Cheia">
-                {isFullscreen ? '↙️' : '↗️'}
+                <i className={`fa-solid ${isFullscreen ? 'fa-compress' : 'fa-expand'}`} />
               </button>
               <button className={styles.closeBtn} onClick={onClose} title="Fechar visualização">
-                ✕
+                <i className="fa-solid fa-xmark" />
               </button>
             </div>
           </div>
@@ -268,7 +270,9 @@ export const ScreenSharePanel: React.FC<Props> = ({
                     onClick={() => setScreenShare(u.id, u.name)}
                     title={`Assistir transmissão de ${u.name}`}
                   >
-                    <span className={styles.pillIcon}>📺</span>
+                    <span className={styles.pillIcon}>
+                      <i className="fa-solid fa-tv" />
+                    </span>
                     <span className={styles.pillName}>{u.name}</span>
                     {u.id === screenShareUserId && <span className={styles.pillDot} />}
                   </button>

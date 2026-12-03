@@ -420,7 +420,7 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
         minWidth: MIN_WINDOW_WIDTH,
         minHeight: MIN_WINDOW_HEIGHT,
         resizable: true,
-        backgroundColor: '#0e0e18',
+        backgroundColor: '#111214',
         show: showWindow,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -684,8 +684,8 @@ function startAuthLoopbackServer() {
   <style>
     * { box-sizing: border-box; }
     body {
-      background: #0e0e18;
-      color: #fff;
+      background: #111214;
+      color: #f3f4f6;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       display: flex;
       align-items: center;
@@ -694,52 +694,51 @@ function startAuthLoopbackServer() {
       margin: 0;
     }
     .card {
-      background: #181b24;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px;
-      padding: 40px;
+      background: #181a1e;
+      border: 1px solid #2a2e36;
+      border-radius: 14px;
+      padding: 36px;
       text-align: center;
       max-width: 440px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     }
     .icon {
-      width: 56px;
-      height: 56px;
-      background: rgba(124, 92, 255, 0.15);
-      border: 1px solid rgba(124, 92, 255, 0.3);
-      border-radius: 16px;
+      width: 52px;
+      height: 52px;
+      background: rgba(70, 99, 138, 0.18);
+      border: 1px solid rgba(114, 148, 192, 0.36);
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
       margin: 0 auto 18px;
-      font-size: 26px;
+      font-size: 24px;
     }
     h2 {
-      color: #f1f2f6;
-      font-size: 22px;
+      color: #f2f3f5;
+      font-size: 20px;
       font-weight: 700;
       margin: 0 0 10px;
     }
     p {
-      color: #949ba4;
+      color: #8b909a;
       font-size: 14px;
       line-height: 1.5;
       margin: 0 0 24px;
     }
     .btn {
       display: inline-block;
-      background: #7c5cff;
-      color: #fff;
+      background: #46638a;
+      color: #ffffff;
       text-decoration: none;
-      padding: 12px 28px;
-      border-radius: 12px;
+      padding: 11px 24px;
+      border-radius: 9px;
       font-weight: 600;
       font-size: 14px;
-      transition: background 0.2s, transform 0.1s;
+      transition: background 0.15s;
     }
     .btn:hover {
-      background: #6842ff;
-      transform: translateY(-1px);
+      background: #53739e;
     }
   </style>
 </head>
@@ -1334,7 +1333,7 @@ function openStreamingPiPWindow(service, customTitle) {
         y: height - initialH - 50,
         alwaysOnTop: true,
         frame: false,
-        backgroundColor: '#0a0a14',
+        backgroundColor: '#111214',
         resizable: true,
         skipTaskbar: false,
         icon: appIcon,
@@ -1459,7 +1458,7 @@ electron_1.ipcMain.on('open-pip-window', (event, initialState) => {
         y: height - 340,
         alwaysOnTop: true,
         frame: false,
-        backgroundColor: '#0a0a14',
+        backgroundColor: '#111214',
         resizable: true,
         skipTaskbar: false,
         icon: appIcon,
@@ -1598,7 +1597,7 @@ electron_1.ipcMain.on('open-base64-in-browser', (event, base64Data) => {
         const html = `<!DOCTYPE html>
 <html>
 <head><title>Visualizador de Imagem - Concord</title></head>
-<body style="margin: 0; background: #0e0e18; display: flex; justify-content: center; align-items: center; height: 100vh;">
+<body style="margin: 0; background: #111214; display: flex; justify-content: center; align-items: center; height: 100vh;">
   <img src="${base64Data}" style="max-width: 100%; max-height: 100%; object-fit: contain;" />
 </body>
 </html>`;
@@ -2583,25 +2582,25 @@ electron_1.ipcMain.handle('open-streaming-view', async (_event, options) => {
     const applyStyling = () => {
         if (!view || view.webContents.isDestroyed())
             return;
-        // Inject styles: thin 6px dark purple custom scrollbar and rounded container clipping
+        // Inject styles: thin 6px neutral dark custom scrollbar and rounded container clipping
         const customScrollbarCss = `
             * {
                 scrollbar-width: thin !important;
-                scrollbar-color: rgba(124, 58, 237, 0.45) rgba(10, 10, 20, 0.6) !important;
+                scrollbar-color: rgba(148, 163, 184, 0.35) rgba(15, 17, 21, 0.7) !important;
             }
             ::-webkit-scrollbar {
                 width: 6px !important;
                 height: 6px !important;
             }
             ::-webkit-scrollbar-track {
-                background: rgba(10, 10, 20, 0.6) !important;
+                background: rgba(15, 17, 21, 0.7) !important;
             }
             ::-webkit-scrollbar-thumb {
-                background: rgba(124, 58, 237, 0.45) !important;
+                background: rgba(148, 163, 184, 0.35) !important;
                 border-radius: 4px !important;
             }
             ::-webkit-scrollbar-thumb:hover {
-                background: rgba(124, 58, 237, 0.75) !important;
+                background: rgba(148, 163, 184, 0.55) !important;
             }
             ::-webkit-scrollbar-corner {
                 background: transparent !important;

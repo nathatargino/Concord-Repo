@@ -32,11 +32,14 @@ export const CrunchyrollIcon = () => (
   </svg>
 );
 
-// YouTube icon
+// YouTube icon (clean vector using currentColor to match studio monochrome switcher)
 export const YouTubeIcon = ({ active }: { active?: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill={active ? '#FF5252' : '#9ca3af'} aria-hidden="true" style={{ flexShrink: 0 }}>
-    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.96-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/>
-    <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02" fill="white"/>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0, opacity: active ? 1 : 0.8 }}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.96-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58zM9.75 15.02V8.98L15.5 12l-5.75 3.02z"
+    />
   </svg>
 );
 
@@ -175,7 +178,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
     });
 
     const label = service === 'netflix' ? 'Netflix' : service === 'prime' ? 'Prime Video' : 'Crunchyroll';
-    notifyInChat(`🎬 Watch Party iniciada na ${label}! Todos na call já podem clicar em Sincronizar.`);
+    notifyInChat(`Watch Party iniciada na ${label}. Todos na call já podem clicar em Sincronizar.`);
     setShowVideoPlayer(true);
   };
 
@@ -468,8 +471,9 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
                         className={styles.removeQueueBtn}
                         onClick={() => onRemoveFromQueue(item.token)}
                         title="Remover da fila"
+                        aria-label="Remover da fila"
                       >
-                        ✕
+                        <i className="fa-solid fa-xmark" style={{ fontSize: '11px' }} />
                       </button>
                     </div>
                   ))}
@@ -523,7 +527,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
                       <span className={styles.musicWatchPartyTitle}>Watch Party Ativa</span>
                     </div>
                     <p className={styles.musicWatchPartyText}>
-                      Líder: <strong>{watchSession.startedByName || 'Amigo'}</strong> ({watchSession.isPlaying ? '▶ assistindo' : '⏸ pausado'})
+                      Líder: <strong>{watchSession.startedByName || 'Amigo'}</strong> ({watchSession.isPlaying ? 'assistindo' : 'pausado'})
                     </p>
                     <button
                       type="button"

@@ -110,6 +110,16 @@ export function useYouTube(
   const availableQualitiesRef = useRef<string[]>(['auto']);
   const playerInitPromiseRef = useRef<Promise<YT.Player> | null>(null);
 
+  // Limpar intervalo de volume ao desmontar o hook
+  useEffect(() => {
+    return () => {
+      if (volumeIntervalRef.current) {
+        clearInterval(volumeIntervalRef.current);
+        volumeIntervalRef.current = null;
+      }
+    };
+  }, []);
+
   // Se o usuário sair da call de voz, pausar e silenciar o YouTube imediatamente
   useEffect(() => {
     if (!inVoice && playerRef.current) {

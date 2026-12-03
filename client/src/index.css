@@ -1,17 +1,200 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
-:root {
-  --bg-base: #0E0E18;
-  --bg-elevated: #1A1A28;
-  --accent-primary: #7C3AED;
-  --accent-bright: #A78BFA;
-  --neon-color: #22D3EE;
-  --danger-neon: #F43F5E;
-  --success-color: #10B981;
-  --text-primary: #EEF0FF;
-  --text-main: #C8CAE0;
-  --text-muted: #6B6B8A;
+/* ==========================================================================
+   CONCORD DESIGN SYSTEM — SEMANTIC THEME TOKENS
+   Primary Base: Neutral Graphite Dark Mode
+   Brand Accent: Sober Slate Blue #46638A (Zero Purple / Zero Neon Glow)
+   ========================================================================== */
+
+:root,
+html[data-theme="dark"],
+body[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core Surfaces (Neutral Graphite Hierarchy) */
+  --bg-app: #111214;
+  --bg-base: #111214;
+  --dark-base: #111214;
+  --bg-rail: #131417;
+  --bg-sidebar: #16181b;
+  --bg-surface: #181a1e;
+  --bg-surface-subtle: #141619;
+  --bg-elevated: #1c1f24;
+  --bg-elevated-hover: #23272e;
+  --bg-card: #1c1f24;
+  --bg-card-hover: #22262d;
+  --bg-input: #131518;
+  --bg-input-hover: #171a1e;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.10);
+  --bg-overlay: rgba(8, 9, 11, 0.76);
+  --bg-popover: #1c1f24;
+  --bg-media-stage: #0b0c0e;
+
+  /* Borders */
+  --border-subtle: #23262d;
+  --border-default: #2a2e36;
+  --border-strong: #3c424d;
+  --border-card: #262a32;
+
+  /* Primary Accent — Sober Slate Blue (#46638A) */
+  --accent-primary: #46638a;
+  --accent-hover: #53739e;
+  --accent-active: #3a5375;
+  --accent-bright: #8aa7cc;
+  --accent-text: #a3bcdb;
+  --accent-soft: rgba(70, 99, 138, 0.18);
+  --accent-soft-hover: rgba(70, 99, 138, 0.28);
+  --accent-border: rgba(114, 148, 192, 0.36);
+  --accent-ring: rgba(70, 99, 138, 0.34);
+  --accent-contrast: #ffffff;
+  --neon-color: #6b8bb5;
+
+  /* Punctual Warm Accent — Contained Amber / Sand */
+  --warm-accent: #d99b2e;
+  --warm-accent-hover: #c58922;
+  --warm-accent-text: #e8b75c;
+  --warm-accent-soft: rgba(217, 155, 46, 0.12);
+  --warm-accent-border: rgba(217, 155, 46, 0.30);
+
+  /* Semantic Status Colors */
+  --success-color: #22c55e;
+  --success-hover: #16a34a;
+  --success-text: #4ade80;
+  --success-soft: rgba(34, 197, 94, 0.12);
+  --success-border: rgba(34, 197, 94, 0.30);
+
+  --danger-color: #ef4444;
+  --danger-neon: #ef4444;
+  --danger-hover: #dc2626;
+  --danger-text: #f87171;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.30);
+
+  --warning-color: #d97706;
+  --warning-text: #e8b75c;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --warning-border: rgba(217, 119, 6, 0.30);
+
+  /* Typography */
+  --text-primary: #f2f3f5;
+  --text-main: #c8ccd4;
+  --text-secondary: #c8ccd4;
+  --text-muted: #8b909a;
+  --text-faint: #626773;
+
+  /* Scrollbars */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.26);
+
+  /* Elevation Shadows (Clean, Solid, Non-Glowing) */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.52);
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
 }
+
+/* ==========================================================================
+   CONCORD LIGHT THEME — CRISP NEUTRAL SCALE + SOBER SLATE BLUE
+   ========================================================================== */
+
+html[data-theme="light"],
+body[data-theme="light"],
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core Surfaces (Neutral Paper / Stone-Gray Scale) */
+  --bg-app: #e7e8eb;
+  --bg-base: #e7e8eb;
+  --dark-base: #e7e8eb;
+  --bg-rail: #dfe1e6;
+  --bg-sidebar: #f0f1f3;
+  --bg-surface: #f7f8f9;
+  --bg-surface-subtle: #eff0f3;
+  --bg-elevated: #ffffff;
+  --bg-elevated-hover: #f3f4f6;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f5f6f8;
+  --bg-input: #ffffff;
+  --bg-input-hover: #fafafa;
+  --bg-hover: rgba(17, 18, 20, 0.055);
+  --bg-active: rgba(17, 18, 20, 0.09);
+  --bg-overlay: rgba(17, 18, 20, 0.46);
+  --bg-popover: #ffffff;
+  --bg-media-stage: #111214;
+
+  /* Borders */
+  --border-subtle: #dcdfe4;
+  --border-default: #c8ccd4;
+  --border-strong: #9ca3af;
+  --border-card: #d8dbe2;
+
+  /* Primary Accent — Cohesive Deeper Slate Blue */
+  --accent-primary: #3b5578;
+  --accent-hover: #2f4665;
+  --accent-active: #263952;
+  --accent-bright: #334b6b;
+  --accent-text: #2f4665;
+  --accent-soft: rgba(59, 85, 120, 0.11);
+  --accent-soft-hover: rgba(59, 85, 120, 0.17);
+  --accent-border: rgba(59, 85, 120, 0.30);
+  --accent-ring: rgba(59, 85, 120, 0.22);
+  --accent-contrast: #ffffff;
+  --neon-color: #3b5578;
+
+  /* Punctual Warm Accent — Contained Amber / Sand */
+  --warm-accent: #b45309;
+  --warm-accent-hover: #92400e;
+  --warm-accent-text: #92400e;
+  --warm-accent-soft: rgba(180, 83, 9, 0.10);
+  --warm-accent-border: rgba(180, 83, 9, 0.28);
+
+  /* Semantic Status Colors */
+  --success-color: #16a34a;
+  --success-hover: #15803d;
+  --success-text: #15803d;
+  --success-soft: rgba(22, 163, 74, 0.10);
+  --success-border: rgba(22, 163, 74, 0.28);
+
+  --danger-color: #dc2626;
+  --danger-neon: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-text: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --danger-border: rgba(220, 38, 38, 0.26);
+
+  --warning-color: #d97706;
+  --warning-text: #b45309;
+  --warning-soft: rgba(217, 119, 6, 0.10);
+  --warning-border: rgba(217, 119, 6, 0.28);
+
+  /* Typography — WCAG AAA/AA Neutral Charcoal */
+  --text-primary: #111214;
+  --text-main: #343840;
+  --text-secondary: #343840;
+  --text-muted: #5b606b;
+  --text-faint: #757b87;
+
+  /* Scrollbars */
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: #c8ccd4;
+  --scrollbar-thumb-hover: #9ca3af;
+
+  /* Elevation Shadows */
+  --shadow-sm: 0 1px 2px rgba(17, 18, 20, 0.06);
+  --shadow-md: 0 6px 20px rgba(17, 18, 20, 0.09);
+  --shadow-lg: 0 16px 40px rgba(17, 18, 20, 0.16);
+}
+
+/* ==========================================================================
+   GLOBAL RESET & BASE
+   ========================================================================== */
 
 * {
   box-sizing: border-box;
@@ -19,7 +202,9 @@
   padding: 0;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   height: 100%;
   width: 100%;
   margin: 0;
@@ -28,7 +213,7 @@ html, body, #root {
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-base);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -37,65 +222,83 @@ body {
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--scrollbar-track);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(124, 58, 237, 0.3);
+  background: var(--scrollbar-thumb);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(124, 58, 237, 0.6);
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* Base Inputs */
-input, button, textarea {
+input,
+button,
+textarea,
+select {
   font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 /* React Hot Toast Customization */
 .go3958317564 {
   font-family: 'Inter', sans-serif !important;
-  font-size: 14px !important;
+  font-size: 13.5px !important;
   font-weight: 500 !important;
 }
 
-/* Voice Speaking Sensor (100% Reliable Discord Style Glow) */
+/* ==========================================================================
+   VOICE SPEAKING INDICATOR (Clean Crisp Ring)
+   ========================================================================== */
+
 .speaking-glow [class*="avatarImg"],
 .speaking-glow [class*="avatarFallback"] {
-  box-shadow: 0 0 0 2.5px #10b981, 0 0 10px rgba(16, 185, 129, 0.7) !important;
-  border-color: #10b981 !important;
-  transition: box-shadow 0.1s ease-in-out;
+  box-shadow: 0 0 0 2.5px var(--success-color) !important;
+  border-color: var(--success-color) !important;
+  transition: box-shadow 0.12s ease-in-out;
 }
 
 .speaking-glow [class*="statusBadge"] {
-  background-color: #10b981 !important;
-  box-shadow: 0 0 0 2px #181b24, 0 0 8px #10b981 !important;
+  background-color: var(--success-color) !important;
+  box-shadow: 0 0 0 2px var(--bg-sidebar) !important;
 }
 
 .speaking-glow {
-  background: rgba(16, 185, 129, 0.08) !important;
-  border-color: rgba(16, 185, 129, 0.3) !important;
+  background: var(--success-soft) !important;
+  border-color: var(--success-border) !important;
 }
 
-/* CSS Base para Modais Concord */
+/* ==========================================================================
+   SHARED AUTH / MODAL UTILITY CLASSES
+   ========================================================================== */
+
 .modal-concord {
-  display: none; /* Inicia oculto */
+  display: none;
   position: fixed;
   z-index: 9999;
   left: 0;
   top: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(10, 10, 15, 0.85); /* Fundo translúcido escuro */
-  backdrop-filter: blur(8px); /* Efeito de vidro jateado */
+  background-color: var(--bg-overlay);
+  backdrop-filter: blur(6px);
   align-items: center;
   justify-content: center;
 }
@@ -104,854 +307,230 @@ input, button, textarea {
   display: flex;
 }
 
-/* Caixa do Modal */
 .modal-conteudo {
-  background-color: #12121c; /* Azul marinho quase preto */
-  border: 1px solid #2a2a40;
-  border-radius: 12px;
-  padding: 30px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 28px;
   width: 90%;
-  max-width: 400px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 255, 0.1);
-  color: #e0e0e0;
+  max-width: 420px;
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
   font-family: 'Inter', sans-serif;
   position: relative;
 }
 
 .modal-conteudo h2 {
-  color: #ffffff;
-  margin-bottom: 10px;
-  font-size: 1.5rem;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-size: 1.35rem;
+  font-weight: 700;
 }
 
 .modal-conteudo p {
-  color: #a0a0b5;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-bottom: 18px;
+}
+
+.fechar-modal {
+  color: var(--text-muted);
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  font-size: 22px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.fechar-modal:hover {
+  color: var(--text-primary);
+}
+
+.input-grupo {
+  margin-bottom: 18px;
+}
+
+.input-grupo label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.input-grupo input {
+  width: 100%;
+  padding: 11px 14px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input-grupo input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.botao-neon {
+  width: 100%;
+  padding: 11px 16px;
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.botao-neon:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.botao-neon:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 100vh;
+  padding: 20px;
+  background-color: var(--bg-base);
+}
+
+.auth-card {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 26px 30px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+}
+
+.auth-cabecalho h2 {
+  color: var(--text-primary);
+  font-size: 1.55rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.auth-cabecalho p {
+  color: var(--text-muted);
   font-size: 0.9rem;
   margin-bottom: 20px;
 }
 
-/* Botão de Fechar no Canto */
-.fechar-modal {
-  color: #a0a0b5;
-  position: absolute;
-  top: 15px;
-  right: 20px;
-  font-size: 24px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-
-.fechar-modal:hover {
-  color: #7C3AED; /* Brilho neon ao passar o mouse */
-}
-
-/* Campos de Texto (Inputs) */
-.input-grupo {
-  margin-bottom: 20px;
-}
-
-.input-grupo input {
-  width: 100%;
-  padding: 12px 15px;
-  background-color: #1a1a2e;
-  border: 1px solid #33334d;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 1rem;
-  transition: all 0.3s ease;
-}
-
-.input-grupo input:focus {
-  outline: none;
-  border-color: #7C3AED;
-  box-shadow: 0 0 10px rgba(124, 58, 237, 0.2);
-}
-
-/* Botão de Ação */
-.botao-neon {
-  width: 100%;
-  padding: 12px;
-  background: linear-gradient(135deg, #7C3AED, #A855F7);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.botao-neon:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(124, 58, 237, 0.4);
-}
-
-.botao-neon:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Layout centralizado para a área do formulário */
-.auth-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    min-height: 100vh;
-    padding: 20px;
-    background-color: var(--bg-base);
-}
-
-.auth-card {
-    background-color: #12121c; /* Fundo escuro */
-    border: 1px solid #2a2a40;
-    border-radius: 12px;
-    padding: 25px 30px;
-    width: 100%;
-    max-width: 450px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    color: #e0e0e0;
-}
-
-.auth-cabecalho h2 {
-    color: #ffffff;
-    font-size: 1.8rem;
-    margin-bottom: 5px;
-}
-
-.auth-cabecalho p {
-    color: #a0a0b5;
-    font-size: 0.95rem;
-    margin-bottom: 20px;
-}
-
-/* Reutilizando e ajustando os inputs do modal */
-.input-grupo label {
-    display: block;
-    font-size: 0.85rem;
-    color: #a0a0b5;
-    margin-bottom: 8px;
-    font-weight: 500;
-}
-
-/* Opções auxiliares (Checkbox e Esqueci a Senha) */
 .auth-opcoes {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-    font-size: 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 0.85rem;
 }
 
 .checkbox-container {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    color: #a0a0b5;
-    user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--text-muted);
+  user-select: none;
 }
 
 .checkbox-container input[type="checkbox"] {
-    accent-color: #7C3AED;
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
+  accent-color: var(--accent-primary);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
 }
 
 .link-neon {
-    color: #A855F7;
-    text-decoration: none;
-    cursor: pointer;
-    transition: color 0.3s ease, text-shadow 0.3s ease;
+  color: var(--accent-bright);
+  text-decoration: none;
+  cursor: pointer;
+  font-weight: 500;
+  transition: color 0.15s ease;
 }
 
 .link-neon:hover {
-    text-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
+  color: var(--accent-primary);
+  text-decoration: underline;
 }
 
-/* Divisor "Ou continue com" */
 .divisor {
-    text-align: center;
-    margin: 15px 0;
-    position: relative;
+  text-align: center;
+  margin: 16px 0;
+  position: relative;
 }
 
 .divisor::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    background-color: #2a2a40;
-    z-index: 1;
-}
-
-.divisor span {
-    position: relative;
-    z-index: 2;
-    background-color: #12121c;
-    padding: 0 15px;
-    color: #a0a0b5;
-    font-size: 0.85rem;
-}
-
-/* Botão Secundário (Google) */
-.botao-secundario {
-    width: 100%;
-    padding: 12px;
-    background-color: transparent;
-    color: #fff;
-    border: 1px solid #33334d;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.botao-secundario:hover {
-    background-color: #1a1a2e;
-    border-color: #7C3AED;
-}
-
-.icone-btn {
-    width: 20px;
-    height: 20px;
-}
-
-.fechar-modal {
+  content: "";
   position: absolute;
-  top: 15px;
-  right: 20px;
-  font-size: 24px;
-  font-weight: bold;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-
-.fechar-modal:hover {
-  color: #7C3AED; /* Brilho neon ao passar o mouse */
-}
-
-/* Campos de Texto (Inputs) */
-.input-grupo {
-  margin-bottom: 20px;
-}
-
-.input-grupo input {
+  top: 50%;
+  left: 0;
   width: 100%;
-  padding: 12px 15px;
-  background-color: #1a1a2e;
-  border: 1px solid #33334d;
-  border-radius: 8px;
-  color: #fff;
-  font-size: 1rem;
-  transition: all 0.3s ease;
-}
-
-.input-grupo input:focus {
-  outline: none;
-  border-color: #7C3AED;
-  box-shadow: 0 0 10px rgba(124, 58, 237, 0.2);
-}
-
-/* Botão de Ação */
-.botao-neon {
-  width: 100%;
-  padding: 12px;
-  background: linear-gradient(135deg, #7C3AED, #A855F7);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-weight: bold;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.botao-neon:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(124, 58, 237, 0.4);
-}
-
-.botao-neon:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Layout centralizado para a área do formulário */
-.auth-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    width: 100%;
-    min-height: 100vh;
-    padding: 20px;
-    background-color: var(--bg-base);
-}
-
-.auth-card {
-    background-color: #12121c; /* Fundo escuro */
-    border: 1px solid #2a2a40;
-    border-radius: 12px;
-    padding: 25px 30px;
-    width: 100%;
-    max-width: 450px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-    color: #e0e0e0;
-}
-
-.auth-cabecalho h2 {
-    color: #ffffff;
-    font-size: 1.8rem;
-    margin-bottom: 5px;
-}
-
-.auth-cabecalho p {
-    color: #a0a0b5;
-    font-size: 0.95rem;
-    margin-bottom: 20px;
-}
-
-/* Reutilizando e ajustando os inputs do modal */
-.input-grupo label {
-    display: block;
-    font-size: 0.85rem;
-    color: #a0a0b5;
-    margin-bottom: 8px;
-    font-weight: 500;
-}
-
-/* Opções auxiliares (Checkbox e Esqueci a Senha) */
-.auth-opcoes {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-    font-size: 0.85rem;
-}
-
-.checkbox-container {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    color: #a0a0b5;
-    user-select: none;
-}
-
-.checkbox-container input[type="checkbox"] {
-    accent-color: #7C3AED;
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-}
-
-.link-neon {
-    color: #A855F7;
-    text-decoration: none;
-    cursor: pointer;
-    transition: color 0.3s ease, text-shadow 0.3s ease;
-}
-
-.link-neon:hover {
-    text-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
-}
-
-/* Divisor "Ou continue com" */
-.divisor {
-    text-align: center;
-    margin: 15px 0;
-    position: relative;
-}
-
-.divisor::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    background-color: #2a2a40;
-    z-index: 1;
+  height: 1px;
+  background-color: var(--border-subtle);
+  z-index: 1;
 }
 
 .divisor span {
-    position: relative;
-    z-index: 2;
-    background-color: #12121c;
-    padding: 0 15px;
-    color: #a0a0b5;
-    font-size: 0.85rem;
+  position: relative;
+  z-index: 2;
+  background-color: var(--bg-elevated);
+  padding: 0 14px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
 }
 
-/* Botão Secundário (Google) */
 .botao-secundario {
-    width: 100%;
-    padding: 12px;
-    background-color: transparent;
-    color: #fff;
-    border: 1px solid #33334d;
-    border-radius: 8px;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 10px;
-    transition: background-color 0.2s ease, border-color 0.2s ease;
+  width: 100%;
+  padding: 11px 16px;
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .botao-secundario:hover {
-    background-color: #1a1a2e;
-    border-color: #7C3AED;
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 
 .icone-btn {
-    width: 20px;
-    height: 20px;
+  width: 20px;
+  height: 20px;
 }
 
 .auth-rodape {
-    text-align: center;
-    margin-top: 15px;
-    font-size: 0.9rem;
-    color: #a0a0b5;
+  text-align: center;
+  margin-top: 16px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
 }
 
 /* YouTube Iframe Overrides for Plyr */
 .plyr__video-embed iframe {
   pointer-events: none !important;
 }
-
-/* ==========================================================================
-   CONCORD MODERN LIGHT THEME (Clean, Crisp, High-Contrast Contemporary Design)
-   ========================================================================== */
-
-html[data-theme="light"],
-body[data-theme="light"],
-:root[data-theme="light"] {
-  --bg-base: #ebedef;
-  --bg-surface: #f2f3f5;
-  --bg-elevated: #ffffff;
-  --bg-rail: #e3e5e8;
-  --dark-base: #f2f3f5;
-  --border-subtle: #d1d5db;
-  --border-card: #cbd5e1;
-  --accent-primary: #5865f2;
-  --accent-bright: #4752c4;
-  --neon-color: #0284c7;
-  --danger-neon: #e11d48;
-  --success-color: #059669;
-  --text-primary: #0f172a;
-  --text-main: #334155;
-  --text-muted: #64748b;
-}
-
-html[data-theme="light"] body {
-  background-color: #ebedef !important;
-  color: #334155 !important;
-}
-
-/* Light Scrollbars */
-html[data-theme="light"] ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.03);
-}
-
-html[data-theme="light"] ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 6px;
-}
-
-html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Titlebar */
-html[data-theme="light"] [class*="titlebar"] {
-  background: #e3e5e8 !important;
-  border-bottom: 1px solid #d1d5db !important;
-  color: #334155 !important;
-}
-
-html[data-theme="light"] [class*="titlebar"] [class*="left"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="titlebar"] [class*="controlButton"] {
-  color: #475569 !important;
-}
-
-html[data-theme="light"] [class*="titlebar"] [class*="controlButton"]:hover {
-  background: rgba(0, 0, 0, 0.08) !important;
-  color: #0f172a !important;
-}
-
-/* Primary Server Rail */
-html[data-theme="light"] [class*="serverRail"],
-html[data-theme="light"] [class*="railContainer"] {
-  background: #e3e5e8 !important;
-  border-right: 1px solid #d1d5db !important;
-}
-
-html[data-theme="light"] [class*="railDivider"] {
-  background: #cbd5e1 !important;
-}
-
-/* Sidebar */
-html[data-theme="light"] [class*="sidebarContainer"] {
-  background: #e8eaed !important;
-  border-right: 1px solid #d1d5db !important;
-}
-
-html[data-theme="light"] [class*="serverHeaderCard"],
-html[data-theme="light"] [class*="sidebarHeader"] {
-  background: #ffffff !important;
-  border-bottom: 1px solid #d1d5db !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="serverNameText"],
-html[data-theme="light"] [class*="categoryTitle"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="categoryHeader"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="channelItem"] {
-  color: #475569 !important;
-}
-
-html[data-theme="light"] [class*="channelItem"]:hover {
-  background: rgba(88, 101, 242, 0.09) !important;
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="channelItemActive"] {
-  background: rgba(88, 101, 242, 0.16) !important;
-  color: #4338ca !important;
-  font-weight: 700 !important;
-}
-
-html[data-theme="light"] [class*="userFooter"],
-html[data-theme="light"] [class*="myUserBar"] {
-  background: #e3e5e8 !important;
-  border-top: 1px solid #d1d5db !important;
-}
-
-html[data-theme="light"] [class*="myNameText"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="myTagText"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="controlBtn"] {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #475569 !important;
-}
-
-html[data-theme="light"] [class*="controlBtn"]:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="userCard"] {
-  color: #334155 !important;
-}
-
-html[data-theme="light"] [class*="userCard"]:hover {
-  background: rgba(0, 0, 0, 0.05) !important;
-}
-
-html[data-theme="light"] [class*="userName"] {
-  color: #0f172a !important;
-}
-
-/* Chat Section & Panel (Canvas: confortavel off-white; Surface: elevated card) */
-html[data-theme="light"] [class*="chatSection"] {
-  background: #f2f3f5 !important;
-}
-
-html[data-theme="light"] [class*="flipCardFront"],
-html[data-theme="light"] [class*="chatContainer"] {
-  background: #f2f3f5 !important;
-}
-
-html[data-theme="light"] [class*="chatHeader"] {
-  background: #ffffff !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="channelTitle"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="channelTopic"],
-html[data-theme="light"] [class*="channelDescription"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="messageList"] {
-  background: #f2f3f5 !important;
-}
-
-html[data-theme="light"] [class*="messageRow"]:hover {
-  background: rgba(0, 0, 0, 0.03) !important;
-}
-
-html[data-theme="light"] [class*="senderName"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="timestamp"] {
-  color: #94a3b8 !important;
-}
-
-html[data-theme="light"] [class*="otherBubble"] {
-  background: #ffffff !important;
-  color: #1e293b !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="myBubble"] {
-  background: linear-gradient(135deg, #5865f2, #4752c4) !important;
-  color: #ffffff !important;
-  border: none !important;
-  box-shadow: 0 2px 10px rgba(88, 101, 242, 0.25) !important;
-}
-
-html[data-theme="light"] [class*="inputContainer"] {
-  background: #f2f3f5 !important;
-  border-top: 1px solid #e2e8f0 !important;
-}
-
-html[data-theme="light"] [class*="chatForm"] {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="chatInput"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="chatInput"]::placeholder {
-  color: #94a3b8 !important;
-}
-
-html[data-theme="light"] [class*="formIconBtn"],
-html[data-theme="light"] [class*="actionBtnGiphy"],
-html[data-theme="light"] [class*="actionBtnEmoji"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="formIconBtn"]:hover,
-html[data-theme="light"] [class*="actionBtnGiphy"]:hover,
-html[data-theme="light"] [class*="actionBtnEmoji"]:hover {
-  color: #4f46e5 !important;
-}
-
-/* HomeHub Light Theme */
-html[data-theme="light"] [class*="homeSection"] {
-  background: #f8fafc !important;
-}
-
-html[data-theme="light"] [class*="heroGreeting"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="heroSub"] {
-  color: #475569 !important;
-}
-
-html[data-theme="light"] [class*="quickConnectBox"] {
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="quickConnectInput"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="actionCard"] {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="actionCard"]:hover {
-  background: #f8fafc !important;
-  border-color: #cbd5e1 !important;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08) !important;
-}
-
-html[data-theme="light"] [class*="actionTitle"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="actionSub"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="roomCard"],
-html[data-theme="light"] [class*="serverCard"] {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
-}
-
-html[data-theme="light"] [class*="roomCard"]:hover,
-html[data-theme="light"] [class*="serverCard"]:hover {
-  background: #f8fafc !important;
-  border-color: #818cf8 !important;
-  box-shadow: 0 6px 18px rgba(99, 102, 241, 0.12) !important;
-}
-
-html[data-theme="light"] [class*="recentServerCard"] {
-  border-color: rgba(129, 140, 248, 0.4) !important;
-  background: linear-gradient(135deg, #ffffff, #f8fafc) !important;
-}
-
-html[data-theme="light"] [class*="roomName"],
-html[data-theme="light"] [class*="serverName"] {
-  color: #0f172a !important;
-}
-
-/* Modals: Permanecem em tema escuro fixo mesmo quando o modo claro está ativo */
-html[data-theme="light"] [class*="modal"],
-html[data-theme="light"] [class*="Modal"],
-html[data-theme="light"] [class*="overlay"],
-html[data-theme="light"] [class*="Overlay"] {
-  color-scheme: dark !important;
-}
-
-/* Inputs, textareas e campos dentro de qualquer modal mantêm o tema escuro */
-html[data-theme="light"] [class*="modal"] input,
-html[data-theme="light"] [class*="Modal"] input,
-html[data-theme="light"] [class*="overlay"] input,
-html[data-theme="light"] [class*="Overlay"] input,
-html[data-theme="light"] [class*="modal"] textarea,
-html[data-theme="light"] [class*="Modal"] textarea,
-html[data-theme="light"] [class*="overlay"] textarea,
-html[data-theme="light"] [class*="Overlay"] textarea,
-html[data-theme="light"] [class*="modal"] [class*="input"],
-html[data-theme="light"] [class*="Modal"] [class*="input"],
-html[data-theme="light"] [class*="overlay"] [class*="input"],
-html[data-theme="light"] [class*="Overlay"] [class*="input"],
-html[data-theme="light"] [class*="serverNameInput"] {
-  background: #151821 !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #ffffff !important;
-  box-shadow: none !important;
-}
-
-html[data-theme="light"] [class*="modal"] input::placeholder,
-html[data-theme="light"] [class*="Modal"] input::placeholder,
-html[data-theme="light"] [class*="overlay"] input::placeholder,
-html[data-theme="light"] [class*="Overlay"] input::placeholder {
-  color: #6b7280 !important;
-}
-
-html[data-theme="light"] [class*="modal"] [class*="label"],
-html[data-theme="light"] [class*="Modal"] [class*="label"],
-html[data-theme="light"] [class*="overlay"] [class*="label"],
-html[data-theme="light"] [class*="Overlay"] [class*="label"] {
-  color: #9ca3af !important;
-}
-
-html[data-theme="light"] [class*="modal"] [class*="modalTitle"],
-html[data-theme="light"] [class*="Modal"] [class*="modalTitle"],
-html[data-theme="light"] [class*="overlay"] [class*="modalTitle"],
-html[data-theme="light"] [class*="Overlay"] [class*="modalTitle"],
-html[data-theme="light"] [class*="modal"] [class*="title"],
-html[data-theme="light"] [class*="Modal"] [class*="title"] {
-  color: #ffffff !important;
-}
-
-html[data-theme="light"] [class*="modal"] [class*="modalSubtitle"],
-html[data-theme="light"] [class*="Modal"] [class*="modalSubtitle"],
-html[data-theme="light"] [class*="overlay"] [class*="modalSubtitle"],
-html[data-theme="light"] [class*="Overlay"] [class*="modalSubtitle"],
-html[data-theme="light"] [class*="modal"] [class*="subtitle"],
-html[data-theme="light"] [class*="Modal"] [class*="subtitle"],
-html[data-theme="light"] [class*="modal"] [class*="modalDesc"],
-html[data-theme="light"] [class*="Modal"] [class*="modalDesc"] {
-  color: #9ca3af !important;
-}
-
-html[data-theme="light"] [class*="tabContainer"] {
-  background: #f1f5f9 !important;
-  border: 1px solid #e2e8f0 !important;
-}
-
-html[data-theme="light"] [class*="tabBtn"] {
-  color: #64748b !important;
-}
-
-html[data-theme="light"] [class*="tabBtnActive"] {
-  background: #ffffff !important;
-  color: #4f46e5 !important;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
-}
-
-/* Status Bar */
-html[data-theme="light"] [class*="statusBar"] {
-  background: #f1f5f9 !important;
-  border-top: 1px solid #e2e8f0 !important;
-  color: #475569 !important;
-}
-
-/* Music Panel & Side Panels */
-html[data-theme="light"] [class*="musicPanelContainer"],
-html[data-theme="light"] [class*="sidePanels"] {
-  background: #f8fafc !important;
-  border-left: 1px solid #e2e8f0 !important;
-}
-
-html[data-theme="light"] [class*="musicCard"],
-html[data-theme="light"] [class*="queueItem"] {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  color: #0f172a !important;
-}
-
-/* Floating Call Bar Light Theme */
-html[data-theme="light"] [class*="FloatingCallBar_bar"] {
-  background: rgba(255, 255, 255, 0.96) !important;
-  border: 1px solid #cbd5e1 !important;
-  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.14) !important;
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="FloatingCallBar_roomName"] {
-  color: #0f172a !important;
-}
-
-html[data-theme="light"] [class*="FloatingCallBar_iconBtn"] {
-  background: #f1f5f9 !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #475569 !important;
-}
-
-html[data-theme="light"] [class*="FloatingCallBar_iconBtn"]:hover {
-  background: #e2e8f0 !important;
-  color: #0f172a !important;
-}
-
-

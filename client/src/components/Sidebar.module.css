@@ -1,14 +1,12 @@
 .sidebar {
-  width: 288px;
-  min-width: 288px;
+  width: 280px;
+  min-width: 260px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  background: var(--bg-surface, #141524);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-lg);
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
   user-select: none;
   height: 100%;
@@ -16,62 +14,61 @@
 
 /* ── SERVER HEADER ── */
 .header {
-  height: 56px;
-  min-height: 56px;
-  padding: 0 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  height: 54px;
+  min-height: 54px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(15, 16, 26, 0.6);
+  background: var(--bg-surface-subtle);
 }
 
 .serverHeaderLeft {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   overflow: hidden;
   flex: 1;
 }
 
 .serverAvatarWrapper {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
 }
 
 .serverAvatarImg {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   object-fit: cover;
-  box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.4);
+  border: 1px solid var(--border-default);
 }
 
 .serverAvatarFallback {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(124, 92, 255, 0.4), rgba(124, 92, 255, 0.1));
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent-primary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 14px;
-  color: #fff;
-  box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.4);
+  font-size: 13.5px;
+  color: var(--accent-contrast);
 }
 
 .serverOnlineBadge {
   position: absolute;
   bottom: -2px;
   right: -2px;
-  width: 12px;
-  height: 12px;
-  background-color: #10b981;
+  width: 11px;
+  height: 11px;
+  background-color: var(--success-color);
   border-radius: 50%;
-  border: 2px solid #181b24;
+  border: 2px solid var(--bg-surface-subtle);
 }
 
 .serverInfo {
@@ -80,9 +77,9 @@
 }
 
 .serverTitle {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -92,13 +89,13 @@
 }
 
 .verifiedBadge {
-  color: #7c5cff;
+  color: var(--accent-bright);
   font-size: 12px;
 }
 
 .serverSubtitle {
   font-size: 11px;
-  color: #9ca3af;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -107,29 +104,29 @@
 .headerChevronBtn {
   background: transparent;
   border: none;
-  color: #9ca3af;
-  padding: 8px;
-  border-radius: 8px;
+  color: var(--text-muted);
+  padding: 7px;
+  border-radius: 7px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .headerChevronBtn:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 /* ── SCROLLABLE LIST ── */
 .sections {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  padding: 12px 10px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .section {
@@ -142,10 +139,10 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  font-weight: 600;
-  color: #9ca3af;
+  font-weight: 700;
+  color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   padding: 0 8px;
   margin-bottom: 6px;
 }
@@ -161,30 +158,31 @@
 }
 
 .sectionIcon {
-  font-size: 12px;
-  color: #9ca3af;
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 .addChannelBtn {
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-muted);
   cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 4px;
+  padding: 2px 5px;
+  border-radius: 5px;
   font-size: 11px;
-  transition: color 0.2s;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .addChannelBtn:hover {
-  color: #fff;
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .chevron {
-  color: #6b7280;
+  color: var(--text-faint);
   display: flex;
   align-items: center;
-  transition: transform 0.2s;
+  transition: transform 0.18s ease;
 }
 
 .chevronOpen {
@@ -199,7 +197,7 @@
   display: block;
 }
 
-/* ── CANAIS DE TEXTO ── */
+/* ── TEXT CHANNELS ── */
 .channelList {
   display: flex;
   flex-direction: column;
@@ -210,7 +208,7 @@
   display: flex;
   align-items: center;
   position: relative;
-  border-radius: 12px;
+  border-radius: 9px;
 }
 
 .channelItem {
@@ -218,27 +216,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: #9ca3af;
+  color: var(--text-muted);
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   text-align: left;
+  min-width: 0;
 }
 
 .channelItem:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #e5e7eb;
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .channelActive {
-  background: rgba(124, 92, 255, 0.15) !important;
-  color: #ffffff !important;
-  border-color: rgba(124, 92, 255, 0.3) !important;
+  background: var(--accent-soft) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--accent-border) !important;
+  font-weight: 600;
 }
 
 .channelItemLeft {
@@ -248,16 +248,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .channelHash {
-  color: #6b7280;
+  color: var(--text-faint);
   font-weight: 700;
   font-size: 14px;
 }
 
 .channelActive .channelHash {
-  color: #7c5cff;
+  color: var(--accent-bright);
 }
 
 .channelName {
@@ -266,19 +267,22 @@
   white-space: nowrap;
 }
 
-.channelBadge {
+.channelBadge,
+.badgeCount {
   font-size: 10px;
-  background: #7c5cff;
-  color: #fff;
-  padding: 2px 6px;
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+  padding: 1px 6px;
   border-radius: 9999px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .channelActions {
   display: none;
-  gap: 4px;
-  margin-right: 6px;
+  gap: 3px;
+  margin-right: 4px;
 }
 
 .channelRow:hover .channelActions {
@@ -288,41 +292,49 @@
 .channelActionBtn {
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 12px;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .channelActionBtn:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .channelActionBtnDanger:hover {
-  color: #f43f5e;
+  color: var(--danger-color);
+  background: var(--danger-soft);
 }
 
-/* ── CANAL DE VOZ ── */
+/* ── VOICE CHANNEL ── */
 .voiceChannelBtn {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px;
-  border-radius: 12px;
+  border-radius: 9px;
   font-size: 13px;
   font-weight: 500;
-  background: rgba(255, 255, 255, 0.05);
-  color: #e5e7eb;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .voiceChannelBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-default);
+}
+
+.voiceChannelBtn.channelActive {
+  background: var(--success-soft) !important;
+  border-color: var(--success-border) !important;
+  color: var(--text-primary) !important;
 }
 
 .voiceChannelLeft {
@@ -335,19 +347,27 @@
 }
 
 .voiceChannelIcon {
-  color: #10b981;
+  color: var(--success-color);
 }
 
 .voiceCountBadge {
   font-size: 11px;
-  background: rgba(16, 185, 129, 0.2);
-  color: #10b981;
-  padding: 2px 8px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 7px;
   border-radius: 6px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── CARDS DE USUÁRIOS (NA CALL, ONLINE, OFFLINE) ── */
+.voiceChannelBtn.channelActive .voiceCountBadge {
+  background: var(--success-soft);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+
+/* ── USER CARDS ── */
 .userList {
   display: flex;
   flex-direction: column;
@@ -355,8 +375,8 @@
 }
 
 .emptyCategory {
-  font-size: 11px;
-  color: #6b7280;
+  font-size: 11.5px;
+  color: var(--text-faint);
   padding: 4px 8px;
 }
 
@@ -364,22 +384,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: all 0.2s;
+  padding: 7px 8px;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   cursor: pointer;
 }
 
 .userCard:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-hover);
+  border-color: var(--border-subtle);
 }
 
 .userCardLeft {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -404,15 +425,16 @@
   border-radius: 50%;
   object-fit: cover;
   display: block;
-  filter: grayscale(0.6) opacity(0.6);
+  filter: grayscale(0.6) opacity(0.65);
 }
 
 .avatarFallback {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #222634;
-  color: #fff;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -426,18 +448,17 @@
   right: 0;
   width: 10px;
   height: 10px;
-  background-color: #10b981;
+  background-color: var(--success-color);
   border-radius: 50%;
-  border: 2px solid #181b24;
+  border: 2px solid var(--bg-sidebar);
 }
 
 .badgeVoice {
-  background-color: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  background-color: var(--success-color);
 }
 
 .badgeOnline {
-  background-color: #10b981;
+  background-color: var(--success-color);
 }
 
 .offlineDot {
@@ -446,15 +467,15 @@
   right: 0;
   width: 10px;
   height: 10px;
-  background-color: #6b7280;
+  background-color: var(--text-faint);
   border-radius: 50%;
-  border: 2px solid #181b24;
+  border: 2px solid var(--bg-sidebar);
 }
 
 .userDetails {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.25;
   min-width: 0;
 }
 
@@ -467,7 +488,7 @@
 .userName {
   font-size: 13px;
   font-weight: 600;
-  color: #fff;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -475,21 +496,22 @@
 
 .meTag {
   font-size: 9px;
-  background: rgba(124, 92, 255, 0.2);
-  color: #7c5cff;
-  border: 1px solid rgba(124, 92, 255, 0.4);
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--accent-border);
   padding: 1px 4px;
   border-radius: 4px;
   font-weight: 700;
 }
 
-.adminCrown, .ownerCrown {
-  color: #fbbf24;
+.adminCrown,
+.ownerCrown {
+  color: var(--warning-color);
   font-size: 11px;
 }
 
 .subOwnerShield {
-  color: #60a5fa;
+  color: var(--accent-bright);
   font-size: 11px;
 }
 
@@ -500,10 +522,9 @@
   font-size: 10px;
   font-weight: 700;
   padding: 1px 5px;
-  border-radius: 6px;
-  border: 1px solid rgba(124, 92, 255, 0.4);
+  border-radius: 5px;
+  border: 1px solid var(--accent-border);
   line-height: 1.2;
-  letter-spacing: 0.2px;
   max-width: 110px;
   white-space: nowrap;
   overflow: hidden;
@@ -518,14 +539,14 @@
 }
 
 .userSubtitle {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
-  color: #7c5cff;
+  color: var(--accent-bright);
 }
 
 .userGameSubtitle {
-  font-size: 10px;
-  color: #6b7280;
+  font-size: 10.5px;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -535,26 +556,27 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 12px;
 }
 
 .screenShareBtn {
-  background: rgba(124, 92, 255, 0.15);
-  border: 1px solid rgba(124, 92, 255, 0.3);
-  color: #7c5cff;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
   border-radius: 6px;
   padding: 3px 6px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .screenShareBtn:hover {
-  background: #7c5cff;
-  color: #fff;
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
 }
 
 .statusIcon {
@@ -567,36 +589,35 @@
 .offlineUserItem {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 6px 8px;
-  border-radius: 12px;
-  opacity: 0.65;
-  transition: opacity 0.2s, background-color 0.2s;
+  border-radius: 8px;
+  opacity: 0.7;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
   cursor: pointer;
   user-select: none;
 }
 
 .offlineUserItem:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-hover);
 }
 
 .offlineUserName {
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 /* ── ACTIVE VOICE CALL WIDGET ── */
 .activeVoiceWidget {
-  padding: 10px 14px;
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.22);
-  margin: 6px 12px 10px 12px;
-  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  margin: 6px 10px 10px;
+  border-radius: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   flex-shrink: 0;
 }
 
@@ -615,60 +636,54 @@
 .pingDotWrapper {
   position: relative;
   display: flex;
-  height: 12px;
-  width: 12px;
+  height: 10px;
+  width: 10px;
 }
 
 .pingDotAnimate {
-  animation: ping-slow 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
-  position: absolute;
-  display: inline-flex;
-  height: 100%;
-  width: 100%;
-  border-radius: 50%;
-  background-color: #10b981;
-  opacity: 0.75;
+  display: none;
 }
 
 .pingDotSolid {
   position: relative;
   display: inline-flex;
   border-radius: 50%;
-  height: 12px;
-  width: 12px;
-  background-color: #10b981;
+  height: 10px;
+  width: 10px;
+  background-color: var(--success-color);
 }
 
 .activeVoiceTitle {
   font-size: 12px;
   font-weight: 700;
-  color: #10b981;
-  line-height: 1;
+  color: var(--success-text);
+  line-height: 1.1;
 }
 
 .activeVoiceSubtitle {
-  font-size: 10px;
-  color: #9ca3af;
+  font-size: 10.5px;
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
 .hangupBtn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(244, 63, 94, 0.2);
-  color: #f43f5e;
-  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--danger-soft);
+  color: var(--danger-color);
+  border: 1px solid var(--danger-border);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .hangupBtn:hover {
-  background: #f43f5e;
-  color: #fff;
+  background: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
 }
 
 .activeVoiceButtons {
@@ -679,93 +694,97 @@
 
 .leaveCallBtn {
   padding: 6px 8px;
-  background: rgba(244, 63, 94, 0.8);
-  color: #fff;
+  background: var(--danger-color);
+  color: #ffffff;
   font-size: 11px;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: 7px;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color 0.15s ease;
 }
 
 .leaveCallBtn:hover {
-  background: #f43f5e;
+  background: var(--danger-hover);
 }
 
 .screenBtn {
   padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #e5e7eb;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   font-size: 11px;
   font-weight: 600;
-  border-radius: 8px;
-  border: none;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .screenBtn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
 }
 
 .screenBtnActive {
-  background: rgba(124, 92, 255, 0.3);
-  color: #fff;
-  border: 1px solid #7c5cff;
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
+  border-color: var(--accent-primary);
 }
 
 /* Prompt when disconnected from voice */
 .disconnectedVoiceWidget {
-  margin: 8px;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
+  margin: 8px 10px;
+  padding: 8px 11px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
 .disconnectedVoiceText {
-  font-size: 11px;
-  color: #9ca3af;
+  font-size: 11.5px;
+  color: var(--text-muted);
 }
 
 .quickJoinCallBtn {
-  padding: 6px 12px;
-  background: rgba(124, 92, 255, 0.2);
-  border: 1px solid rgba(124, 92, 255, 0.4);
-  color: #fff;
-  border-radius: 8px;
-  font-size: 11px;
+  padding: 6px 11px;
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+  border-radius: 7px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
+  gap: 5px;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .quickJoinCallBtn:hover {
-  background: #7c5cff;
+  background: var(--success-color);
+  border-color: var(--success-color);
+  color: #ffffff;
 }
 
 /* ── USER CONTROL BAR (FOOTER) ── */
 .userControlFooter {
-  height: 64px;
-  min-height: 64px;
-  padding: 0 16px;
-  background: rgba(15, 16, 26, 0.85);
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  height: 60px;
+  min-height: 60px;
+  padding: 0 12px;
+  background: var(--bg-surface-subtle);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -775,15 +794,15 @@
 .userControlLeft {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   overflow: visible;
   min-width: 0;
 }
 
 .myAvatarWrapper {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -791,26 +810,25 @@
 }
 
 .myAvatarImg {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   object-fit: cover;
-  box-shadow: 0 0 0 2px #7c5cff;
+  border: 2px solid var(--accent-primary);
   display: block;
 }
 
 .myAvatarFallback {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: #7c5cff;
-  color: #fff;
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 14px;
-  box-shadow: 0 0 0 2px #7c5cff;
+  font-size: 13.5px;
 }
 
 .myStatusDot {
@@ -819,9 +837,9 @@
   right: 0;
   width: 10px;
   height: 10px;
-  background-color: #10b981;
+  background-color: var(--success-color);
   border-radius: 50%;
-  border: 2px solid #181b24;
+  border: 2px solid var(--bg-surface-subtle);
   z-index: 2;
 }
 
@@ -829,44 +847,37 @@
   min-width: 0;
   line-height: 1.2;
   cursor: pointer;
-  padding: 2px 6px;
+  padding: 3px 6px;
   border-radius: 6px;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease;
   user-select: none;
 }
 
 .myInfo:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.myInfo:active {
-  transform: scale(0.98);
+  background: var(--bg-hover);
 }
 
 .myNameText {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 700;
-  color: #fff;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 0.15s ease;
 }
 
 .myInfo:hover .myNameText {
-  color: #c4b5fd;
+  color: var(--accent-bright);
 }
 
 .myTagText {
-  font-size: 10px;
-  color: #9ca3af;
-  transition: color 0.15s ease, text-shadow 0.15s ease;
+  font-size: 10.5px;
+  color: var(--text-muted);
   user-select: none;
 }
 
 .myTagText:hover {
-  color: #c4b5fd;
-  text-shadow: 0 0 6px rgba(196, 181, 253, 0.4);
+  color: var(--accent-bright);
 }
 
 .copiedBadge {
@@ -875,41 +886,29 @@
   gap: 4px;
   font-size: 10px;
   font-weight: 700;
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--success-text);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
   padding: 1px 6px;
   border-radius: 9999px;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .userControlButtons {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .controlBtn {
   background: transparent;
-  border: none;
-  color: #9ca3af;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  width: 31px;
+  height: 31px;
+  border-radius: 7px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -918,64 +917,40 @@
 }
 
 .controlBtn:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.12);
-  transform: translateY(-1px);
-}
-
-.controlBtn:active {
-  transform: scale(0.92);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .controlBtnDanger {
-  color: #f43f5e !important;
-  background: rgba(244, 63, 94, 0.12) !important;
+  color: var(--danger-color) !important;
+  background: var(--danger-soft) !important;
+  border-color: var(--danger-border) !important;
 }
 
 .controlBtnDanger:hover {
-  background: rgba(244, 63, 94, 0.22) !important;
-  color: #fb7185 !important;
+  background: var(--danger-color) !important;
+  color: #ffffff !important;
 }
 
-/* Transição suave e animação de troca de estado de áudio */
 .controlBtn i {
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, color 0.2s ease;
+  transition: transform 0.2s ease, color 0.15s ease;
   display: inline-block;
 }
 
-.controlBtnDanger i {
-  animation: controlBtnPop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-}
-
-@keyframes controlBtnPop {
-  0% { transform: scale(0.8) rotate(-8deg); opacity: 0.6; }
-  50% { transform: scale(1.15) rotate(4deg); }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
-}
-
-/* Microinteração na engrenagem de configurações */
-.gearBtn i {
-  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease;
-}
-
 .gearBtn:hover i {
-  transform: rotate(60deg);
-  color: #a78bfa;
-}
-
-.gearBtn:active i {
-  transform: rotate(120deg) scale(0.9);
+  transform: rotate(45deg);
+  color: var(--accent-bright);
 }
 
 /* Context Menu */
 .contextMenu {
   position: fixed;
   z-index: 10000;
-  background: #181b24;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  padding: 6px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(124, 92, 255, 0.08);
+  background: var(--bg-popover);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -985,29 +960,29 @@
 }
 
 @keyframes contextMenuIn {
-  from { opacity: 0; transform: scale(0.94) translateY(-4px); }
-  to   { opacity: 1; transform: scale(1)   translateY(0);     }
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 .contextMenuHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px 6px;
+  padding: 7px 10px 6px;
   font-size: 13px;
   font-weight: 700;
-  color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 2px;
 }
 
 .contextMenuUserTag {
   font-size: 10px;
   font-weight: 600;
-  color: #7c5cff;
-  background: rgba(124, 92, 255, 0.12);
+  color: var(--accent-bright);
+  background: var(--accent-soft);
   padding: 2px 6px;
-  border-radius: 20px;
+  border-radius: 6px;
 }
 
 .contextMenuVolume {
@@ -1022,52 +997,52 @@
   justify-content: space-between;
   font-size: 11px;
   font-weight: 500;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .contextMenuDivider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--border-subtle);
   margin: 2px 6px;
 }
 
 .contextMenuItem {
   background: transparent;
   border: none;
-  color: #e5e7eb;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 12px;
+  color: var(--text-main);
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 10px;
-  transition: background 0.12s, color 0.12s;
+  transition: background-color 0.12s ease, color 0.12s ease;
   width: 100%;
 }
 
 .contextMenuItem:hover {
-  background: rgba(124, 92, 255, 0.18);
-  color: #fff;
+  background: var(--accent-soft);
+  color: var(--text-primary);
 }
 
 .contextMenuDanger {
-  color: #e5e7eb;
+  color: var(--danger-text);
 }
 
 .contextMenuDanger:hover {
-  background: rgba(244, 63, 94, 0.18);
-  color: #f43f5e;
+  background: var(--danger-soft);
+  color: var(--danger-color);
 }
 
-/* Modals */
+/* Modals inside Sidebar */
 .modalOverlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
+  background: var(--bg-overlay);
+  backdrop-filter: blur(6px);
   z-index: 9999;
   display: flex;
   align-items: center;
@@ -1075,56 +1050,57 @@
 }
 
 .modalContent {
-  background: #181b24;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 24px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
   width: 90%;
   max-width: 440px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  color: #e5e7eb;
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
 }
 
 .modalTitle {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
-  color: #fff;
-  margin-bottom: 8px;
+  color: var(--text-primary);
+  margin-bottom: 6px;
 }
 
 .modalDesc {
   font-size: 13px;
-  color: #9ca3af;
-  margin-bottom: 20px;
-  line-height: 1.4;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+  line-height: 1.45;
 }
 
 .channelInputWrapper {
   display: flex;
   align-items: center;
-  background: #111319;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
   padding: 8px 12px;
   gap: 8px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .channelInputWrapper:focus-within {
-  border-color: #7c5cff;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
 .inputHash {
-  color: #6b7280;
-  font-size: 16px;
+  color: var(--text-muted);
+  font-size: 15px;
   font-weight: 700;
 }
 
 .channelNameInput {
   background: transparent;
   border: none;
-  color: #fff;
-  font-size: 14px;
+  color: var(--text-primary);
+  font-size: 13.5px;
   flex: 1;
   outline: none;
 }
@@ -1136,255 +1112,163 @@
 }
 
 .cancelBtn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e5e7eb;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--text-main);
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .cancelBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
 }
 
 .confirmBtn {
-  background: #7c5cff;
+  background: var(--accent-primary);
   border: none;
-  color: #fff;
+  color: var(--accent-contrast);
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease;
 }
 
 .confirmBtn:hover {
-  background: #6947f6;
+  background: var(--accent-hover);
 }
 
 .formGroup {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .formLabel {
   font-size: 12px;
   font-weight: 600;
-  color: #9ca3af;
+  color: var(--text-muted);
 }
 
 .formInput {
-  background: #111319;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  padding: 10px 12px;
-  color: #fff;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: var(--text-primary);
   font-size: 13px;
   outline: none;
 }
 
 .formInput:focus {
-  border-color: #7c5cff;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
-/* ==========================================================================
-   LIGHT THEME OVERRIDES (Concord Secondary Sidebar)
-   ========================================================================== */
-:global([data-theme="light"]) .sidebar {
-  background: #f2f3f5 !important;
-  border-color: #e5e7eb !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+.isMe {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
-:global([data-theme="light"]) .header {
-  background: #e3e5e8 !important;
-  border-bottom: 1px solid #dcdfe3 !important;
+.formGroupModal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
-:global([data-theme="light"]) .serverTitle {
-  color: #060607 !important;
+.modalInputLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
 }
 
-:global([data-theme="light"]) .serverSubtitle {
-  color: #4f545c !important;
+.logoUploadContainer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
 
-:global([data-theme="light"]) .headerChevronBtn {
-  color: #4f545c !important;
+.logoPreviewLarge {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-:global([data-theme="light"]) .headerChevronBtn:hover {
-  color: #060607 !important;
-  background: rgba(0, 0, 0, 0.05) !important;
+.logoPreviewLarge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-:global([data-theme="light"]) .sectionLabel {
-  color: #4f545c !important;
+.fileInputHidden {
+  display: none;
 }
 
-:global([data-theme="light"]) .sectionIcon {
-  color: #4f545c !important;
+.uploadLogoBtn {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-:global([data-theme="light"]) .addChannelBtn {
-  color: #4f545c !important;
+.uploadLogoBtn:hover {
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
 }
 
-:global([data-theme="light"]) .addChannelBtn:hover {
-  color: #060607 !important;
+.modalTextInput {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: 9px;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-:global([data-theme="light"]) .chevron {
-  color: #747f8d !important;
+.modalTextInput:focus {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-ring);
 }
 
-:global([data-theme="light"]) .channelItem {
-  color: #4f545c !important;
+.modalTextInput:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-:global([data-theme="light"]) .channelItem:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
-  color: #060607 !important;
+.disabledNotice {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
 }
 
-:global([data-theme="light"]) .channelActive {
-  background: rgba(124, 58, 237, 0.12) !important;
-  color: #7c3aed !important;
-  border-color: rgba(124, 58, 237, 0.25) !important;
-}
-
-:global([data-theme="light"]) .channelHash {
-  color: #747f8d !important;
-}
-
-:global([data-theme="light"]) .channelActive .channelHash {
-  color: #7c3aed !important;
-}
-
-:global([data-theme="light"]) .channelActionBtn {
-  color: #4f545c !important;
-}
-
-:global([data-theme="light"]) .channelActionBtn:hover {
-  color: #060607 !important;
-  background: rgba(0, 0, 0, 0.06) !important;
-}
-
-:global([data-theme="light"]) .voiceChannelBtn {
-  background: rgba(0, 0, 0, 0.03) !important;
-  color: #2e3338 !important;
-  border-color: rgba(0, 0, 0, 0.06) !important;
-}
-
-:global([data-theme="light"]) .voiceChannelBtn:hover {
-  background: rgba(0, 0, 0, 0.06) !important;
-}
-
-:global([data-theme="light"]) .userCard {
-  background: rgba(0, 0, 0, 0.02) !important;
-  border-color: rgba(0, 0, 0, 0.05) !important;
-}
-
-:global([data-theme="light"]) .userCard:hover {
-  background: rgba(0, 0, 0, 0.05) !important;
-}
-
-:global([data-theme="light"]) .userCardLeft span,
-:global([data-theme="light"]) .offlineUserName {
-  color: #2e3338 !important;
-}
-
-:global([data-theme="light"]) .emptyCategory {
-  color: #747f8d !important;
-}
-
-:global([data-theme="light"]) .offlineUserItem:hover {
-  background: rgba(0, 0, 0, 0.04) !important;
-}
-
-:global([data-theme="light"]) .userControlFooter {
-  background: #ebedef !important;
-  border-top: 1px solid #dcdfe3 !important;
-}
-
-:global([data-theme="light"]) .myNameText {
-  color: #060607 !important;
-}
-
-:global([data-theme="light"]) .myTagText {
-  color: #4f545c !important;
-}
-
-:global([data-theme="light"]) .controlBtn {
-  color: #4f545c !important;
-}
-
-:global([data-theme="light"]) .controlBtn:hover {
-  color: #060607 !important;
-  background: rgba(0, 0, 0, 0.06) !important;
-}
-
-:global([data-theme="light"]) .disconnectedVoiceWidget {
-  background: rgba(0, 0, 0, 0.03) !important;
-  border-color: rgba(0, 0, 0, 0.06) !important;
-}
-
-:global([data-theme="light"]) .disconnectedVoiceText {
-  color: #4f545c !important;
-}
-
-:global([data-theme="light"]) .activeVoiceWidget {
-  background: rgba(16, 185, 129, 0.1) !important;
-  border-color: rgba(16, 185, 129, 0.3) !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05) !important;
-}
-
-:global([data-theme="light"]) .contextMenu,
-:global([data-theme="light"]) .modalContent {
-  background: #ffffff !important;
-  border-color: #e5e7eb !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
-  color: #060607 !important;
-}
-
-:global([data-theme="light"]) .modalTitle {
-  color: #060607 !important;
-}
-
-:global([data-theme="light"]) .modalDesc,
-:global([data-theme="light"]) .formLabel {
-  color: #4f545c !important;
-}
-
-:global([data-theme="light"]) .channelInputWrapper,
-:global([data-theme="light"]) .formInput {
-  background: #f2f3f5 !important;
-  border-color: #dcdfe3 !important;
-  color: #060607 !important;
-}
-
-:global([data-theme="light"]) .channelNameInput {
-  color: #060607 !important;
-}
-
-:global([data-theme="light"]) .cancelBtn {
-  background: #f2f3f5 !important;
-  border-color: #dcdfe3 !important;
-  color: #2e3338 !important;
-}
-
-:global([data-theme="light"]) .cancelBtn:hover {
-  background: #e3e5e8 !important;
-}
-
-/* ─── Menu de Contexto de Mensagens Diretas (Sidebar) ─── */
+/* ─── Direct Messages Context Menu ─── */
 .dmContextMenuOverlay {
   position: fixed;
   inset: 0;
@@ -1395,16 +1279,16 @@
 .dmContextMenu {
   position: fixed;
   z-index: 100003;
-  background: #181924;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 12px;
-  padding: 6px;
+  background: var(--bg-popover);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  padding: 5px;
   min-width: 210px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: fadeIn 0.12s ease-out;
+  animation: contextMenuIn 0.12s ease-out;
 }
 
 .dmContextMenuItem {
@@ -1412,35 +1296,35 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px 12px;
+  padding: 8px 10px;
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: 7px;
   font-size: 13px;
   font-weight: 500;
-  color: #e2e8f0;
+  color: var(--text-main);
   cursor: pointer;
   text-align: left;
-  transition: background 0.12s, color 0.12s;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 
 .dmContextMenuItem:hover {
-  background: #5865f2;
-  color: #ffffff;
+  background: var(--accent-primary);
+  color: var(--accent-contrast);
 }
 
 .dmContextMenuItemDanger {
-  color: #ef4444 !important;
+  color: var(--danger-text) !important;
 }
 
 .dmContextMenuItemDanger:hover {
-  background: rgba(239, 68, 68, 0.2) !important;
-  color: #fca5a5 !important;
+  background: var(--danger-soft) !important;
+  color: var(--danger-color) !important;
 }
 
 .dmContextMenuDivider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-subtle);
   margin: 4px 0;
 }
 
