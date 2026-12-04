@@ -3,8 +3,9 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../stores/useAppStore';
-import { leaveServerFromSupabase, removeMyServer, markServerAsLeft, type SavedServer } from '../lib/supabase';
-import { getStoredTheme, toggleTheme, type ThemeMode } from '../utils/theme';
+import { leaveServerFromSupabase, removeMyServer, markServerAsLeft, saveUserSettingsToCloud, type SavedServer } from '../lib/supabase';
+import { getStoredTheme, getStoredThemePreset, toggleTheme, type ThemeMode } from '../utils/theme';
+import { ThemeEmblem } from '../themes/ThemeEmblem';
 import { InviteFriendsModal } from './InviteFriendsModal';
 import styles from './ServerRail.module.css';
 
@@ -220,6 +221,8 @@ export const ServerRail: React.FC<ServerRailProps> = ({ onOpenProfile }) => {
   const handleThemeToggle = () => {
     const next = toggleTheme();
     setTheme(next);
+    // Persiste o modo (mantendo o preset atual) no Electron e na conta
+    saveUserSettingsToCloud({ theme: next, themePreset: getStoredThemePreset() }).catch(() => {});
   };
 
   const handleAvatarClick = () => {
@@ -325,6 +328,9 @@ export const ServerRail: React.FC<ServerRailProps> = ({ onOpenProfile }) => {
 
         {/* ── 4. RODAPÉ DO RAIL: TEMA E PERFIL ── */}
         <div className={styles.railFooter}>
+          {/* Emblema temático: só aparece em presets com assinatura visual (ex.: Vice City) */}
+          <ThemeEmblem variant="badge" />
+
           <button
             className={styles.themeBtn}
             onClick={handleThemeToggle}
@@ -386,7 +392,7 @@ export const ServerRail: React.FC<ServerRailProps> = ({ onOpenProfile }) => {
                 <i className={`fa-solid fa-bell-slash ${styles.contextItemIcon}`} />
                 <span>Silenciar Servidor</span>
               </div>
-              <i className="fa-solid fa-chevron-right" style={{ fontSize: '10px', color: '#9ca3af' }} />
+              <i className="fa-solid fa-chevron-right" style={{ fontSize: '10px', color: 'var(--text-muted)' }} />
             </button>
 
             {muteSubmenuOpen && (

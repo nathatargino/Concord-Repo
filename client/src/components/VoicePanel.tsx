@@ -37,7 +37,9 @@ export const VoicePanel: React.FC<Props> = ({
   return (
     <div className={styles.panel}>
       <div className={styles.header}>
-        <span className={styles.headerIcon}>🎙️</span>
+        <span className={styles.headerIcon}>
+          <i className="fa-solid fa-microphone" />
+        </span>
         <h2 className={styles.headerTitle}>Chamada de Voz</h2>
         {voiceCount > 0 && (
           <span className={styles.voiceCount}>{voiceCount}</span>
@@ -54,7 +56,13 @@ export const VoicePanel: React.FC<Props> = ({
         >
           <div className={styles.voiceBtnInner}>
             <span className={styles.voiceBtnIcon}>
-              {loading ? '⏳' : inVoice ? '📵' : '📞'}
+              {loading ? (
+                <i className="fa-solid fa-spinner fa-spin" />
+              ) : inVoice ? (
+                <i className="fa-solid fa-phone-slash" />
+              ) : (
+                <i className="fa-solid fa-phone" />
+              )}
             </span>
             <span className={styles.voiceBtnLabel}>
               {loading ? 'Conectando...' : inVoice ? 'Sair da Call' : 'Entrar na Call'}
@@ -70,7 +78,9 @@ export const VoicePanel: React.FC<Props> = ({
             onClick={amSharing ? onStopScreenShare : onStartScreenShare}
             title={amSharing ? 'Parar compartilhamento' : 'Compartilhar tela'}
           >
-            <span className={styles.screenShareIcon}>🖥️</span>
+            <span className={styles.screenShareIcon}>
+              <i className="fa-solid fa-desktop" />
+            </span>
             <span>{amSharing ? 'Parar Screen Share' : 'Compartilhar Tela'}</span>
           </button>
         )}

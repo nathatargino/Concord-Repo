@@ -147,7 +147,7 @@ export const YouTubeSearchModal: React.FC<Props> = ({
 
           <div className={styles.headerActions}>
             <button className={styles.closeBtn} onClick={onClose} title="Fechar">
-              ✕
+              <i className="fa-solid fa-xmark" />
             </button>
           </div>
         </div>
@@ -157,7 +157,9 @@ export const YouTubeSearchModal: React.FC<Props> = ({
         {/* Search Bar */}
         <div className={styles.searchBarWrapper}>
           <form onSubmit={handleFormSubmit} className={styles.searchBar}>
-            <span className={styles.searchIcon}>🔍</span>
+            <span className={styles.searchIcon}>
+              <i className="fa-solid fa-magnifying-glass" />
+            </span>
             <input
               ref={inputRef}
               type="text"
@@ -261,14 +263,18 @@ export const YouTubeSearchModal: React.FC<Props> = ({
             ))
           ) : hasSearched ? (
             <div className={styles.stateMessage}>
-              <span className={styles.stateIcon}>🔎</span>
+              <span className={styles.stateIcon}>
+                <i className="fa-solid fa-magnifying-glass" />
+              </span>
               <span className={styles.stateText}>
                 Nenhum resultado encontrado para &quot;{query}&quot;. Tente outros termos ou cole a URL direta do vídeo.
               </span>
             </div>
           ) : (
             <div className={styles.stateMessage}>
-              <span className={styles.stateIcon}>🎧</span>
+              <span className={styles.stateIcon}>
+                <i className="fa-solid fa-headphones" />
+              </span>
               <span className={styles.stateText}>
                 Pesquise por músicas, álbuns ou artistas para adicionar diretamente à sala.
               </span>

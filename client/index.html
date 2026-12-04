@@ -6,14 +6,19 @@
   <script>
     (function() {
       try {
+        var p = localStorage.getItem('concord_theme_preset');
+        document.documentElement.setAttribute('data-theme-preset', p || 'classic');
         var t = localStorage.getItem('concord_theme');
         if (t === 'light') {
           document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.style.colorScheme = 'light';
         } else {
           document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.style.colorScheme = 'dark';
         }
       } catch (e) {
         document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.style.colorScheme = 'dark';
       }
     })();
   </script>

@@ -435,7 +435,7 @@ export const ServerActionModal: React.FC = () => {
                   <i className="fa-solid fa-bolt" />
                   <span>Chamada Efêmera de 14 Horas</span>
                 </div>
-                <p className={styles.description} style={{ color: '#e2e8f0', margin: 0 }}>
+                <p className={styles.description} style={{ margin: 0 }}>
                   Perfeita para reuniões pontuais, estudos em grupo, assistir vídeos juntos e jogar com amigos sem precisar gerenciar servidores.
                 </p>
                 <ul className={styles.tempRoomFeatures}>

@@ -23,14 +23,14 @@ const POPULAR_EMOJIS = [
 ];
 
 const ROLE_COLORS = [
-  { name: 'Roxo Real', hex: '#7c5cff' },
-  { name: 'Dourado', hex: '#f59e0b' },
+  { name: 'Azul Ardósia', hex: '#46638a' },
+  { name: 'Ardósia Claro', hex: '#6b8bb5' },
+  { name: 'Âmbar', hex: '#d97706' },
+  { name: 'Prata', hex: '#a1a1aa' },
+  { name: 'Grafite', hex: '#71717a' },
   { name: 'Esmeralda', hex: '#10b981' },
-  { name: 'Ciano', hex: '#06b6d4' },
-  { name: 'Azul', hex: '#3b82f6' },
-  { name: 'Rosa Neon', hex: '#ec4899' },
+  { name: 'Teal', hex: '#14b8a6' },
   { name: 'Carmesim', hex: '#ef4444' },
-  { name: 'Índigo', hex: '#6366f1' },
 ];
 
 export const ManageRolesModal: React.FC<ManageRolesModalProps> = ({
@@ -46,7 +46,7 @@ export const ManageRolesModal: React.FC<ManageRolesModalProps> = ({
 }) => {
   const [roleName, setRoleName] = useState(currentCustomRole?.name || '');
   const [roleEmoji, setRoleEmoji] = useState(currentCustomRole?.emoji || '🛡️');
-  const [roleColor, setRoleColor] = useState(currentCustomRole?.color || '#7c5cff');
+  const [roleColor, setRoleColor] = useState(currentCustomRole?.color || '#46638a');
   const [isAdmin, setIsAdmin] = useState(Boolean(currentCustomRole?.isAdmin));
   const [isSaving, setIsSaving] = useState(false);
 
@@ -54,7 +54,7 @@ export const ManageRolesModal: React.FC<ManageRolesModalProps> = ({
     if (isOpen) {
       setRoleName(currentCustomRole?.name || '');
       setRoleEmoji(currentCustomRole?.emoji || '🛡️');
-      setRoleColor(currentCustomRole?.color || '#7c5cff');
+      setRoleColor(currentCustomRole?.color || '#46638a');
       setIsAdmin(Boolean(currentCustomRole?.isAdmin));
     }
   }, [isOpen, currentCustomRole]);

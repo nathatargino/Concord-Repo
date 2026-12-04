@@ -18,7 +18,8 @@ import { useAudioStore } from '../stores/useAudioStore';
 import { CustomSelect } from './CustomSelect';
 import { LoginModal } from './LoginModal';
 import toast from 'react-hot-toast';
-import { getStoredTheme, applyTheme, type ThemeMode } from '../utils/theme';
+import { useThemePreferences } from '../themes';
+import { ThemeSettingsPanel } from './ThemeSettingsPanel';
 
 interface Props {
   onClose: () => void;
@@ -126,15 +127,8 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
   const [inviteCopied, setInviteCopied] = useState(false);
   const inviteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Tema Claro / Escuro
-  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme);
-  useEffect(() => {
-    const handleThemeChange = (e: any) => {
-      if (e.detail?.theme) setTheme(e.detail.theme);
-    };
-    window.addEventListener('concord:theme-changed', handleThemeChange);
-    return () => window.removeEventListener('concord:theme-changed', handleThemeChange);
-  }, []);
+  // Preferências de Tema (Preset + Modo Claro / Escuro) — estado global reativo
+  const { mode: theme, preset: themePreset } = useThemePreferences();
 
   useEffect(() => {
     const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
@@ -933,7 +927,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
         );
       }
 
-      await saveUserSettingsToCloud({ systemNotifications, theme });
+      await saveUserSettingsToCloud({ systemNotifications, theme, themePreset });
       onUpdate(cleanName, avatarUrl);
       toast.success('Perfil atualizado e salvo com sucesso!');
       handleClose();
@@ -1020,7 +1014,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                 <p className={styles.serverInfoLabel}>Identificador do Servidor</p>
                 <p className={styles.serverInfoCode} onClick={handleCopyCode} title="Clique para copiar">
                   <span>{room.code}</span>
-                  <i className="fa-solid fa-copy" style={{ fontSize: '11px', color: '#9ca3af' }}></i>
+                  <i className="fa-solid fa-copy" style={{ fontSize: '11px', color: 'var(--text-muted)' }}></i>
                 </p>
               </div>
               <span className={styles.serverBadge}>
@@ -1166,20 +1160,20 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <i 
                     className={`fa-solid ${inviteCopied ? 'fa-check' : 'fa-link'}`} 
                     style={{ 
-                      color: inviteCopied ? '#10b981' : '#7c5cff',
+                      color: inviteCopied ? 'var(--success-color)' : 'var(--accent-primary)',
                       transition: 'all 0.2s ease',
-                      transform: inviteCopied ? 'scale(1.15)' : 'scale(1)'
+                      transform: inviteCopied ? 'scale(1.1)' : 'scale(1)'
                     }}
                   />
-                  <span style={{ color: inviteCopied ? '#10b981' : undefined, fontWeight: inviteCopied ? 600 : undefined }}>
-                    {inviteCopied ? 'Convite Copiado! ✓' : 'Convidar Amigos'}
+                  <span style={{ color: inviteCopied ? 'var(--success-text)' : undefined, fontWeight: inviteCopied ? 600 : undefined }}>
+                    {inviteCopied ? 'Convite Copiado!' : 'Convidar Amigos'}
                   </span>
                 </span>
                 <i 
                   className={`fa-solid ${inviteCopied ? 'fa-circle-check' : 'fa-chevron-right'}`} 
                   style={{ 
                     fontSize: '11px', 
-                    color: inviteCopied ? '#10b981' : '#6b7280',
+                    color: inviteCopied ? 'var(--success-color)' : 'var(--text-muted)',
                     transition: 'all 0.2s ease'
                   }} 
                 />
@@ -1192,10 +1186,10 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                 className={styles.actionBtn}
               >
                 <span className={styles.actionBtnContent}>
-                  <i className="fa-solid fa-house" style={{ color: '#9ca3af' }}></i>
+                  <i className="fa-solid fa-house" style={{ color: 'var(--text-muted)' }}></i>
                   <span>Voltar ao Menu</span>
                 </span>
-                <i className="fa-solid fa-chevron-right" style={{ fontSize: '11px', color: '#6b7280' }}></i>
+                <i className="fa-solid fa-chevron-right" style={{ fontSize: '11px', color: 'var(--text-faint)' }}></i>
               </button>
 
               {/* Sair do Servidor */}
@@ -1303,49 +1297,8 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               />
             </div>
 
-            {/* Tema e Aparência */}
-            <div className={styles.appearanceSection}>
-              <label className={styles.label}>Tema do Aplicativo</label>
-              <div className={styles.themeOptionsGrid}>
-                <button
-                  type="button"
-                  className={`${styles.themeOptionCard} ${theme === 'dark' ? styles.themeOptionCardActive : ''}`}
-                  onClick={() => {
-                    applyTheme('dark');
-                    setTheme('dark');
-                    saveUserSettingsToCloud({ theme: 'dark' });
-                  }}
-                >
-                  <div className={styles.themeOptionIcon}>
-                    <i className="fa-solid fa-moon" />
-                  </div>
-                  <div className={styles.themeOptionInfo}>
-                    <span className={styles.themeOptionTitle}>Tema Escuro</span>
-                    <span className={styles.themeOptionDesc}>Preto profundo e roxo neon clássico</span>
-                  </div>
-                  {theme === 'dark' && <i className={`fa-solid fa-circle-check ${styles.themeCheckIcon}`} />}
-                </button>
-
-                <button
-                  type="button"
-                  className={`${styles.themeOptionCard} ${theme === 'light' ? styles.themeOptionCardActive : ''}`}
-                  onClick={() => {
-                    applyTheme('light');
-                    setTheme('light');
-                    saveUserSettingsToCloud({ theme: 'light' });
-                  }}
-                >
-                  <div className={styles.themeOptionIcon}>
-                    <i className="fa-solid fa-sun" />
-                  </div>
-                  <div className={styles.themeOptionInfo}>
-                    <span className={styles.themeOptionTitle}>Tema Claro</span>
-                    <span className={styles.themeOptionDesc}>Tons neutros modernos e alto contraste</span>
-                  </div>
-                  {theme === 'light' && <i className={`fa-solid fa-circle-check ${styles.themeCheckIcon}`} />}
-                </button>
-              </div>
-            </div>
+            {/* Tema e Aparência — Preset de Tema + Modo (Escuro / Claro) */}
+            <ThemeSettingsPanel />
 
             {/* Notificações do Sistema no Chat */}
             <div className={styles.notificationSection}>
@@ -1515,7 +1468,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
             <div className={styles.noiseSection}>
               <div className={styles.sectionHeader}>
                 <label className={styles.label} style={{ margin: 0 }}>
-                  <i className="fa-solid fa-wand-magic-sparkles" style={{ color: '#7c5cff', marginRight: '6px' }} />
+                  <i className="fa-solid fa-wand-magic-sparkles" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                   Supressão de Ruído
                 </label>
                 <span className={styles.sectionHelp}>
@@ -1613,7 +1566,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={styles.manualSensitivityWrapper}>
                     <div className={styles.sliderHeader}>
                       <span className={styles.sliderLabel}>
-                        <i className="fa-solid fa-sliders" style={{ color: '#7c5cff', marginRight: '6px' }} />
+                        <i className="fa-solid fa-sliders" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                         Limiar de Sensibilidade
                       </span>
                       <span className={styles.sliderValue}>{noiseGateThreshold} dB</span>
@@ -1641,7 +1594,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               <div className={styles.keybindHeaderRow}>
                 <div>
                   <label className={styles.label} style={{ margin: 0 }}>
-                    <i className="fa-solid fa-keyboard" style={{ color: '#22d3ee', marginRight: '6px' }} />
+                    <i className="fa-solid fa-keyboard" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                     Teclas de Atalho (Keybinds Globais em Jogos)
                   </label>
                   <span className={styles.sectionHelp}>
@@ -1664,7 +1617,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={`${styles.keybindItem} ${recordingKeybind === 'mic' ? styles.keybindItemRecording : ''}`}>
                     <div className={styles.keybindInfo}>
                       <div className={styles.keybindTitle}>
-                        <i className="fa-solid fa-microphone-slash" style={{ color: '#f43f5e' }} />
+                        <i className="fa-solid fa-microphone-slash" style={{ color: 'var(--danger-color)' }} />
                         <span>Mutar / Desmutar Microfone</span>
                       </div>
                       <span className={styles.keybindDesc}>
@@ -1691,7 +1644,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                   <div className={`${styles.keybindItem} ${recordingKeybind === 'deafen' ? styles.keybindItemRecording : ''}`}>
                     <div className={styles.keybindInfo}>
                       <div className={styles.keybindTitle}>
-                        <i className="fa-solid fa-volume-xmark" style={{ color: '#a855f7' }} />
+                        <i className="fa-solid fa-volume-xmark" style={{ color: 'var(--warning-color)' }} />
                         <span>Ensurdecer / Mutar Áudio da Call</span>
                       </div>
                       <span className={styles.keybindDesc}>
@@ -1733,7 +1686,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
             <div className={styles.screenQualitySection}>
               <div className={styles.sectionHeader}>
                 <label className={styles.label} style={{ margin: 0 }}>
-                  <i className="fa-solid fa-desktop" style={{ color: '#38bdf8', marginRight: '6px' }} />
+                  <i className="fa-solid fa-desktop" style={{ color: 'var(--accent-bright)', marginRight: '6px' }} />
                   Qualidade Padrão de Transmissão de Tela
                 </label>
                 <span className={styles.sectionHelp}>

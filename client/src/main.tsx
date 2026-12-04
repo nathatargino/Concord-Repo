@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { Router } from './router'
 import { initTheme } from './utils/theme'
 import './index.css'
+import './themes/decorations'
 
 initTheme()
 

@@ -32,11 +32,14 @@ export const CrunchyrollIcon = () => (
   </svg>
 );
 
-// YouTube icon
+// YouTube icon (clean vector using currentColor to match studio monochrome switcher)
 export const YouTubeIcon = ({ active }: { active?: boolean }) => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill={active ? '#FF5252' : '#9ca3af'} aria-hidden="true" style={{ flexShrink: 0 }}>
-    <path d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.96-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58z"/>
-    <polygon points="9.75 15.02 15.5 12 9.75 8.98 9.75 15.02" fill="white"/>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0, opacity: active ? 1 : 0.8 }}>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M22.54 6.42a2.78 2.78 0 0 0-1.95-1.96C18.88 4 12 4 12 4s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 6.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 5.58 2.78 2.78 0 0 0 1.95 1.96C5.12 20 12 20 12 20s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.96-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-5.58zM9.75 15.02V8.98L15.5 12l-5.75 3.02z"
+    />
   </svg>
 );
 
@@ -48,11 +51,29 @@ export const PLATFORMS: { id: Platform; label: string }[] = [
 ];
 
 interface Props {
-  onRequestMusic: (url: string, title?: string, playNow?: boolean) => void;
+  onRequestMusic: (url: string, title?: string, playNow?: boolean, requesterName?: string) => void;
   onRemoveFromQueue: (token: number) => void;
   onReorderQueue: (oldIndex: number, newIndex: number) => void;
   onWatchSessionStart?: (data: { platform: 'netflix' | 'prime' | 'crunchyroll'; titleUrl: string; positionSeconds: number; isPlaying: boolean }) => void;
   inVoice: boolean;
+}
+
+function extractVideoId(url: string): string | null {
+  const trimmed = url.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const patterns = [
+    /(?:v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:embed\/)([a-zA-Z0-9_-]{11})/,
+    /(?:shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:live\/)([a-zA-Z0-9_-]{11})/,
+    /(?:v\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const pattern of patterns) {
+    const match = trimmed.match(pattern);
+    if (match) return match[1];
+  }
+  return null;
 }
 
 export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue, onReorderQueue, onWatchSessionStart, inVoice }) => {
@@ -68,6 +89,8 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
     currentVideoId,
     currentTrackTitle,
     currentRequestedBy,
+    trackMetaCache,
+    cacheTrackMeta,
     isPlaying,
     activeStreaming,
     setActiveStreaming,
@@ -155,7 +178,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
     });
 
     const label = service === 'netflix' ? 'Netflix' : service === 'prime' ? 'Prime Video' : 'Crunchyroll';
-    notifyInChat(`🎬 Watch Party iniciada na ${label}! Todos na call já podem clicar em Sincronizar.`);
+    notifyInChat(`Watch Party iniciada na ${label}. Todos na call já podem clicar em Sincronizar.`);
     setShowVideoPlayer(true);
   };
 
@@ -250,7 +273,15 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
       return;
     }
     if (!url.trim()) return;
-    onRequestMusic(url.trim(), undefined, false);
+    const vId = extractVideoId(url.trim());
+    const myName = useAppStore.getState().myName;
+    if (vId) {
+      cacheTrackMeta(vId, { requestedBy: myName });
+      if (!currentVideoId || !isPlaying) {
+        useAppStore.getState().setCurrentRequestedBy(myName);
+      }
+    }
+    onRequestMusic(url.trim(), undefined, false, myName);
     setSelectedPlatform('youtube');
     setUrl('');
   };
@@ -260,15 +291,22 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
       notifyInChat('Você precisa estar em uma call de voz para reproduzir vídeos.');
       return;
     }
-    onRequestMusic(`https://www.youtube.com/watch?v=${videoId}`, title, false);
+    const myName = useAppStore.getState().myName;
+    cacheTrackMeta(videoId, { title, requestedBy: myName });
+    if (!currentVideoId || !isPlaying) {
+      useAppStore.getState().setCurrentRequestedBy(myName);
+      if (title) useAppStore.getState().setCurrentTrackTitle(title);
+    }
+    onRequestMusic(`https://www.youtube.com/watch?v=${videoId}`, title, false, myName);
     setSelectedPlatform('youtube');
     notifyInChat(`"${title || 'Vídeo'}" adicionado à fila!`);
     // Mantém o modal de busca do YouTube aberto para permitir adicionar mais músicas consecutivas
   };
 
   const activeVideoId = currentVideoId || (isPlaying && musicQueue[0]?.videoId ? musicQueue[0].videoId : null);
-  const activeTitle = currentTrackTitle || trackTitle || (activeVideoId ? musicQueue.find(m => m.videoId === activeVideoId)?.title : null);
-  const activeRequestedBy = currentRequestedBy || (activeVideoId ? musicQueue.find(m => m.videoId === activeVideoId)?.requestedBy : null);
+  const cachedMeta = activeVideoId ? trackMetaCache[activeVideoId] : null;
+  const activeTitle = currentTrackTitle || trackTitle || cachedMeta?.title || (activeVideoId ? musicQueue.find(m => m.videoId === activeVideoId)?.title : null);
+  const activeRequestedBy = currentRequestedBy || cachedMeta?.requestedBy || (activeVideoId ? musicQueue.find(m => m.videoId === activeVideoId)?.requestedBy : null);
 
   const isStreamingPlatform = selectedPlatform === 'netflix' || selectedPlatform === 'prime' || selectedPlatform === 'crunchyroll';
   const platformName = selectedPlatform === 'netflix' ? 'Netflix' : selectedPlatform === 'prime' ? 'Prime Video' : 'Crunchyroll';
@@ -433,8 +471,9 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
                         className={styles.removeQueueBtn}
                         onClick={() => onRemoveFromQueue(item.token)}
                         title="Remover da fila"
+                        aria-label="Remover da fila"
                       >
-                        ✕
+                        <i className="fa-solid fa-xmark" style={{ fontSize: '11px' }} />
                       </button>
                     </div>
                   ))}
@@ -488,7 +527,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
                       <span className={styles.musicWatchPartyTitle}>Watch Party Ativa</span>
                     </div>
                     <p className={styles.musicWatchPartyText}>
-                      Líder: <strong>{watchSession.startedByName || 'Amigo'}</strong> ({watchSession.isPlaying ? '▶ assistindo' : '⏸ pausado'})
+                      Líder: <strong>{watchSession.startedByName || 'Amigo'}</strong> ({watchSession.isPlaying ? 'assistindo' : 'pausado'})
                     </p>
                     <button
                       type="button"

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { useAppStore } from '../stores/useAppStore';
-import { applyTheme } from '../utils/theme';
+import { applyThemePreferences, getStoredThemePreset } from '../utils/theme';
+import { isThemePresetId } from '../themes/registry';
 import {
   broadcastFriendRequest,
   broadcastFriendRequestResponse,
@@ -1074,6 +1075,8 @@ export interface UserAccountSettings {
   systemNotifications: boolean;
   systemNotificationsExplicit?: boolean;
   theme: 'dark' | 'light';
+  /** Preset de tema (ex.: 'classic', 'vice-city'). Eixo independente do modo. */
+  themePreset?: string;
   updatedAt?: string;
   [key: string]: any;
 }
@@ -1083,6 +1086,7 @@ export function getLocalUserSettings(): UserAccountSettings {
     systemNotifications: typeof window !== 'undefined' ? localStorage.getItem('concord_system_notifications_v2') === 'true' : false,
     systemNotificationsExplicit: typeof window !== 'undefined' ? localStorage.getItem('concord_system_notifications_v2') !== null : false,
     theme: (typeof window !== 'undefined' ? (localStorage.getItem('concord_theme') as 'dark' | 'light') : null) || 'dark',
+    themePreset: getStoredThemePreset(),
   };
 }
 
@@ -1107,12 +1111,18 @@ export async function saveUserSettingsToCloud(settings: Partial<UserAccountSetti
       localStorage.setItem('concord_theme', merged.theme);
     } catch {}
   }
+  if (merged.themePreset) {
+    try {
+      localStorage.setItem('concord_theme_preset', merged.themePreset);
+    } catch {}
+  }
 
   // 2. Persistir localmente no Electron se disponível
   savePrefsToElectron({
     concord_system_notifications_v2: String(merged.systemNotifications),
     concord_system_notifications: String(merged.systemNotifications),
     concord_theme: merged.theme,
+    concord_theme_preset: merged.themePreset || 'classic',
   }).catch(() => {});
 
   // 3. Persistir na conta Supabase se logado (permanente em qualquer máquina)
@@ -1238,10 +1248,12 @@ export async function syncProfileAfterAuth(user: any): Promise<{ username: strin
       useAppStore.getState().setSystemNotificationsEnabled(cloudSettings.systemNotifications);
     }
     if (cloudSettings.theme && (cloudSettings.theme === 'dark' || cloudSettings.theme === 'light')) {
-      try {
-        localStorage.setItem('concord_theme', cloudSettings.theme);
-      } catch {}
-      applyTheme(cloudSettings.theme);
+      applyThemePreferences({
+        mode: cloudSettings.theme,
+        ...(isThemePresetId(cloudSettings.themePreset) ? { preset: cloudSettings.themePreset } : {}),
+      });
+    } else if (isThemePresetId(cloudSettings.themePreset)) {
+      applyThemePreferences({ preset: cloudSettings.themePreset });
     }
   }
 
@@ -1487,15 +1499,18 @@ export async function syncCloudUserData(userId?: string): Promise<void> {
         } catch {}
         useAppStore.getState().setSystemNotificationsEnabled(effectiveSysNotif);
         if (userSettings.theme && (userSettings.theme === 'dark' || userSettings.theme === 'light')) {
-          try {
-            localStorage.setItem('concord_theme', userSettings.theme);
-          } catch {}
-          applyTheme(userSettings.theme);
+          applyThemePreferences({
+            mode: userSettings.theme,
+            ...(isThemePresetId(userSettings.themePreset) ? { preset: userSettings.themePreset } : {}),
+          });
+        } else if (isThemePresetId(userSettings.themePreset)) {
+          applyThemePreferences({ preset: userSettings.themePreset });
         }
         savePrefsToElectron({
           concord_system_notifications_v2: String(effectiveSysNotif),
           concord_system_notifications: String(effectiveSysNotif),
           concord_theme: userSettings.theme || 'dark',
+          concord_theme_preset: getStoredThemePreset(),
         }).catch(() => {});
       }
     }

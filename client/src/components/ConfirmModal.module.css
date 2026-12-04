@@ -1,15 +1,15 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.75);
+  background-color: var(--bg-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100000;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   padding: 16px;
-  animation: fadeIn 0.18s ease-out;
+  animation: fadeIn 0.16s ease-out;
 }
 
 @keyframes fadeIn {
@@ -20,7 +20,7 @@
 @keyframes modalPop {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(8px);
+    transform: scale(0.96) translateY(6px);
   }
   to {
     opacity: 1;
@@ -29,22 +29,22 @@
 }
 
 .modal {
-  background: #181b24;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 20px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
   padding: 24px;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 35px rgba(239, 68, 68, 0.15);
+  box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 16px;
+  animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
 }
 
 .modalNormal {
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 35px rgba(124, 92, 255, 0.15);
+  box-shadow: var(--shadow-lg);
 }
 
 .header {
@@ -54,26 +54,26 @@
 }
 
 .iconWrapper {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 17px;
   flex-shrink: 0;
 }
 
 .iconDanger {
-  background: rgba(239, 68, 68, 0.16);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #ef4444;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-color);
 }
 
 .iconNormal {
-  background: rgba(124, 92, 255, 0.16);
-  border: 1px solid rgba(124, 92, 255, 0.35);
-  color: #7c5cff;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
 }
 
 .titleArea {
@@ -83,9 +83,9 @@
 
 .title {
   margin: 0;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .body {
@@ -96,17 +96,17 @@
 
 .message {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 600;
-  color: #e2e8f0;
-  line-height: 1.4;
+  color: var(--text-primary);
+  line-height: 1.45;
 }
 
 .subMessage {
   margin: 0;
   font-size: 12.5px;
-  color: #94a3b8;
-  line-height: 1.4;
+  color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .actions {
@@ -114,60 +114,54 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .cancelBtn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  padding: 10px 18px;
-  font-size: 13.5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 9px 16px;
+  font-size: 13px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--text-main);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .cancelBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
 }
 
 .confirmDangerBtn {
-  background: #ef4444;
+  background: var(--danger-color);
   border: none;
-  border-radius: 12px;
-  padding: 10px 20px;
-  font-size: 13.5px;
-  font-weight: 700;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
   color: #ffffff;
   cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4);
+  transition: background-color 0.15s ease;
 }
 
 .confirmDangerBtn:hover {
-  background: #dc2626;
-  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.55);
-  transform: translateY(-1px);
+  background: var(--danger-hover);
 }
 
 .confirmNormalBtn {
-  background: #7c5cff;
+  background: var(--accent-primary);
   border: none;
-  border-radius: 12px;
-  padding: 10px 20px;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-contrast);
   cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 4px 14px rgba(124, 92, 255, 0.4);
+  transition: background-color 0.15s ease;
 }
 
 .confirmNormalBtn:hover {
-  background: #6d46f7;
-  box-shadow: 0 6px 18px rgba(124, 92, 255, 0.55);
-  transform: translateY(-1px);
+  background: var(--accent-hover);
 }

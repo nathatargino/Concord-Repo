@@ -1,27 +1,27 @@
-/* ─── PiP Player — seguindo o design system do Concord ─── */
+/* ─── PiP Player — Concord Design System ─── */
 
 .pipContainer {
   width: 100vw;
   height: 100vh;
   margin: 0;
   padding: 0;
-  background: #0e0e18;
+  background: var(--bg-app);
   overflow: hidden;
   position: relative;
   display: flex;
   flex-direction: column;
   user-select: none;
-  font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  border: 1px solid rgba(124, 92, 255, 0.25);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  border: 1px solid var(--border-default);
   box-sizing: border-box;
 }
 
-/* ─── BARRA SUPERIOR ARRASTÁVEL ─── */
+/* ─── Draggable Top Bar ─── */
 .dragHeader {
   height: 30px;
   min-height: 30px;
-  background: #111319;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--bg-rail);
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,8 +44,8 @@
 }
 
 .gripIcon {
-  color: rgba(124, 92, 255, 0.6);
-  font-size: 13px;
+  color: var(--accent-bright);
+  font-size: 12px;
   display: flex;
   align-items: center;
 }
@@ -53,7 +53,7 @@
 .dragTitle {
   font-size: 11px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -61,9 +61,9 @@
 
 .closeBtn {
   -webkit-app-region: no-drag;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.7);
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
   width: 20px;
   height: 20px;
   border-radius: 5px;
@@ -71,22 +71,22 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   font-size: 11px;
 }
 
 .closeBtn:hover {
-  background: rgba(239, 68, 68, 0.75);
-  border-color: rgba(239, 68, 68, 0.9);
-  color: #fff;
+  background: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
 }
 
-/* ─── ÁREA DO VÍDEO ─── */
+/* ─── Video Area ─── */
 .videoWrapper {
   flex: 1;
   width: 100%;
   position: relative;
-  background: #000;
+  background: var(--bg-media-stage);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -107,7 +107,7 @@
   border: none !important;
 }
 
-/* ─── BOTÃO CENTRAL PLAY/PAUSE (Issue 3) ─── */
+/* ─── Center Play/Pause Button ─── */
 .centerPlayOverlay {
   position: absolute;
   inset: 0;
@@ -116,7 +116,7 @@
   justify-content: center;
   z-index: 35;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
   pointer-events: none;
 }
 
@@ -127,34 +127,32 @@
 
 .centerPlayBtn {
   -webkit-app-region: no-drag;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: rgba(14, 14, 24, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 2px solid rgba(124, 92, 255, 0.6);
-  color: #fff;
+  background: rgba(15, 17, 21, 0.82);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(124, 92, 255, 0);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 .centerPlayBtn:hover {
-  background: rgba(124, 92, 255, 0.85);
-  border-color: #7c5cff;
-  box-shadow: 0 4px 24px rgba(124, 92, 255, 0.5), 0 0 0 6px rgba(124, 92, 255, 0.15);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
   transform: scale(1.05);
 }
 
 .centerPlayBtn:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
-/* ─── OVERLAY DE CONTROLES (seek/volume) ─── */
+/* ─── Controls Overlay (seek/volume) ─── */
 .videoOverlay {
   position: absolute;
   bottom: 0;
@@ -162,9 +160,9 @@
   right: 0;
   z-index: 40;
   padding: 6px 8px;
-  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(10, 10, 24, 0.95) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(12, 14, 18, 0.92) 100%);
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.18s ease;
   -webkit-app-region: no-drag;
 }
 
@@ -176,20 +174,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: rgba(17, 19, 25, 0.8);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(18, 21, 26, 0.88);
   padding: 4px 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .timeLabel {
-  font-family: 'Space Mono', monospace;
-  font-size: 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.65);
-  min-width: 26px;
+  color: rgba(255, 255, 255, 0.78);
+  min-width: 28px;
   text-align: center;
 }
 
@@ -203,11 +199,12 @@
   width: 100%;
   height: 3px;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.18);
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 2px;
   outline: none;
   cursor: pointer;
-  accent-color: #7c5cff;
+  accent-color: var(--accent-hover);
 }
 
 .volumeWrapper {
@@ -220,7 +217,7 @@
 .volumeBtn {
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.75);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -231,24 +228,25 @@
 }
 
 .volumeBtn:hover {
-  color: #fff;
+  color: #ffffff;
 }
 
 .volumeBar {
   width: 48px;
   height: 3px;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.18);
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
   border-radius: 2px;
   outline: none;
   cursor: pointer;
-  accent-color: #7c5cff;
+  accent-color: var(--accent-hover);
 }
 
-/* ─── BARRA DE COMANDOS (Issue 5 — design unificado) ─── */
+/* ─── Commands Bar ─── */
 .commandsBar {
-  background: #111319;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: var(--bg-rail);
+  border-top: 1px solid var(--border-subtle);
   padding: 6px 10px 8px;
   display: flex;
   flex-direction: column;
@@ -265,9 +263,9 @@
 .commandsLabel {
   font-size: 9px;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.3);
+  color: var(--text-muted);
   text-align: center;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   margin: 0;
   pointer-events: none;
   user-select: none;
@@ -286,11 +284,11 @@
   justify-content: center;
   gap: 4px;
   padding: 5px 2px;
-  border-radius: 8px;
+  border-radius: 7px;
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   border: 1px solid transparent;
   outline: none;
   -webkit-app-region: no-drag;
@@ -302,68 +300,103 @@
 }
 
 .cmdBtn:active {
-  transform: scale(0.95);
+  transform: scale(0.96);
 }
 
 /* /play */
 .btnPlay {
-  background: rgba(124, 92, 255, 0.1);
-  border-color: rgba(124, 92, 255, 0.25);
-  color: #a78bfa;
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success-text);
 }
+
 .btnPlay:hover {
-  background: rgba(124, 92, 255, 0.22);
-  border-color: rgba(124, 92, 255, 0.55);
-  color: #c4b5fd;
-  box-shadow: 0 2px 10px rgba(124, 92, 255, 0.2);
+  background: var(--success-color);
+  border-color: var(--success-color);
+  color: #ffffff;
 }
 
 /* /pause */
 .btnPause {
-  background: rgba(124, 92, 255, 0.08);
-  border-color: rgba(124, 92, 255, 0.2);
-  color: rgba(167, 139, 250, 0.85);
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
 }
+
 .btnPause:hover {
-  background: rgba(124, 92, 255, 0.18);
-  border-color: rgba(124, 92, 255, 0.45);
-  color: #c4b5fd;
-  box-shadow: 0 2px 10px rgba(124, 92, 255, 0.18);
+  background: var(--warning-color);
+  border-color: var(--warning-color);
+  color: #ffffff;
 }
 
 /* /skip */
 .btnSkip {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.55);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
 }
+
 .btnSkip:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.85);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
 }
 
 /* /clear */
 .btnClear {
-  background: rgba(239, 68, 68, 0.07);
-  border-color: rgba(239, 68, 68, 0.2);
-  color: rgba(252, 165, 165, 0.8);
-}
-.btnClear:hover {
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
-  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.2);
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
-/* ─── EMPTY STATE ─── */
+.btnClear:hover {
+  background: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
+}
+
+/* ─── Empty State ─── */
 .emptyState {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 11px;
+  color: #94a3b8;
+  font-size: 11.5px;
   gap: 8px;
+}
+
+.restoreBtn {
+  -webkit-app-region: no-drag;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  font-size: 10px;
+  margin-right: 4px;
+}
+
+.restoreBtn:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+
+.streamingPipSurface {
+  flex: 1;
+  width: 100%;
+  height: calc(100% - 30px);
+  background: #000000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }

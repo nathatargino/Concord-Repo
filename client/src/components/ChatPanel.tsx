@@ -24,6 +24,7 @@ import {
 } from '../lib/supabase';
 import { playChimeSound } from '../hooks/useAudio';
 import { CrunchyrollIcon, NetflixIcon, PrimeIcon, YouTubeIcon } from './MusicPanel';
+import { useThemePreferences } from '../themes';
 
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
@@ -55,7 +56,7 @@ function escapeHtml(text: string): string {
 function parseLinks(text: string): string {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   return text.replace(urlRegex, (url) => {
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color: #60A5FA; text-decoration: underline;">${url}</a>`;
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color: var(--accent-bright); text-decoration: underline;">${url}</a>`;
   });
 }
 
@@ -66,9 +67,9 @@ function formatMessageHtml(rawText: string, myName?: string): string {
   const mentionRegex = /@([a-zA-Z0-9_\u00C0-\u017F-]+)/g;
   escaped = escaped.replace(mentionRegex, (match, username) => {
     const isMeOrEveryone = (myName && username.toLowerCase() === myName.toLowerCase()) || username.toLowerCase() === 'everyone';
-    const bg = isMeOrEveryone ? 'rgba(245, 158, 11, 0.28)' : 'rgba(99, 102, 241, 0.22)';
-    const color = isMeOrEveryone ? '#f59e0b' : '#818cf8';
-    return `<span class="concord-mention-tag" data-mention="${escapeHtml(username)}" style="background: ${bg}; color: ${color}; padding: 1px 6px; border-radius: 4px; font-weight: 700; cursor: pointer; display: inline-block; transition: all 0.15s ease;" title="Ver perfil de @${escapeHtml(username)}">${match}</span>`;
+    const bg = isMeOrEveryone ? 'var(--warm-accent-soft)' : 'var(--accent-soft)';
+    const color = isMeOrEveryone ? 'var(--warm-accent-text)' : 'var(--accent-bright)';
+    return `<span class="concord-mention-tag" data-mention="${escapeHtml(username)}" style="background: ${bg}; color: ${color}; padding: 1px 6px; border-radius: 4px; font-weight: 600; cursor: pointer; display: inline-block; transition: all 0.15s ease;" title="Ver perfil de @${escapeHtml(username)}">${match}</span>`;
   });
   return parseLinks(escaped);
 }
@@ -329,6 +330,8 @@ export function ChatPanel({
     currentVideoId,
     currentTrackTitle,
     currentRequestedBy,
+    musicQueue,
+    trackMetaCache,
     isPiPActive,
     isPlaying,
     musicStartTime,
@@ -357,6 +360,7 @@ export function ChatPanel({
   } = useAppStore();
 
   const { ytVol, setYtVol, callMuted } = useAudioStore();
+  const { mode: themeMode } = useThemePreferences();
   const prevYtVolRef = useRef<number>(ytVol > 0 ? ytVol : 50);
 
   const handleToggleYtMute = useCallback(() => {
@@ -640,7 +644,64 @@ export function ChatPanel({
   // ── Video Player Flip ──
   // renderMedia becomes true only AFTER the flip transition ends (lazy mount)
   const [renderMedia, setRenderMedia] = useState(false);
+  const [isStreamingPiPActive, setIsStreamingPiPActive] = useState(false);
+
+  const toggleStreamingPiP = useCallback((targetService?: 'netflix' | 'prime' | 'crunchyroll') => {
+    const s = targetService || ((activeMediaTab === 'netflix' || activeMediaTab === 'prime' || (activeMediaTab as any) === 'crunchyroll') ? activeMediaTab : 'prime');
+    const platformLabel = s === 'netflix' ? 'Netflix' : s === 'prime' ? 'Prime Video' : 'Crunchyroll';
+    const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+
+    if (!isElectron) {
+      toast.error('O Picture-in-Picture com Widevine DRM é exclusivo do Concord Desktop.');
+      return;
+    }
+
+    const electron = (window as any).electron;
+    if (isStreamingPiPActive) {
+      if (electron?.closePipWindow) electron.closePipWindow();
+      setIsStreamingPiPActive(false);
+    } else {
+      setIsStreamingPiPActive(true);
+      if (electron?.openStreamingPip) {
+        electron.openStreamingPip(s as any, `${platformLabel} - Concord PiP`);
+      } else if (electron?.openPipWindow) {
+        electron.openPipWindow({
+          isStreaming: true,
+          service: s,
+          title: `${platformLabel} - Concord PiP`
+        });
+      }
+    }
+  }, [activeMediaTab, isStreamingPiPActive]);
+
+  useEffect(() => {
+    const electron = (window as any).electron;
+    if (!electron) return;
+
+    const unsubStreamingOpened = electron.onStreamingPipOpened?.(() => {
+      setIsStreamingPiPActive(true);
+    });
+    const unsubStreamingClosed = electron.onStreamingPipClosed?.(() => {
+      setIsStreamingPiPActive(false);
+    });
+    const unsubPipClosed = electron.onPipClosed?.(() => {
+      setIsStreamingPiPActive(false);
+    });
+
+    return () => {
+      unsubStreamingOpened?.();
+      unsubStreamingClosed?.();
+      unsubPipClosed?.();
+    };
+  }, []);
   const streamingHostRef = useRef<HTMLDivElement>(null);
+
+  // Se o usuário não estiver na call, fechar a visualização de assistir/vídeo
+  useEffect(() => {
+    if (!inVoice && showVideoPlayer) {
+      setShowVideoPlayer(false);
+    }
+  }, [inVoice, showVideoPlayer, setShowVideoPlayer]);
 
   // Fallback timer: if onTransitionEnd fails to fire within 650ms, ensure media mounts
   useEffect(() => {
@@ -794,10 +855,10 @@ export function ChatPanel({
 
   // ── Slash command autocomplete ──
   const SLASH_COMMANDS = [
-    { cmd: '/skip', label: 'skip', icon: 'fa-solid fa-forward-step', color: '#a78bfa', description: 'Pula para a próxima música da fila' },
-    { cmd: '/play', label: 'play', icon: 'fa-solid fa-play', color: '#4ade80', description: 'Retoma a música pausada' },
-    { cmd: '/pause', label: 'pause', icon: 'fa-solid fa-pause', color: '#facc15', description: 'Pausa a música atual' },
-    { cmd: '/clear', label: 'clear', icon: 'fa-solid fa-trash-can', color: '#f87171', description: 'Limpa toda a fila de músicas' },
+    { cmd: '/skip', label: 'skip', icon: 'fa-solid fa-forward-step', color: 'var(--text-primary)', description: 'Pula para a próxima música da fila' },
+    { cmd: '/play', label: 'play', icon: 'fa-solid fa-play', color: 'var(--success-color)', description: 'Retoma a música pausada' },
+    { cmd: '/pause', label: 'pause', icon: 'fa-solid fa-pause', color: 'var(--warm-accent)', description: 'Pausa a música atual' },
+    { cmd: '/clear', label: 'clear', icon: 'fa-solid fa-trash-can', color: 'var(--danger-color)', description: 'Limpa toda a fila de músicas' },
   ];
 
   const [showCmdMenu, setShowCmdMenu] = useState(false);
@@ -1576,11 +1637,31 @@ export function ChatPanel({
     }
 
     if (newStaged.length > 0) {
-      setStagedFiles((prev) => [...prev, ...newStaged]);
-      if (newStaged.length === 1) {
-        toast.success(`Arquivo "${newStaged[0].file.name}" anexado!`);
-      } else {
-        toast.success(`${newStaged.length} arquivos anexados!`);
+      // Deduplicação intra-lote: remover duplicatas que possam vir no mesmo evento
+      const uniqueInBatch: StagedAttachment[] = [];
+      for (const item of newStaged) {
+        const isDup = uniqueInBatch.some(
+          (u) => (u.file.size === item.file.size && (u.file.name === item.file.name || (u.isImage && item.isImage))) ||
+                 (u.isImage && item.isImage && u.file.name.replace(/\.[^/.]+$/, '') === item.file.name.replace(/\.[^/.]+$/, ''))
+        );
+        if (!isDup) uniqueInBatch.push(item);
+      }
+
+      setStagedFiles((prev) => {
+        const deduplicatedNew = uniqueInBatch.filter(
+          (n) => !prev.some(
+            (p) => (p.file.size === n.file.size && (p.file.name === n.file.name || (p.isImage && n.isImage))) ||
+                   (p.isImage && n.isImage && p.file.name.replace(/\.[^/.]+$/, '') === n.file.name.replace(/\.[^/.]+$/, ''))
+          )
+        );
+        if (deduplicatedNew.length === 0) return prev;
+        return [...prev, ...deduplicatedNew];
+      });
+
+      if (uniqueInBatch.length === 1) {
+        toast.success(`Arquivo "${uniqueInBatch[0].file.name}" anexado!`);
+      } else if (uniqueInBatch.length > 1) {
+        toast.success(`${uniqueInBatch.length} arquivos anexados!`);
       }
       setTimeout(() => {
         document.getElementById('chatInput')?.focus();
@@ -2157,7 +2238,7 @@ export function ChatPanel({
                     style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }}
                   />
                 ) : (
-                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#6366f1', color: '#fff', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
+                  <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--bg-elevated)', border: '1px solid var(--border-default)', color: 'var(--text-primary)', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>
                     {(activeDmChat.partnerName || (activeDmChat as any).other_user_name || 'DM').slice(0, 2).toUpperCase()}
                   </div>
                 )}
@@ -2173,17 +2254,17 @@ export function ChatPanel({
               <div className={styles.headerTitle}>
                 {showVideoPlayer ? (
                   <>
-                    <i className="fa-solid fa-tv" style={{ color: '#7c5cff' }}></i>
+                    <i className="fa-solid fa-tv" style={{ color: 'var(--accent-bright)' }}></i>
                     <span className={styles.headerChannelName}>Player de Vídeo</span>
                   </>
                 ) : isServer ? (
                   <>
-                    <i className="fa-solid fa-hashtag" style={{ color: '#7c5cff' }}></i>
+                    <i className="fa-solid fa-hashtag" style={{ color: 'var(--accent-bright)' }}></i>
                     <span className={styles.headerChannelName}>{activeChannel.name}</span>
                   </>
                 ) : (
                   <>
-                    <i className="fa-regular fa-comments" style={{ color: '#7c5cff' }}></i>
+                    <i className="fa-regular fa-comments" style={{ color: 'var(--accent-bright)' }}></i>
                     <span className={styles.headerChannelName}>Chat da Sala</span>
                   </>
                 )}
@@ -2277,8 +2358,8 @@ export function ChatPanel({
             </button>
           )}
 
-          {/* Botão de alternar entre Chat e Streaming quando há streaming ativo ou player aberto */}
-          {((Boolean(activeStreaming || streamingSessions.netflix || streamingSessions.prime || (streamingSessions as any).crunchyroll || currentVideoId)) || showVideoPlayer) && (
+          {/* Botão de alternar entre Chat e Streaming quando há streaming ativo ou player aberto (disponível apenas dentro da call) */}
+          {inVoice && ((Boolean(activeStreaming || streamingSessions.netflix || streamingSessions.prime || (streamingSessions as any).crunchyroll || currentVideoId)) || showVideoPlayer) && (
             <button
               className={`${styles.watchBtn} ${showVideoPlayer ? styles.watchBtnActive : ''}`}
               onClick={() => {
@@ -2318,7 +2399,7 @@ export function ChatPanel({
             {isDragging && (
               <div className={styles.dragOverlay}>
                 <div className={styles.dragMessage}>
-                  <span className={styles.dragIcon}>📁</span>
+                  <span className={styles.dragIcon}><i className="fa-solid fa-cloud-arrow-up" /></span>
                   <span>Solte o arquivo aqui para enviar</span>
                 </div>
               </div>
@@ -2344,7 +2425,7 @@ export function ChatPanel({
                     <p>Nenhuma mensagem encontrada para &quot;{searchQuery}&quot;</p>
                   ) : (
                     <>
-                      <div className={styles.emptyIcon}>👋</div>
+                      <div className={styles.emptyIcon}><i className="fa-regular fa-comments" /></div>
                       <p>
                         {isServer
                           ? `Bem-vindo ao #${activeChannel.name}! Seja o primeiro a falar!`
@@ -2429,13 +2510,13 @@ export function ChatPanel({
                       {isSystemMsg ? (
                         msg.type === 'system_error' ? (
                           <div className={styles.systemErrorMessage}>
-                            <span className={styles.systemMessageIcon}>⛔</span>
+                            <span className={styles.systemMessageIcon}><i className="fa-solid fa-circle-exclamation" /></span>
                             <span>{msg.message}</span>
                           </div>
                         ) : systemNotificationsEnabled ? (
                           <div className={styles.systemMessage}>
                             {!/^(\p{Emoji_Presentation}|\p{Extended_Pictographic})/u.test(msg.message) && (
-                              <span className={styles.systemMessageIcon}>⚙️</span>
+                              <span className={styles.systemMessageIcon}><i className="fa-solid fa-circle-info" /></span>
                             )}
                             <span>{msg.message}</span>
                           </div>
@@ -2525,9 +2606,9 @@ export function ChatPanel({
                                     <span 
                                       className={styles.msgRoleBadge}
                                       style={{
-                                        borderColor: customRole.color || '#7c5cff',
-                                        color: customRole.color || '#c4b5fd',
-                                        background: `${customRole.color || '#7c5cff'}22`,
+                                        borderColor: customRole.color || '#d97706',
+                                        color: customRole.color || '#e5a93c',
+                                        background: `${customRole.color || '#d97706'}1f`,
                                       }}
                                       title={`Cargo: ${customRole.name}`}
                                     >
@@ -2671,7 +2752,7 @@ export function ChatPanel({
                       <img src={staged.previewUrl} alt={staged.file.name} className={styles.attachmentThumb} />
                     ) : (
                       <div className={styles.attachmentFileIcon}>
-                        <i className={`fa-solid ${getFileIcon(staged.file.name, staged.file.type)}`} style={{ color: '#5865f2' }}></i>
+                        <i className={`fa-solid ${getFileIcon(staged.file.name, staged.file.type)}`} style={{ color: 'var(--accent-bright)' }}></i>
                       </div>
                     )}
 
@@ -2716,9 +2797,9 @@ export function ChatPanel({
                 </div>
                 <div className={styles.giphyGridContainer}>
                   {giphyError ? (
-                    <div style={{ padding: '24px 16px', textAlign: 'center', color: '#f87171', fontSize: '13px' }}>
+                    <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--danger-text)', fontSize: '13px' }}>
                       <p style={{ margin: '0 0 8px 0', fontWeight: 500 }}>Erro ao carregar GIFs.</p>
-                      <p style={{ margin: '0 0 12px 0', fontSize: '11px', color: '#94a3b8' }}>{giphyError}</p>
+                      <p style={{ margin: '0 0 12px 0', fontSize: '11px', color: 'var(--text-muted)' }}>{giphyError}</p>
                       <button
                         type="button"
                         onClick={() => {
@@ -2727,13 +2808,13 @@ export function ChatPanel({
                         }}
                         style={{
                           padding: '6px 14px',
-                          background: '#5865F2',
-                          color: '#fff',
-                          borderRadius: '4px',
+                          background: 'var(--accent-primary)',
+                          color: 'var(--accent-contrast)',
+                          borderRadius: '6px',
                           border: 'none',
                           cursor: 'pointer',
                           fontSize: '12px',
-                          fontWeight: 500
+                          fontWeight: 600
                         }}
                       >
                         Tentar novamente
@@ -2934,7 +3015,7 @@ export function ChatPanel({
               {showEmojiPicker && (
                 <div className={styles.emojiPickerContainer} ref={emojiPickerRef}>
                   <Suspense fallback={<div style={{ padding: '16px', color: '#aaa' }}>Carregando...</div>}>
-                    <EmojiPicker onEmojiClick={onEmojiClick} theme={"dark" as any} />
+                    <EmojiPicker onEmojiClick={onEmojiClick} theme={themeMode as any} />
                   </Suspense>
                 </div>
               )}
@@ -2980,7 +3061,7 @@ export function ChatPanel({
                 <div className={styles.cmdMenu} ref={cmdMenuRef}>
                   <div className={styles.cmdMenuHeader}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <i className="fa-solid fa-music" style={{ color: '#7c5cff' }}></i>
+                      <i className="fa-solid fa-music" style={{ color: 'var(--accent-bright)' }}></i>
                       Comandos de Música
                     </span>
                     <kbd className={styles.cmdKbd}>↑↓ navegar</kbd>
@@ -3011,94 +3092,136 @@ export function ChatPanel({
           <div className={styles.flipCardBack}>
             <div className={styles.videoPlayerContainer}>
 
-              {/* ── Multi-Platform Media Tab Bar ── */}
-              <div className={styles.mediaTabBar} role="tablist" aria-label="Navegar entre plataformas">
-                {/* YouTube Tab */}
-                <button
-                  className={`${styles.mediaTab} ${styles.mediaTabYoutube} ${activeMediaTab === 'youtube' ? styles.mediaTabActive : ''}`}
-                  onClick={() => {
-                    setActiveMediaTab('youtube');
-                    setActiveStreaming(null);
-                    setShowVideoPlayer(true);
-                    const electron = (window as any).electron;
-                    if (electron?.setActiveMediaTab) electron.setActiveMediaTab('youtube');
-                    if (!currentVideoId) {
-                      setIsYouTubeSearchOpen(true);
-                    }
-                  }}
-                  title="YouTube (Músicas e Vídeos)"
-                >
-                  <YouTubeIcon active={activeMediaTab === 'youtube'} />
-                  <span className={styles.mediaTabTitle}>YouTube</span>
-                  {currentVideoId && isPlaying && (
-                    <span className={styles.mediaTabLiveDot} title="Reproduzindo" />
+              {/* ── Multi-Platform Media Tab Bar (Segmented Studio Switcher) ── */}
+              <div className={styles.mediaTabBar}>
+                <div className={styles.mediaSegmentedTrack} role="tablist" aria-label="Fontes de mídia">
+                  {/* YouTube */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMediaTab === 'youtube'}
+                    className={`${styles.mediaTab} ${activeMediaTab === 'youtube' ? styles.mediaTabActive : ''}`}
+                    onClick={() => {
+                      setActiveMediaTab('youtube');
+                      setActiveStreaming(null);
+                      setShowVideoPlayer(true);
+                      const electron = (window as any).electron;
+                      if (electron?.setActiveMediaTab) electron.setActiveMediaTab('youtube');
+                    }}
+                    title="YouTube (Músicas e Vídeos)"
+                  >
+                    <YouTubeIcon active={activeMediaTab === 'youtube'} />
+                    <span className={styles.mediaTabTitle}>YouTube</span>
+                    {currentVideoId && isPlaying && (
+                      <span className={styles.mediaTabLiveDot} title="Reproduzindo" />
+                    )}
+                  </button>
+
+                  {/* Netflix */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMediaTab === 'netflix'}
+                    className={`${styles.mediaTab} ${activeMediaTab === 'netflix' ? styles.mediaTabActive : ''}`}
+                    onClick={() => {
+                      setActiveMediaTab('netflix');
+                      if (isElectron && (streamingSessions as any)?.netflix) {
+                        setActiveStreaming({ service: 'netflix' });
+                        const electron = (window as any).electron;
+                        if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('netflix');
+                      }
+                    }}
+                    title={isElectron ? 'Netflix (Beta)' : 'Netflix (Disponível no App Desktop)'}
+                  >
+                    <NetflixIcon />
+                    <span className={styles.mediaTabTitle}>Netflix</span>
+                    {(streamingSessions as any)?.netflix ? (
+                      <span className={styles.mediaTabLiveDot} title="Sessão ativa" />
+                    ) : (
+                      <span className={styles.mediaTabBetaTag}>Beta</span>
+                    )}
+                  </button>
+
+                  {/* Prime Video */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeMediaTab === 'prime'}
+                    className={`${styles.mediaTab} ${activeMediaTab === 'prime' ? styles.mediaTabActive : ''}`}
+                    onClick={() => {
+                      setActiveMediaTab('prime');
+                      if (isElectron && (streamingSessions as any)?.prime) {
+                        setActiveStreaming({ service: 'prime' });
+                        const electron = (window as any).electron;
+                        if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('prime');
+                      }
+                    }}
+                    title={isElectron ? 'Prime Video (Beta)' : 'Prime Video (Disponível no App Desktop)'}
+                  >
+                    <PrimeIcon />
+                    <span className={styles.mediaTabTitle}>Prime</span>
+                    {(streamingSessions as any)?.prime ? (
+                      <span className={styles.mediaTabLiveDot} title="Sessão ativa" />
+                    ) : (
+                      <span className={styles.mediaTabBetaTag}>Beta</span>
+                    )}
+                  </button>
+
+                  {/* Crunchyroll */}
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={(activeMediaTab as any) === 'crunchyroll'}
+                    className={`${styles.mediaTab} ${(activeMediaTab as any) === 'crunchyroll' ? styles.mediaTabActive : ''}`}
+                    onClick={() => {
+                      (setActiveMediaTab as any)('crunchyroll');
+                      if (isElectron && (streamingSessions as any)?.crunchyroll) {
+                        setActiveStreaming({ service: 'crunchyroll' as any });
+                        const electron = (window as any).electron;
+                        if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('crunchyroll');
+                      }
+                    }}
+                    title={isElectron ? 'Crunchyroll (Beta)' : 'Crunchyroll (Disponível no App Desktop)'}
+                  >
+                    <CrunchyrollIcon />
+                    <span className={styles.mediaTabTitle}>Crunchyroll</span>
+                    {(streamingSessions as any)?.crunchyroll ? (
+                      <span className={styles.mediaTabLiveDot} title="Sessão ativa" />
+                    ) : (
+                      <span className={styles.mediaTabBetaTag}>Beta</span>
+                    )}
+                  </button>
+                </div>
+
+                <div className={styles.mediaTabActions}>
+                  {isElectron &&
+                    (activeMediaTab === 'netflix' || activeMediaTab === 'prime' || (activeMediaTab as any) === 'crunchyroll') &&
+                    Boolean((streamingSessions as any)?.[activeMediaTab]) && (
+                    <button
+                      type="button"
+                      className={`${styles.streamingTopPipBtn} ${isStreamingPiPActive ? styles.btnActive : ''}`}
+                      onClick={() => toggleStreamingPiP(activeMediaTab as any)}
+                      title={isStreamingPiPActive ? 'Fechar Picture-in-Picture e restaurar' : 'Abrir em Picture-in-Picture (PiP)'}
+                    >
+                      <i className="fa-solid fa-clone" style={{ fontSize: '11px' }}></i>
+                      <span>{isStreamingPiPActive ? 'Restaurar' : 'PiP'}</span>
+                    </button>
                   )}
-                </button>
-
-                {/* Netflix Tab */}
-                <button
-                  className={`${styles.mediaTab} ${styles.mediaTabNetflix} ${activeMediaTab === 'netflix' ? styles.mediaTabActive : ''}`}
-                  onClick={() => {
-                    setActiveMediaTab('netflix');
-                    setActiveStreaming({ service: 'netflix' });
-                    setStreamingSession('netflix', true);
-                    const electron = (window as any).electron;
-                    if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('netflix');
-                  }}
-                  title="Netflix (Beta)"
-                >
-                  <NetflixIcon />
-                  <span className={styles.mediaTabTitle}>Netflix</span>
-                  <span className={styles.mediaTabActiveBadge} title="Recurso em Beta">BETA</span>
-                </button>
-
-                {/* Prime Video Tab */}
-                <button
-                  className={`${styles.mediaTab} ${styles.mediaTabPrime} ${activeMediaTab === 'prime' ? styles.mediaTabActive : ''}`}
-                  onClick={() => {
-                    setActiveMediaTab('prime');
-                    setActiveStreaming({ service: 'prime' });
-                    setStreamingSession('prime', true);
-                    const electron = (window as any).electron;
-                    if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('prime');
-                  }}
-                  title="Prime (Beta)"
-                >
-                  <PrimeIcon />
-                  <span className={styles.mediaTabTitle}>Prime</span>
-                  <span className={styles.mediaTabActiveBadge} title="Recurso em Beta">BETA</span>
-                </button>
-
-                {/* Crunchyroll Tab */}
-                <button
-                  className={`${styles.mediaTab} ${styles.mediaTabCrunchyroll} ${(activeMediaTab as any) === 'crunchyroll' ? styles.mediaTabActive : ''}`}
-                  onClick={() => {
-                    (setActiveMediaTab as any)('crunchyroll');
-                    setActiveStreaming({ service: 'crunchyroll' as any });
-                    (setStreamingSession as any)('crunchyroll', true);
-                    const electron = (window as any).electron;
-                    if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab('crunchyroll');
-                  }}
-                  title="Crunchyroll (Beta)"
-                >
-                  <CrunchyrollIcon />
-                  <span className={styles.mediaTabTitle}>Crunchyroll</span>
-                  <span className={styles.mediaTabActiveBadge} title="Recurso em Beta">BETA</span>
-                </button>
-                <button
-                  type="button"
-                  className={styles.mediaTabCloseBtn}
-                  onClick={() => {
-                    const electron = (window as any).electron;
-                    if (electron?.setActiveMediaTab) electron.setActiveMediaTab('youtube');
-                    setRenderMedia(false);
-                    setShowVideoPlayer(false);
-                  }}
-                  title="Fechar player e voltar ao chat"
-                  aria-label="Fechar player e voltar ao chat"
-                >
-                  <i className="fa-solid fa-xmark"></i>
-                </button>
+                  <button
+                    type="button"
+                    className={styles.mediaTabCloseBtn}
+                    onClick={() => {
+                      const electron = (window as any).electron;
+                      if (electron?.setActiveMediaTab) electron.setActiveMediaTab('youtube');
+                      setRenderMedia(false);
+                      setShowVideoPlayer(false);
+                    }}
+                    title="Fechar player e voltar ao chat"
+                    aria-label="Fechar player e voltar ao chat"
+                  >
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
               </div>
 
               {/* ── Conteúdo: Streaming (Netflix, Prime Video ou Crunchyroll) ── */}
@@ -3109,37 +3232,82 @@ export function ChatPanel({
                   flex: 1,
                   minHeight: 0,
                   width: '100%',
+                  gap: '10px',
                 }}
               >
                 {(() => {
                   const currentService: 'netflix' | 'prime' | 'crunchyroll' = (activeMediaTab === 'netflix' || activeMediaTab === 'prime' || (activeMediaTab as any) === 'crunchyroll') ? (activeMediaTab as any) : 'prime';
-                  const isSessionActive = Boolean((streamingSessions as any)[currentService] || activeStreaming?.service === currentService || (watchSession?.platform === currentService));
-                  const platformLabel = currentService === 'netflix' ? 'Netflix' : currentService === 'prime' ? 'Prime' : 'Crunchyroll';
+                  const isSessionActive = isElectron && Boolean((streamingSessions as any)[currentService] || activeStreaming?.service === currentService || (watchSession?.platform === currentService));
+                  const platformLabel = currentService === 'netflix' ? 'Netflix' : currentService === 'prime' ? 'Prime Video' : 'Crunchyroll';
+
+                  if (!isElectron) {
+                    return (
+                      <div className={styles.streamingLauncherCard}>
+                        <div className={styles.streamingLauncherIcon}>
+                          {currentService === 'netflix' ? <NetflixIcon /> : currentService === 'prime' ? <PrimeIcon /> : <CrunchyrollIcon />}
+                        </div>
+                        <div className={styles.streamingLauncherHeader}>
+                          <h3 className={styles.streamingLauncherTitle}>{platformLabel}</h3>
+                          <span className={styles.streamingBetaChip}>Desktop · Beta</span>
+                        </div>
+                        <p className={styles.streamingLauncherDesc}>
+                          A reprodução sincronizada da {platformLabel} com Widevine DRM requer o aplicativo Desktop do Concord. No navegador, utilize o YouTube para assistir em grupo.
+                        </p>
+                        <div className={styles.streamingLauncherActions}>
+                          <a
+                            href="https://github.com/nathatargino/Concord-Repo/releases/latest"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.streamingLauncherBtn}
+                          >
+                            <i className="fa-solid fa-download"></i>
+                            <span>Baixar App Desktop</span>
+                          </a>
+                          <button
+                            type="button"
+                            className={styles.streamingLauncherSecondaryBtn}
+                            onClick={() => {
+                              setActiveMediaTab('youtube');
+                              setActiveStreaming(null);
+                            }}
+                          >
+                            <span>Voltar ao YouTube</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
 
                   if (!isSessionActive) {
                     return (
                       <div className={styles.streamingLauncherCard}>
-                        <div className={`${styles.streamingLauncherIcon} ${currentService === 'netflix' ? styles.streamingLauncherNetflix : currentService === 'prime' ? styles.streamingLauncherPrime : styles.streamingLauncherCrunchyroll}`}>
-                          {currentService === 'netflix' ? <NetflixIcon /> : currentService === 'prime' ? <i className="fa-solid fa-play" style={{ color: '#00A8E1', fontSize: '20px' }}></i> : <CrunchyrollIcon />}
+                        <div className={styles.streamingLauncherIcon}>
+                          {currentService === 'netflix' ? <NetflixIcon /> : currentService === 'prime' ? <PrimeIcon /> : <CrunchyrollIcon />}
                         </div>
-                        <h3 className={styles.streamingLauncherTitle} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                          <span>Sessão da {platformLabel}</span>
-                          <span style={{ fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: 'rgba(139, 92, 246, 0.22)', color: '#c4b5fd', border: '1px solid rgba(139, 92, 246, 0.4)' }}>BETA</span>
-                        </h3>
+                        <div className={styles.streamingLauncherHeader}>
+                          <h3 className={styles.streamingLauncherTitle}>Sessão da {platformLabel}</h3>
+                          <span className={styles.streamingBetaChip}>Beta</span>
+                        </div>
                         <p className={styles.streamingLauncherDesc}>
-                          Assista {platformLabel} com seus amigos em tempo real com suporte a Watch Party e Widevine DRM diretamente no Concord (versão Beta).
+                          Assista {platformLabel} em sincronia com sua call usando Widevine DRM integrado. Cada pessoa faz login na própria conta.
                         </p>
                         <button
-                          className={`${styles.streamingLauncherBtn} ${currentService === 'netflix' ? styles.streamingLauncherBtnNetflix : currentService === 'prime' ? styles.streamingLauncherBtnPrime : styles.streamingLauncherBtnCrunchyroll}`}
+                          type="button"
+                          className={styles.streamingLauncherBtn}
                           onClick={() => {
+                            if (!inVoice) {
+                              toast.error(`Entre na call de voz para iniciar ${platformLabel}.`);
+                              return;
+                            }
                             setActiveStreaming({ service: currentService as any });
                             (setStreamingSession as any)(currentService, true);
                             const electron = (window as any).electron;
                             if (electron?.setActiveMediaTab && renderMedia) electron.setActiveMediaTab(currentService);
                           }}
-                          title={`Iniciar ${platformLabel} (Beta)`}
+                          title={inVoice ? `Iniciar ${platformLabel}` : 'Entre na call de voz para abrir streaming'}
                         >
-                          <i className="fa-solid fa-play" style={{ marginRight: '6px' }}></i> Iniciar {platformLabel}
+                          <i className="fa-solid fa-play"></i>
+                          <span>Iniciar {platformLabel}</span>
                         </button>
                       </div>
                     );
@@ -3154,13 +3322,13 @@ export function ChatPanel({
                           overflow: 'hidden',
                           flex: 1,
                           minHeight: 0,
-                          borderRadius: '16px',
+                          borderRadius: '12px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          background: '#090a0f',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
+                          background: 'var(--bg-media-stage)',
+                          border: '1px solid var(--border-subtle)',
+                          boxShadow: 'var(--shadow-sm)',
                         }}
                       >
                         <div
@@ -3171,50 +3339,59 @@ export function ChatPanel({
                             overflow: 'hidden',
                             width: '100%',
                             height: '100%',
-                            borderRadius: '16px',
+                            borderRadius: '12px',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}
                         >
-                          {!isElectron && renderMedia ? (
-                            <iframe
-                              src={activeStreaming?.url || (currentService === 'netflix' ? 'https://www.netflix.com/browse' : currentService === 'prime' ? 'https://www.primevideo.com' : 'https://www.crunchyroll.com')}
-                              title={platformLabel}
-                              className={styles.streamingIframe}
-                              allow="autoplay; encrypted-media; fullscreen"
-                            />
+                          {isStreamingPiPActive ? (
+                            <div className={styles.streamingPipPlaceholder}>
+                              <div className={styles.streamingPipIconWrapper}>
+                                {currentService === 'netflix' ? <NetflixIcon /> : currentService === 'prime' ? <PrimeIcon /> : <CrunchyrollIcon />}
+                                <i className="fa-solid fa-clone" style={{ position: 'absolute', bottom: '-4px', right: '-4px', fontSize: '14px', color: 'var(--warm-accent)' }} />
+                              </div>
+                              <h4 className={styles.streamingPipTitle}>Reproduzindo {platformLabel} no PiP</h4>
+                              <p className={styles.streamingPipSubtitle}>O vídeo está aberto na janela flutuante sobre as outras telas.</p>
+                              <button
+                                type="button"
+                                className={styles.streamingPipRestoreBtn}
+                                onClick={() => toggleStreamingPiP(currentService)}
+                              >
+                                <i className="fa-solid fa-arrow-down-left-and-up-right-to-center" style={{ marginRight: '6px' }}></i>
+                                Restaurar para a janela principal
+                              </button>
+                            </div>
                           ) : !renderMedia ? (
                             <div key="streaming-skeleton-wrap" className={styles.streamingSkeleton}>
                               <div
                                 key="streaming-skeleton-spinner"
                                 className={styles.skeletonSpinner}
-                                style={{ borderTopColor: currentService === 'netflix' ? '#E50914' : currentService === 'prime' ? '#00A8E1' : '#F47521' }}
                               />
                               <p className={styles.skeletonLabel}>
                                 {platformLabel}
                               </p>
                             </div>
                           ) : (
-                            <div key="streaming-drm-wrap" style={{ textAlign: 'center', padding: '24px', color: '#888' }}>
+                            <div key="streaming-drm-wrap" style={{ textAlign: 'center', padding: '24px', color: '#8b909a' }}>
                               <div
                                 key="streaming-drm-spinner"
                                 style={{
-                                  width: '36px',
-                                  height: '36px',
+                                  width: '32px',
+                                  height: '32px',
                                   borderRadius: '50%',
-                                  borderWidth: '3px',
+                                  borderWidth: '2.5px',
                                   borderStyle: 'solid',
-                                  borderColor: 'rgba(255, 255, 255, 0.1)',
-                                  borderTopColor: currentService === 'netflix' ? '#E50914' : currentService === 'prime' ? '#00A8E1' : '#F47521',
+                                  borderColor: 'rgba(255, 255, 255, 0.12)',
+                                  borderTopColor: 'var(--accent-bright, #8aa7cc)',
                                   margin: '0 auto 14px',
                                   animation: 'spin 1s linear infinite',
                                 }}
                               />
-                              <p style={{ margin: '0 0 6px 0', fontSize: '16px', fontWeight: 700, color: '#fff' }}>
+                              <p style={{ margin: '0 0 6px 0', fontSize: '15px', fontWeight: 600, color: '#f2f3f5' }}>
                                 Conectando {currentService === 'prime' ? 'ao' : 'à'} {platformLabel}...
                               </p>
-                              <p style={{ margin: 0, fontSize: '12px', color: '#71717a' }}>
+                              <p style={{ margin: 0, fontSize: '12px', color: '#8b909a' }}>
                                 Navegador com Widevine DRM ativo
                               </p>
                             </div>
@@ -3222,12 +3399,27 @@ export function ChatPanel({
                         </div>
                       </div>
 
-                      {/* Controles do Streaming (Play, Pause, Skip 10s, Sincronizar, Sair/Catálogo, Tela Cheia) */}
-                      <div className={styles.videoShortcutWrapper}>
-                        <p className={styles.videoShortcutLabel}>⎯⎯ Controles da {platformLabel} ⎯⎯</p>
-                        <div className={styles.videoShortcutGrid}>
+                      {/* Barra Profissional de Controles de Streaming */}
+                      <div className={styles.mediaTransportBar}>
+                        <div className={styles.transportGroup}>
                           <button
-                            className={`${styles.videoShortcutBtn} ${styles.videoShortcutPlay}`}
+                            type="button"
+                            className={styles.transportBtn}
+                            onClick={() => {
+                              const electron = (window as any).electron;
+                              if (electron?.sendStreamingCommand) electron.sendStreamingCommand('back', { service: currentService });
+                            }}
+                            title="Voltar ao catálogo"
+                          >
+                            <i className="fa-solid fa-arrow-left"></i>
+                            <span>Catálogo</span>
+                          </button>
+
+                          <span className={styles.transportDivider} />
+
+                          <button
+                            type="button"
+                            className={styles.transportPrimaryBtn}
                             onClick={() => {
                               const electron = (window as any).electron;
                               if (electron?.sendStreamingCommand) electron.sendStreamingCommand('play', { service: currentService });
@@ -3242,11 +3434,12 @@ export function ChatPanel({
                             title="Reproduzir vídeo"
                           >
                             <i className="fa-solid fa-play"></i>
-                            <span>/play</span>
+                            <span>Reproduzir</span>
                           </button>
 
                           <button
-                            className={`${styles.videoShortcutBtn} ${styles.videoShortcutPause}`}
+                            type="button"
+                            className={styles.transportBtn}
                             onClick={() => {
                               const electron = (window as any).electron;
                               if (electron?.sendStreamingCommand) electron.sendStreamingCommand('pause', { service: currentService });
@@ -3259,11 +3452,12 @@ export function ChatPanel({
                             title="Pausar vídeo"
                           >
                             <i className="fa-solid fa-pause"></i>
-                            <span>/pause</span>
+                            <span>Pausar</span>
                           </button>
 
                           <button
-                            className={`${styles.videoShortcutBtn} ${styles.videoShortcutSkip}`}
+                            type="button"
+                            className={styles.transportBtn}
                             onClick={() => {
                               const electron = (window as any).electron;
                               if (electron?.sendStreamingCommand) electron.sendStreamingCommand('skip', { service: currentService });
@@ -3275,14 +3469,15 @@ export function ChatPanel({
                                 onWatchSessionAction?.({ action: 'seek', positionSeconds: newPos });
                               }
                             }}
-                            title="Pular 10 segundos para frente"
+                            title="Avançar 10 segundos"
                           >
                             <i className="fa-solid fa-forward-step"></i>
-                            <span>/skip</span>
+                            <span>+10s</span>
                           </button>
 
                           <button
-                            className={`${styles.videoShortcutBtn} ${styles.videoShortcutClear}`}
+                            type="button"
+                            className={styles.transportDangerBtn}
                             onClick={() => {
                               const electron = (window as any).electron;
                               if (electron?.sendStreamingCommand) electron.sendStreamingCommand('stop', { service: currentService });
@@ -3292,38 +3487,60 @@ export function ChatPanel({
                                 onWatchSessionAction?.({ action: 'pause', positionSeconds: 0 });
                               }
                             }}
-                            title="Limpar e resetar reprodução"
+                            title="Parar e reiniciar reprodução"
                           >
-                            <i className="fa-solid fa-trash-can"></i>
-                            <span>/clear</span>
+                            <i className="fa-solid fa-rotate-left"></i>
+                            <span>Reiniciar</span>
                           </button>
                         </div>
 
-                        {/* Barra de Volume do Streaming (Netflix, Prime Video, Crunchyroll) */}
-                        <div className={styles.streamingVolumeBar}>
+                        <div className={styles.transportGroup}>
+                          <div className={styles.transportVolume}>
+                            <button
+                              type="button"
+                              className={styles.volumeMuteBtn}
+                              onClick={handleToggleYtMute}
+                              title={ytVol === 0 || callMuted ? 'Desmutar streaming' : 'Mutar streaming'}
+                              aria-label={ytVol === 0 || callMuted ? 'Desmutar streaming' : 'Mutar streaming'}
+                            >
+                              <i className={`fa-solid ${ytVol === 0 || callMuted ? 'fa-volume-xmark' : ytVol < 50 ? 'fa-volume-low' : 'fa-volume-high'}`} style={{ fontSize: '12px', width: '14px', textAlign: 'center' }}></i>
+                            </button>
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              value={ytVol}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value);
+                                if (val > 0) prevYtVolRef.current = val;
+                                setYtVol(val);
+                              }}
+                              className={styles.volumeSlider}
+                              title={`Volume: ${ytVol}%`}
+                            />
+                            <span className={styles.streamingVolumeValue}>{ytVol}%</span>
+                          </div>
+
                           <button
                             type="button"
-                            className={styles.volumeMuteBtn}
-                            onClick={handleToggleYtMute}
-                            title={ytVol === 0 || callMuted ? "Desmutar streaming" : "Mutar streaming"}
-                            aria-label={ytVol === 0 || callMuted ? "Desmutar streaming" : "Mutar streaming"}
+                            className={`${styles.transportIconBtn} ${isStreamingPiPActive ? styles.transportIconBtnActive : ''}`}
+                            onClick={() => toggleStreamingPiP(currentService)}
+                            title={isStreamingPiPActive ? 'Restaurar da janela PiP' : 'Picture-in-Picture (PiP)'}
                           >
-                            <i className={`fa-solid ${ytVol === 0 || callMuted ? 'fa-volume-xmark' : ytVol < 50 ? 'fa-volume-low' : 'fa-volume-high'}`} style={{ fontSize: '13px', width: '16px', textAlign: 'center' }}></i>
+                            <i className="fa-solid fa-clone"></i>
                           </button>
-                          <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            value={ytVol}
-                            onChange={(e) => {
-                              const val = parseInt(e.target.value);
-                              if (val > 0) prevYtVolRef.current = val;
-                              setYtVol(val);
+
+                          <button
+                            type="button"
+                            className={styles.transportIconBtn}
+                            onClick={() => {
+                              const electron = (window as any).electron;
+                              if (electron?.sendStreamingCommand) electron.sendStreamingCommand('fullscreen', { service: currentService });
                             }}
-                            className={styles.volumeSlider}
-                            title={`Volume do Streaming: ${ytVol}%`}
-                          />
-                          <span className={styles.streamingVolumeValue}>{ytVol}%</span>
+                            title="Alternar tela cheia"
+                          >
+                            <i className="fa-solid fa-expand"></i>
+                          </button>
                         </div>
                       </div>
                     </>
@@ -3344,13 +3561,13 @@ export function ChatPanel({
                 {(() => {
                   const videoPlayerContent = (
                     <div ref={videoContainerRef} className={`${styles.videoSlotWrapper} ${!currentVideoId ? styles.hiddenSlot : ''}`}>
-                      {/* Global YT Host - stays visible only when on YouTube tab */}
+                      {/* Global YT Host - stays visible only when in voice and on YouTube tab */}
                       <div
                         style={{
-                          display: isPiPActive ? 'none' : 'block',
-                          visibility: 'visible',
-                          opacity: (showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 1 : 0,
-                          pointerEvents: (showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 'auto' : 'none',
+                          display: (isPiPActive || !inVoice) ? 'none' : 'block',
+                          visibility: (inVoice && showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 'visible' : 'hidden',
+                          opacity: (inVoice && showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 1 : 0,
+                          pointerEvents: (inVoice && showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 'auto' : 'none',
                           width: '100%',
                           height: '100%'
                         }}
@@ -3365,16 +3582,19 @@ export function ChatPanel({
                       )}
 
                       {/* Custom Overlay Controls - always above YouTube iframe */}
-                      {currentVideoId && (
+                      {inVoice && currentVideoId && (
                         <div className={styles.customVideoOverlay} style={{ zIndex: 100, pointerEvents: 'none' }}>
                           <div className={styles.videoOverlayTop}>
                             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, maxWidth: '85%' }}>
                               <span className={styles.videoOverlayTitle}>{activeTrackTitle}</span>
-                              {currentRequestedBy && (
-                                <span style={{ fontSize: '11px', color: '#cbd5e1', textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)' }}>
-                                  por {currentRequestedBy}
-                                </span>
-                              )}
+                              {(() => {
+                                const reqBy = currentRequestedBy || (currentVideoId ? (trackMetaCache[currentVideoId]?.requestedBy || musicQueue.find(m => m.videoId === currentVideoId)?.requestedBy) : null);
+                                return reqBy ? (
+                                  <span style={{ fontSize: '11px', color: '#cbd5e1', textShadow: '0 1px 4px rgba(0, 0, 0, 0.8)' }}>
+                                    por {reqBy}
+                                  </span>
+                                ) : null;
+                              })()}
                             </div>
                           </div>
 
@@ -3622,41 +3842,90 @@ export function ChatPanel({
                   </div>
                 )}
 
-                {/* Shortcut buttons — controles de música YouTube */}
-                <div className={styles.videoShortcutWrapper}>
-                  <p className={styles.videoShortcutLabel}>⎯⎯ Comandos de Controle ⎯⎯</p>
-                  <div className={styles.videoShortcutGrid}>
+                {/* Barra Profissional de Controles de Reprodução (YouTube) */}
+                <div className={styles.mediaTransportBar}>
+                  <div className={styles.transportNowPlaying}>
+                    <span
+                      className={`${styles.transportStatusDot} ${
+                        currentVideoId && isPlaying
+                          ? styles.transportStatusPlaying
+                          : currentVideoId
+                          ? styles.transportStatusPaused
+                          : ''
+                      }`}
+                    />
+                    <div className={styles.transportTrackMeta}>
+                      <span className={styles.transportTrackTitle} title={currentVideoId ? activeTrackTitle : undefined}>
+                        {currentVideoId ? activeTrackTitle : 'Nenhum vídeo ativo'}
+                      </span>
+                      <span className={styles.transportTrackSub}>
+                        {!inVoice
+                          ? 'Entre na call de voz para controlar'
+                          : musicQueue.length > 0
+                          ? `${musicQueue.length} ${musicQueue.length === 1 ? 'vídeo na fila' : 'vídeos na fila'}`
+                          : currentVideoId
+                          ? (isPlaying ? 'Reproduzindo em grupo' : 'Reprodução pausada')
+                          : 'Adicione um vídeo pelo YouTube'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.transportGroup}>
                     <button
-                      className={`${styles.videoShortcutBtn} ${styles.videoShortcutPlay}`}
-                      onClick={() => executeMusicCommand('play')}
-                      title="Retomar música"
+                      type="button"
+                      className={styles.transportPrimaryBtn}
+                      onClick={() => executeMusicCommand(isPlaying ? 'pause' : 'play')}
+                      disabled={!inVoice || (!currentVideoId && musicQueue.length === 0)}
+                      title={
+                        !inVoice
+                          ? 'Entre na call de voz para controlar a mídia'
+                          : isPlaying
+                          ? 'Pausar reprodução'
+                          : 'Reproduzir mídia'
+                      }
                     >
-                      <i className="fa-solid fa-play"></i>
-                      <span>/play</span>
+                      <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'}`}></i>
+                      <span>{isPlaying ? 'Pausar' : 'Reproduzir'}</span>
                     </button>
+
                     <button
-                      className={`${styles.videoShortcutBtn} ${styles.videoShortcutPause}`}
-                      onClick={() => executeMusicCommand('pause')}
-                      title="Pausar música"
-                    >
-                      <i className="fa-solid fa-pause"></i>
-                      <span>/pause</span>
-                    </button>
-                    <button
-                      className={`${styles.videoShortcutBtn} ${styles.videoShortcutSkip}`}
+                      type="button"
+                      className={styles.transportBtn}
                       onClick={() => executeMusicCommand('skip')}
-                      title="Pular música"
+                      disabled={!inVoice || (!currentVideoId && musicQueue.length === 0)}
+                      title="Pular para o próximo vídeo da fila"
                     >
                       <i className="fa-solid fa-forward-step"></i>
-                      <span>/skip</span>
+                      <span>Próximo</span>
                     </button>
+                  </div>
+
+                  <div className={styles.transportGroup}>
                     <button
-                      className={`${styles.videoShortcutBtn} ${styles.videoShortcutClear}`}
+                      type="button"
+                      className={styles.transportBtn}
+                      onClick={() => {
+                        if (!inVoice) {
+                          toast.error('Você precisa estar em uma call de voz para buscar vídeos.');
+                          return;
+                        }
+                        setIsYouTubeSearchOpen(true);
+                      }}
+                      title="Buscar vídeo no YouTube"
+                    >
+                      <i className="fa-solid fa-magnifying-glass"></i>
+                      <span>Buscar</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={styles.transportDangerBtn}
                       onClick={() => executeMusicCommand('clear')}
-                      title="Limpar fila"
+                      disabled={!inVoice || (!currentVideoId && musicQueue.length === 0)}
+                      title="Limpar fila de reprodução"
                     >
                       <i className="fa-solid fa-trash-can"></i>
-                      <span>/clear</span>
+                      <span>Limpar fila</span>
                     </button>
                   </div>
                 </div>

@@ -142,52 +142,54 @@ webFrame.executeJavaScript(`
 
     window.__concord_main_playback = function(action, pos, delta) {
       try {
-        var nfPlayer = window.__concord_get_netflix_player();
+        var isNetflix = window.location.hostname.includes('netflix.com');
+        var nfPlayer = isNetflix ? window.__concord_get_netflix_player() : null;
         var video = window.__concord_get_active_video();
 
         if (action === 'seek' && typeof pos === 'number') {
           if (nfPlayer && typeof nfPlayer.seek === 'function') {
             try { nfPlayer.seek(Math.round(pos * 1000)); } catch(e) {}
-          }
-          if (video) {
+          } else if (video && !isNetflix) {
             try { video.currentTime = pos; } catch(e) {}
           }
         } else if (action === 'skip') {
           var step = typeof delta === 'number' ? delta : 10;
-          var cur = (nfPlayer && typeof nfPlayer.getCurrentTime === 'function')
-            ? (nfPlayer.getCurrentTime() / 1000)
-            : (video ? video.currentTime : 0);
-          var target = cur + step;
           if (nfPlayer && typeof nfPlayer.seek === 'function') {
-            try { nfPlayer.seek(Math.round(target * 1000)); } catch(e) {}
-          }
-          if (video) {
-            try { video.currentTime = Math.min((video.duration || Infinity), target); } catch(e) {}
+            var cur = typeof nfPlayer.getCurrentTime === 'function' ? (nfPlayer.getCurrentTime() / 1000) : (video ? video.currentTime : 0);
+            try { nfPlayer.seek(Math.round((cur + step) * 1000)); } catch(e) {}
+          } else if (video && !isNetflix) {
+            try { video.currentTime = Math.min((video.duration || Infinity), (video.currentTime + step)); } catch(e) {}
           }
         } else if (action === 'play') {
-          if (typeof pos === 'number' && video && Math.abs(video.currentTime - pos) > 2.0) {
-            if (nfPlayer && typeof nfPlayer.seek === 'function') {
-              try { nfPlayer.seek(Math.round(pos * 1000)); } catch(e) {}
+          if (typeof pos === 'number') {
+            if (nfPlayer && typeof nfPlayer.seek === 'function' && typeof nfPlayer.getCurrentTime === 'function') {
+              var curNf = nfPlayer.getCurrentTime() / 1000;
+              if (Math.abs(curNf - pos) > 2.5) {
+                try { nfPlayer.seek(Math.round(pos * 1000)); } catch(e) {}
+              }
+            } else if (video && !isNetflix && Math.abs(video.currentTime - pos) > 2.0) {
+              try { video.currentTime = pos; } catch(e) {}
             }
-            try { video.currentTime = pos; } catch(e) {}
           }
           if (nfPlayer && typeof nfPlayer.play === 'function') {
             try { nfPlayer.play(); } catch(e) {}
-          }
-          if (video && video.paused) {
+          } else if (video && video.paused && !isNetflix) {
             try { video.play().catch(function() {}); } catch(e) {}
           }
         } else if (action === 'pause') {
-          if (typeof pos === 'number' && video && Math.abs(video.currentTime - pos) > 2.0) {
-            if (nfPlayer && typeof nfPlayer.seek === 'function') {
-              try { nfPlayer.seek(Math.round(pos * 1000)); } catch(e) {}
+          if (typeof pos === 'number') {
+            if (nfPlayer && typeof nfPlayer.seek === 'function' && typeof nfPlayer.getCurrentTime === 'function') {
+              var curNfPause = nfPlayer.getCurrentTime() / 1000;
+              if (Math.abs(curNfPause - pos) > 2.5) {
+                try { nfPlayer.seek(Math.round(pos * 1000)); } catch(e) {}
+              }
+            } else if (video && !isNetflix && Math.abs(video.currentTime - pos) > 2.0) {
+              try { video.currentTime = pos; } catch(e) {}
             }
-            try { video.currentTime = pos; } catch(e) {}
           }
           if (nfPlayer && typeof nfPlayer.pause === 'function') {
             try { nfPlayer.pause(); } catch(e) {}
-          }
-          if (video && !video.paused) {
+          } else if (video && !video.paused && !isNetflix) {
             try { video.pause(); } catch(e) {}
           }
         }
@@ -236,7 +238,7 @@ const MAX_SYNC_RETRIES = 12;
 const SYNC_RETRY_DELAY_MS = 1000;
 
 // Alvo de sincronização pendente (para quando há bumper/anúncio de classificação rodando)
-let pendingSyncTarget: { action: 'play' | 'pause' | 'seek' | 'skip'; positionSeconds?: number; deltaSeconds?: number; timestamp: number } | null = null;
+let pendingSyncTarget: { action: 'play' | 'pause' | 'seek' | 'skip' | 'toggle' | 'play-pause' | 'pip' | 'toggle-pip'; positionSeconds?: number; deltaSeconds?: number; timestamp: number } | null = null;
 
 let currentlyHookedVideo: HTMLVideoElement | null = null;
 
@@ -292,6 +294,7 @@ function getActiveVideo(): HTMLVideoElement | null {
  */
 function clickPlayButton() {
   const video = getActiveVideo();
+  const isNetflix = typeof window !== 'undefined' && window.location.hostname.includes('netflix.com');
   if (video && !video.paused) return;
 
   const netflixPlayBtn = document.querySelector<HTMLElement>(
@@ -327,6 +330,7 @@ function clickPlayButton() {
  */
 function clickPauseButton() {
   const video = getActiveVideo();
+  const isNetflix = typeof window !== 'undefined' && window.location.hostname.includes('netflix.com');
   if (video && video.paused) return;
 
   const netflixPauseBtn = document.querySelector<HTMLElement>(
@@ -468,6 +472,7 @@ function hookVideoElement(video: HTMLVideoElement) {
 function checkPlaybackState() {
   const url = window.location.href;
   const video = getActiveVideo();
+  const isNetflix = typeof window !== 'undefined' && window.location.hostname.includes('netflix.com');
 
   if (video) {
     hookVideoElement(video);
@@ -555,7 +560,7 @@ window.addEventListener('popstate', () => {
 });
 
 // ── Receber comandos remotos do processo principal Concord ──
-ipcRenderer.on('apply-streaming-playback', (_event, data: { action: 'play' | 'pause' | 'seek' | 'skip'; positionSeconds?: number; deltaSeconds?: number; autoDrift?: boolean }) => {
+ipcRenderer.on('apply-streaming-playback', (_event, data: { action: 'play' | 'pause' | 'seek' | 'skip' | 'toggle' | 'play-pause' | 'pip' | 'toggle-pip'; positionSeconds?: number; deltaSeconds?: number; autoDrift?: boolean }) => {
   // Cancelar retries anteriores se houver novo comando explícito (não autoDrift)
   if (!data.autoDrift && syncRetryTimer) {
     clearTimeout(syncRetryTimer);
@@ -566,7 +571,7 @@ ipcRenderer.on('apply-streaming-playback', (_event, data: { action: 'play' | 'pa
   applyPlaybackCommand(data);
 });
 
-function executeMainWorldPlayback(action: 'play' | 'pause' | 'seek' | 'skip', positionSeconds?: number, deltaSeconds?: number) {
+function executeMainWorldPlayback(action: string, positionSeconds?: number, deltaSeconds?: number) {
   try {
     window.dispatchEvent(new CustomEvent('__concord_playback_cmd', {
       detail: { action, positionSeconds, deltaSeconds }
@@ -585,7 +590,7 @@ function executeMainWorldPlayback(action: 'play' | 'pause' | 'seek' | 'skip', po
   webFrame.executeJavaScript(code).catch(() => {});
 }
 
-function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip'; positionSeconds?: number; deltaSeconds?: number; autoDrift?: boolean }, retryAttempt = 0) {
+function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip' | 'toggle' | 'play-pause' | 'pip' | 'toggle-pip'; positionSeconds?: number; deltaSeconds?: number; autoDrift?: boolean }, retryAttempt = 0) {
   // PROBLEMA 4: Janela de supressão robusta para evitar loops de echo / ping-pong
   isRemoteAction = true;
   const suppressionDuration = data.autoDrift ? 1000 : 2000;
@@ -594,6 +599,7 @@ function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip'
   if (remoteActionTimeout) clearTimeout(remoteActionTimeout);
 
   const video = getActiveVideo();
+  const isNetflix = typeof window !== 'undefined' && window.location.hostname.includes('netflix.com');
 
   if (!video) {
     // Executa comando no Main World mesmo sem elemento <video> detectado no preload (ex: player customizado)
@@ -652,6 +658,15 @@ function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip'
   // PROBLEMA 1: Executar playback via Main World (API Cadmium na Netflix + controller principal)
   executeMainWorldPlayback(data.action, data.positionSeconds, data.deltaSeconds);
 
+  // Na Netflix, NUNCA manipular video.currentTime ou video.play/pause diretamente no DOM isolado,
+  // pois o player Cadmium gerencia os buffers de DRM e aborta a reprodução com o erro M7375 se houver seek concorrente.
+  if (isNetflix) {
+    remoteActionTimeout = setTimeout(() => {
+      isRemoteAction = false;
+    }, suppressionDuration);
+    return;
+  }
+
   if (data.action === 'seek' && typeof data.positionSeconds === 'number') {
     try { video.currentTime = data.positionSeconds; } catch(e) {}
   } else if (data.action === 'skip') {
@@ -659,6 +674,20 @@ function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip'
     try {
       video.currentTime = Math.min((video.duration || Infinity), video.currentTime + step);
     } catch(e) {}
+  } else if (data.action === 'toggle' || data.action === 'play-pause') {
+    if (video.paused) {
+      executeMainWorldPlayback('play');
+      try { video.play(); } catch(e) {}
+    } else {
+      executeMainWorldPlayback('pause');
+      try { video.pause(); } catch(e) {}
+    }
+  } else if (data.action === 'pip' || data.action === 'toggle-pip') {
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch(() => {});
+    } else if (typeof video.requestPictureInPicture === 'function') {
+      video.requestPictureInPicture().catch(() => {});
+    }
   } else if (data.action === 'play') {
     if (typeof data.positionSeconds === 'number' && Math.abs(video.currentTime - data.positionSeconds) > 2.0) {
       try { video.currentTime = data.positionSeconds; } catch(e) {}
@@ -689,8 +718,8 @@ function applyPlaybackCommand(data: { action: 'play' | 'pause' | 'seek' | 'skip'
     }
   }
 
-  // Verificação de segurança após 1.2s: se foi um seek explícito e o currentTime não mudou
-  if (!data.autoDrift && typeof data.positionSeconds === 'number' && retryAttempt < 2) {
+  // Verificação de segurança após 1.2s: se foi um seek explícito e o currentTime não mudou (apenas plataformas não-Netflix)
+  if (!isNetflix && !data.autoDrift && typeof data.positionSeconds === 'number' && retryAttempt < 2) {
     const targetPos = data.positionSeconds;
     setTimeout(() => {
       const v = getActiveVideo();

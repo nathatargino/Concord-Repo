@@ -19,17 +19,21 @@ export const BroadcasterScreenPanel: React.FC<Props> = ({ onStopSharing, onChang
     <div className={styles.panel}>
       <div className={styles.header}>
         <div className={styles.headerLeft}>
-          <span className={styles.headerIcon}>🖥️</span>
+          <span className={styles.headerIcon}>
+            <i className="fa-solid fa-desktop" />
+          </span>
           <h3 className={styles.headerTitle}>Sua Transmissão</h3>
           <span className={styles.liveBadge}>AO VIVO</span>
         </div>
 
         <div className={styles.headerRight}>
-          <div 
-            className={styles.viewerBadge} 
+          <div
+            className={styles.viewerBadge}
             title={screenViewers.length > 0 ? `Espectadores: ${screenViewers.map(v => v.name).join(', ')}` : 'Ninguém assistindo no momento'}
           >
-            <span className={styles.eyeIcon}>👁️</span>
+            <span className={styles.eyeIcon}>
+              <i className="fa-regular fa-eye" />
+            </span>
             <span className={styles.viewerCount}>{screenViewers.length}</span>
             {screenViewers.length > 0 && (
               <div className={styles.viewerTooltip}>
@@ -47,14 +51,16 @@ export const BroadcasterScreenPanel: React.FC<Props> = ({ onStopSharing, onChang
             onClick={onStopSharing}
             title="Parar Transmissão"
           >
-            ✕
+            <i className="fa-solid fa-xmark" />
           </button>
         </div>
       </div>
 
       <div className={styles.videoWrapper}>
         <div className={styles.placeholderContainer}>
-          <div className={styles.pulseIcon}>📡</div>
+          <div className={styles.pulseIcon}>
+            <i className="fa-solid fa-tower-broadcast" />
+          </div>
           <span className={styles.placeholderTitle}>Sua tela está sendo transmitida</span>
           <span className={styles.placeholderSubtitle}>Prévia oculta para máxima performance e sem lag</span>
         </div>
@@ -82,7 +88,9 @@ export const BroadcasterScreenPanel: React.FC<Props> = ({ onStopSharing, onChang
                   }}
                   title={isWatching ? `Parar de assistir ${u.name}` : `Assistir tela de ${u.name}`}
                 >
-                  <span className={styles.watchOtherIcon}>📺</span>
+                  <span className={styles.watchOtherIcon}>
+                    <i className="fa-solid fa-tv" />
+                  </span>
                   <span className={styles.watchOtherName}>
                     {isWatching ? `Assistindo ${u.name}` : `Assistir tela de ${u.name}`}
                   </span>
@@ -100,7 +108,8 @@ export const BroadcasterScreenPanel: React.FC<Props> = ({ onStopSharing, onChang
             onClick={onChangeSharing}
             title="Trocar janela, guia ou tela inteira"
           >
-            🔄 Trocar Tela
+            <i className="fa-solid fa-arrows-rotate" />
+            Trocar Tela
           </button>
         )}
         <button
@@ -108,7 +117,8 @@ export const BroadcasterScreenPanel: React.FC<Props> = ({ onStopSharing, onChang
           onClick={onStopSharing}
           title="Encerrar compartilhamento"
         >
-          🛑 Parar
+          <i className="fa-solid fa-stop" />
+          Parar
         </button>
       </div>
     </div>

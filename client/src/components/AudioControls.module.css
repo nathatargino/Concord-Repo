@@ -1,17 +1,15 @@
-/* ── AudioControls Modern Gaming UI (Exact Prototype Match) ── */
+/* ── AudioControls Panel ── */
 .panel {
-  background: rgba(14, 15, 24, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   flex: 1;
   box-sizing: border-box;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.15s ease;
 }
 
 .panelCollapsed {
@@ -24,15 +22,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 10px;
   cursor: pointer;
   user-select: none;
-  transition: opacity 0.2s ease;
-}
-
-.header:hover {
-  opacity: 0.92;
 }
 
 .headerCollapsed {
@@ -44,16 +37,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .chevronIcon {
   font-size: 11px;
-  color: #9ca3af;
-  margin-left: 6px;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--text-muted);
+  margin-left: 4px;
+  transition: transform 0.2s ease;
 }
 
 .chevronOpen {
@@ -69,29 +62,30 @@
 .dropdownBody {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .headerIcon {
-  color: #7c5cff;
+  color: var(--accent-bright);
 }
 
 .resetBtn {
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 12px;
   cursor: pointer;
-  padding: 4px;
-  transition: color 0.2s ease, transform 0.2s ease;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .resetBtn:hover {
-  color: #ffffff;
-  transform: rotate(-45deg);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .togglesGrid {
@@ -104,47 +98,50 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .toggleBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
 }
 
 .toggleBtnMuted {
-  background: rgba(244, 63, 94, 0.15);
-  border-color: rgba(244, 63, 94, 0.25);
-  color: #f43f5e;
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
 }
 
 .toggleBtnMuted:hover {
-  background: rgba(244, 63, 94, 0.25);
+  background: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
 }
 
 /* ── Noise Suppression Card ── */
 .noiseCard {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 12px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 0;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .noiseCardActive {
-  background: rgba(124, 92, 255, 0.08);
-  border-color: rgba(124, 92, 255, 0.28);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .noiseCardMain {
@@ -167,20 +164,21 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #9ca3af;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12.5px;
   flex-shrink: 0;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .noiseIconActive {
-  background: linear-gradient(135deg, #7c5cff, #6366f1);
-  color: #ffffff;
-  box-shadow: 0 0 10px rgba(124, 92, 255, 0.4);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
 }
 
 .noiseCardInfo {
@@ -199,25 +197,25 @@
 .noiseCardTitle {
   font-size: 12px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
 .rnnoiseBadge {
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(16, 185, 129, 0.2);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: var(--success-soft);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 .noiseCardSubtitle {
   font-size: 10.5px;
-  color: #9ca3af;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -227,18 +225,17 @@
   width: 34px;
   height: 20px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--border-strong);
   border: none;
   position: relative;
   cursor: pointer;
   padding: 2px;
   flex-shrink: 0;
-  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  transition: background-color 0.2s ease;
 }
 
 .noiseToggleBtnActive {
-  background: #7c5cff;
-  box-shadow: 0 0 8px rgba(124, 92, 255, 0.4);
+  background: var(--success-color);
 }
 
 .noiseToggleDot {
@@ -247,8 +244,8 @@
   border-radius: 50%;
   background: #ffffff;
   display: block;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .noiseToggleBtnActive .noiseToggleDot {
@@ -258,7 +255,7 @@
 .noiseSubRow {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -266,29 +263,30 @@
 }
 
 .vadPillBtn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
   border-radius: 9999px;
   padding: 3px 8px;
   font-size: 10.5px;
   font-weight: 600;
-  color: #d1d5db;
+  color: var(--text-main);
   display: inline-flex;
   align-items: center;
   gap: 5px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
 }
 
 .vadPillBtn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
 }
 
 .vadPillBtnActive {
-  background: rgba(124, 92, 255, 0.2);
-  border-color: rgba(124, 92, 255, 0.4);
-  color: #c4b5fd;
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-bright);
 }
 
 .compactThreshold {
@@ -302,8 +300,8 @@
 
 .compactThresholdVal {
   font-size: 10px;
-  font-family: monospace;
-  color: #9ca3af;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -326,7 +324,7 @@
   width: 100%;
   height: 4px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--border-default);
   border-radius: 9999px;
 }
 
@@ -334,19 +332,18 @@
   height: 12px;
   width: 12px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent-primary);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
   margin-top: -4px;
-  box-shadow: 0 0 6px rgba(124, 92, 255, 0.6);
 }
 
 .compactRangeInput::-moz-range-track {
   width: 100%;
   height: 4px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--border-default);
   border-radius: 9999px;
 }
 
@@ -354,7 +351,7 @@
   height: 12px;
   width: 12px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent-primary);
   cursor: pointer;
   border: none;
 }
@@ -362,7 +359,7 @@
 .slidersList {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   padding-top: 2px;
 }
 
@@ -384,7 +381,7 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: #d1d5db;
+  color: var(--text-main);
 }
 
 .sliderLabel i {
@@ -392,9 +389,10 @@
 }
 
 .sliderValue {
-  color: #9ca3af;
-  font-family: monospace;
-  font-size: 12px;
+  color: var(--text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .rangeInput {
@@ -414,163 +412,49 @@
 
 .rangeInput::-webkit-slider-runnable-track {
   width: 100%;
-  height: 6px;
+  height: 5px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border-default);
   border-radius: 9999px;
 }
 
 .rangeInput::-webkit-slider-thumb {
-  height: 16px;
-  width: 16px;
+  height: 14px;
+  width: 14px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent-hover);
+  border: 2px solid var(--bg-surface);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  margin-top: -5px;
-  box-shadow: 0 0 10px rgba(124, 92, 255, 0.5);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  margin-top: -4.5px;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
 .rangeInput::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 14px rgba(124, 92, 255, 0.8);
+  transform: scale(1.15);
+  background: var(--accent-bright);
 }
 
 .rangeInput::-moz-range-track {
   width: 100%;
-  height: 6px;
+  height: 5px;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border-default);
   border-radius: 9999px;
 }
 
 .rangeInput::-moz-range-thumb {
-  height: 16px;
-  width: 16px;
+  height: 14px;
+  width: 14px;
   border-radius: 50%;
-  background: #7c5cff;
+  background: var(--accent-hover);
+  border: 2px solid var(--bg-surface);
   cursor: pointer;
-  border: none;
-  box-shadow: 0 0 10px rgba(124, 92, 255, 0.5);
-  transition: transform 0.15s ease;
+  transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
 .rangeInput::-moz-range-thumb:hover {
-  transform: scale(1.2);
+  transform: scale(1.15);
+  background: var(--accent-bright);
 }
-
-/* ==========================================================================
-   CONCORD MODERN LIGHT THEME - AUDIO CONTROLS
-   ========================================================================== */
-:global(html[data-theme="light"]) .panel {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
-}
-
-:global(html[data-theme="light"]) .panelCollapsed {
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-}
-
-:global(html[data-theme="light"]) .header {
-  border-bottom: 1px solid #e2e8f0;
-}
-
-:global(html[data-theme="light"]) .headerCollapsed {
-  border-bottom: none;
-}
-
-:global(html[data-theme="light"]) .chevronIcon {
-  color: #64748b;
-}
-
-:global(html[data-theme="light"]) .headerLeft {
-  color: #0f172a;
-}
-
-:global(html[data-theme="light"]) .resetBtn {
-  color: #64748b;
-}
-
-:global(html[data-theme="light"]) .resetBtn:hover {
-  color: #0f172a;
-}
-
-:global(html[data-theme="light"]) .toggleBtn {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #1e293b;
-}
-
-:global(html[data-theme="light"]) .toggleBtn:hover {
-  background: #e2e8f0;
-}
-
-:global(html[data-theme="light"]) .toggleBtnMuted {
-  background: rgba(244, 63, 94, 0.12);
-  border-color: rgba(244, 63, 94, 0.25);
-  color: #e11d48;
-}
-
-:global(html[data-theme="light"]) .toggleBtnMuted:hover {
-  background: rgba(244, 63, 94, 0.2);
-}
-
-:global(html[data-theme="light"]) .sliderLabel {
-  color: #334155;
-}
-
-:global(html[data-theme="light"]) .sliderValue {
-  color: #64748b;
-}
-
-:global(html[data-theme="light"]) .rangeInput::-webkit-slider-runnable-track {
-  background: #e2e8f0;
-}
-
-:global(html[data-theme="light"]) .rangeInput::-moz-range-track {
-  background: #e2e8f0;
-}
-
-:global(html[data-theme="light"]) .noiseCard {
-  background: #f8fafc;
-  border-color: #e2e8f0;
-}
-
-:global(html[data-theme="light"]) .noiseCardActive {
-  background: rgba(124, 92, 255, 0.08);
-  border-color: rgba(124, 92, 255, 0.35);
-}
-
-:global(html[data-theme="light"]) .noiseCardTitle {
-  color: #0f172a;
-}
-
-:global(html[data-theme="light"]) .noiseCardSubtitle {
-  color: #64748b;
-}
-
-:global(html[data-theme="light"]) .vadPillBtn {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #334155;
-}
-
-:global(html[data-theme="light"]) .vadPillBtnActive {
-  background: rgba(124, 92, 255, 0.15);
-  border-color: #7c5cff;
-  color: #6d28d9;
-}
-
-:global(html[data-theme="light"]) .compactRangeInput::-webkit-slider-runnable-track {
-  background: #cbd5e1;
-}
-
-:global(html[data-theme="light"]) .compactRangeInput::-moz-range-track {
-  background: #cbd5e1;
-}
-

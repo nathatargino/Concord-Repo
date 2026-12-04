@@ -17,7 +17,7 @@ export const ModernUpdateOverlay: React.FC = () => {
           <div className={styles.progressBarFill} />
         </div>
         <p className={styles.footerNote}>
-          <i className="fa-solid fa-spinner fa-spin" style={{ color: '#7c5cff' }} />
+          <i className="fa-solid fa-spinner fa-spin" style={{ color: 'var(--accent-bright)' }} />
           Por favor, aguarde alguns segundos sem fechar a janela.
         </p>
       </div>

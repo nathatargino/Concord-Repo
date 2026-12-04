@@ -420,7 +420,7 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
         minWidth: MIN_WINDOW_WIDTH,
         minHeight: MIN_WINDOW_HEIGHT,
         resizable: true,
-        backgroundColor: '#0e0e18',
+        backgroundColor: '#111214',
         show: showWindow,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -684,8 +684,8 @@ function startAuthLoopbackServer() {
   <style>
     * { box-sizing: border-box; }
     body {
-      background: #0e0e18;
-      color: #fff;
+      background: #111214;
+      color: #f3f4f6;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       display: flex;
       align-items: center;
@@ -694,52 +694,51 @@ function startAuthLoopbackServer() {
       margin: 0;
     }
     .card {
-      background: #181b24;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 20px;
-      padding: 40px;
+      background: #181a1e;
+      border: 1px solid #2a2e36;
+      border-radius: 14px;
+      padding: 36px;
       text-align: center;
       max-width: 440px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     }
     .icon {
-      width: 56px;
-      height: 56px;
-      background: rgba(124, 92, 255, 0.15);
-      border: 1px solid rgba(124, 92, 255, 0.3);
-      border-radius: 16px;
+      width: 52px;
+      height: 52px;
+      background: rgba(70, 99, 138, 0.18);
+      border: 1px solid rgba(114, 148, 192, 0.36);
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
       margin: 0 auto 18px;
-      font-size: 26px;
+      font-size: 24px;
     }
     h2 {
-      color: #f1f2f6;
-      font-size: 22px;
+      color: #f2f3f5;
+      font-size: 20px;
       font-weight: 700;
       margin: 0 0 10px;
     }
     p {
-      color: #949ba4;
+      color: #8b909a;
       font-size: 14px;
       line-height: 1.5;
       margin: 0 0 24px;
     }
     .btn {
       display: inline-block;
-      background: #7c5cff;
-      color: #fff;
+      background: #46638a;
+      color: #ffffff;
       text-decoration: none;
-      padding: 12px 28px;
-      border-radius: 12px;
+      padding: 11px 24px;
+      border-radius: 9px;
       font-weight: 600;
       font-size: 14px;
-      transition: background 0.2s, transform 0.1s;
+      transition: background 0.15s;
     }
     .btn:hover {
-      background: #6842ff;
-      transform: translateY(-1px);
+      background: #53739e;
     }
   </style>
 </head>
@@ -847,6 +846,8 @@ electron_1.app.on('open-url', (event, url) => {
 });
 fs.appendFileSync(logFile, 'Waiting for app.whenReady()...\n');
 let pipWindow = null;
+let isStreamingPiP = false;
+let streamingPiPService = null;
 electron_1.app.whenReady().then(async () => {
     fs.appendFileSync(logFile, 'app.whenReady() fired!\n');
     startAuthLoopbackServer();
@@ -1222,7 +1223,220 @@ electron_1.ipcMain.on('window-close', () => {
     if (mainWindow)
         mainWindow.close();
 });
+function restoreStreamingFromPiP() {
+    if (!isStreamingPiP)
+        return;
+    const targetService = streamingPiPService;
+    isStreamingPiP = false;
+    streamingPiPService = null;
+    if (!targetService)
+        return;
+    const inst = streamingInstances.get(targetService);
+    if (!inst || !inst.view || inst.view.webContents.isDestroyed())
+        return;
+    if (pipWindow && !pipWindow.isDestroyed()) {
+        if (pipWindow.contentView && typeof pipWindow.contentView.removeChildView === 'function') {
+            try {
+                pipWindow.contentView.removeChildView(inst.view);
+            }
+            catch (e) { }
+        }
+        else if (typeof pipWindow.removeBrowserView === 'function') {
+            try {
+                pipWindow.removeBrowserView(inst.view);
+            }
+            catch (e) { }
+        }
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.contentView && typeof mainWindow.contentView.addChildView === 'function') {
+            try {
+                mainWindow.contentView.addChildView(inst.view);
+            }
+            catch (e) { }
+        }
+        else if (typeof mainWindow.addBrowserView === 'function') {
+            try {
+                mainWindow.addBrowserView(inst.view);
+            }
+            catch (e) { }
+        }
+        if (activeStreamingBounds) {
+            inst.view.setBounds(activeStreamingBounds);
+        }
+        if (typeof inst.view.setBorderRadius === 'function') {
+            inst.view.setBorderRadius(16);
+        }
+        try {
+            inst.view.webContents.setAudioMuted(false);
+            inst.view.webContents.focus();
+        }
+        catch (e) { }
+        mainWindow.webContents.send('streaming-pip-closed', { service: targetService });
+        mainWindow.webContents.send('pip-closed');
+    }
+}
+function openStreamingPiPWindow(service, customTitle) {
+    if (!mainWindow || mainWindow.isDestroyed())
+        return;
+    const targetService = service || activeStreamingService || 'prime';
+    const inst = streamingInstances.get(targetService);
+    if (!inst || !inst.view || inst.view.webContents.isDestroyed()) {
+        console.warn('[PiP] Cannot open streaming PiP: instance not found for', targetService);
+        return;
+    }
+    if (pipWindow && !pipWindow.isDestroyed()) {
+        if (isStreamingPiP && streamingPiPService === targetService) {
+            pipWindow.focus();
+            return;
+        }
+        if (isStreamingPiP) {
+            restoreStreamingFromPiP();
+        }
+        try {
+            pipWindow.close();
+        }
+        catch (e) { }
+        pipWindow = null;
+    }
+    isStreamingPiP = true;
+    streamingPiPService = targetService;
+    // Detach view from mainWindow
+    if (mainWindow.contentView && typeof mainWindow.contentView.removeChildView === 'function') {
+        try {
+            mainWindow.contentView.removeChildView(inst.view);
+        }
+        catch (e) { }
+    }
+    else if (typeof mainWindow.removeBrowserView === 'function') {
+        try {
+            mainWindow.removeBrowserView(inst.view);
+        }
+        catch (e) { }
+    }
+    const { width, height } = require('electron').screen.getPrimaryDisplay().workAreaSize;
+    const initialW = 480;
+    const initialH = 300;
+    const MIN_WIDTH = 320;
+    const MIN_HEIGHT = 210;
+    const MAX_WIDTH = Math.min(1280, Math.round(width * 0.85));
+    const MAX_HEIGHT = Math.min(800, Math.round(height * 0.85));
+    const appIcon = getAppIconPath();
+    pipWindow = new electron_1.BrowserWindow({
+        width: initialW,
+        height: initialH,
+        minWidth: MIN_WIDTH,
+        minHeight: MIN_HEIGHT,
+        maxWidth: MAX_WIDTH,
+        maxHeight: MAX_HEIGHT,
+        x: width - initialW - 30,
+        y: height - initialH - 50,
+        alwaysOnTop: true,
+        frame: false,
+        backgroundColor: '#111214',
+        resizable: true,
+        skipTaskbar: false,
+        icon: appIcon,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            webSecurity: false,
+            preload: path.join(__dirname, 'preload.js'),
+            autoplayPolicy: 'no-user-gesture-required'
+        }
+    });
+    if (appIcon && fs.existsSync(appIcon)) {
+        try {
+            pipWindow.setIcon(appIcon);
+        }
+        catch (e) { }
+    }
+    pipWindow.setMinimumSize(MIN_WIDTH, MIN_HEIGHT);
+    pipWindow.setMaximumSize(MAX_WIDTH, MAX_HEIGHT);
+    pipWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    const platformLabel = targetService === 'netflix' ? 'Netflix' : targetService === 'prime' ? 'Prime Video' : 'Crunchyroll';
+    const pipTitle = customTitle || `${platformLabel} - Concord PiP`;
+    const pipUrl = isDev
+        ? `${process.env.VITE_DEV_SERVER_URL || 'http://localhost:5173'}#/pip?streaming=${targetService}`
+        : `http://127.0.0.1:${localServerPort}/#/pip?streaming=${targetService}`;
+    pipWindow.loadURL(pipUrl);
+    const PIP_HEADER_HEIGHT = 30;
+    const attachToPip = () => {
+        if (!pipWindow || pipWindow.isDestroyed() || !inst || !inst.view || inst.view.webContents.isDestroyed())
+            return;
+        const [w, h] = pipWindow.getContentSize();
+        if (pipWindow.contentView && typeof pipWindow.contentView.addChildView === 'function') {
+            try {
+                pipWindow.contentView.addChildView(inst.view);
+            }
+            catch (e) { }
+        }
+        else if (typeof pipWindow.addBrowserView === 'function') {
+            try {
+                pipWindow.addBrowserView(inst.view);
+            }
+            catch (e) { }
+        }
+        else if (typeof pipWindow.setBrowserView === 'function') {
+            try {
+                pipWindow.setBrowserView(inst.view);
+            }
+            catch (e) { }
+        }
+        inst.view.setBounds({
+            x: 0,
+            y: PIP_HEADER_HEIGHT,
+            width: w,
+            height: Math.max(10, h - PIP_HEADER_HEIGHT)
+        });
+        if (typeof inst.view.setVisible === 'function') {
+            inst.view.setVisible(true);
+        }
+        if (typeof inst.view.setBorderRadius === 'function') {
+            inst.view.setBorderRadius(0);
+        }
+        try {
+            inst.view.webContents.setAudioMuted(false);
+            inst.view.webContents.focus();
+        }
+        catch (e) { }
+    };
+    attachToPip();
+    pipWindow.webContents.on('did-finish-load', () => {
+        attachToPip();
+        pipWindow?.webContents.send('pip-sync', {
+            isStreaming: true,
+            service: targetService,
+            title: pipTitle
+        });
+    });
+    pipWindow.on('resize', () => {
+        if (!pipWindow || pipWindow.isDestroyed())
+            return;
+        const [w, h] = pipWindow.getContentSize();
+        if (isStreamingPiP && streamingPiPService === targetService) {
+            const cur = streamingInstances.get(targetService);
+            if (cur && cur.view && !cur.view.webContents.isDestroyed()) {
+                cur.view.setBounds({
+                    x: 0,
+                    y: PIP_HEADER_HEIGHT,
+                    width: w,
+                    height: Math.max(10, h - PIP_HEADER_HEIGHT)
+                });
+            }
+        }
+    });
+    pipWindow.on('closed', () => {
+        restoreStreamingFromPiP();
+        pipWindow = null;
+    });
+    mainWindow.webContents.send('streaming-pip-opened', { service: targetService });
+}
 electron_1.ipcMain.on('open-pip-window', (event, initialState) => {
+    if (initialState?.isStreaming || initialState?.service) {
+        openStreamingPiPWindow(initialState.service || activeStreamingService || 'prime', initialState.title);
+        return;
+    }
     if (pipWindow) {
         pipWindow.focus();
         return;
@@ -1244,7 +1458,7 @@ electron_1.ipcMain.on('open-pip-window', (event, initialState) => {
         y: height - 340,
         alwaysOnTop: true,
         frame: false,
-        backgroundColor: '#0a0a14',
+        backgroundColor: '#111214',
         resizable: true,
         skipTaskbar: false,
         icon: appIcon,
@@ -1280,7 +1494,13 @@ electron_1.ipcMain.on('open-pip-window', (event, initialState) => {
         }
     });
 });
+electron_1.ipcMain.on('open-streaming-pip', (_event, { service, title }) => {
+    openStreamingPiPWindow(service || activeStreamingService || 'prime', title);
+});
 electron_1.ipcMain.on('close-pip-window', () => {
+    if (isStreamingPiP) {
+        restoreStreamingFromPiP();
+    }
     if (pipWindow) {
         pipWindow.close();
     }
@@ -1328,6 +1548,33 @@ electron_1.ipcMain.on('install-update', () => {
     }
 });
 electron_1.ipcMain.on('pip-action', (event, action, payload) => {
+    if (isStreamingPiP && streamingPiPService) {
+        const inst = streamingInstances.get(streamingPiPService);
+        if (inst && !inst.view.webContents.isDestroyed()) {
+            if (action === 'play') {
+                broadcastToStreamingFrames(inst.view.webContents, 'apply-streaming-playback', { action: 'play' });
+            }
+            else if (action === 'pause') {
+                broadcastToStreamingFrames(inst.view.webContents, 'apply-streaming-playback', { action: 'pause' });
+            }
+            else if (action === 'play-pause' || action === 'toggle') {
+                broadcastToStreamingFrames(inst.view.webContents, 'apply-streaming-playback', { action: 'toggle' });
+            }
+            else if (action === 'skip') {
+                broadcastToStreamingFrames(inst.view.webContents, 'apply-streaming-playback', { action: 'skip', deltaSeconds: 10 });
+            }
+            else if (action === 'restore' || action === 'close') {
+                restoreStreamingFromPiP();
+                if (pipWindow && !pipWindow.isDestroyed()) {
+                    try {
+                        pipWindow.close();
+                    }
+                    catch (e) { }
+                }
+                return;
+            }
+        }
+    }
     // Forward action from PiP window to Main window
     if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('pip-action', action, payload);
@@ -1350,7 +1597,7 @@ electron_1.ipcMain.on('open-base64-in-browser', (event, base64Data) => {
         const html = `<!DOCTYPE html>
 <html>
 <head><title>Visualizador de Imagem - Concord</title></head>
-<body style="margin: 0; background: #0e0e18; display: flex; justify-content: center; align-items: center; height: 100vh;">
+<body style="margin: 0; background: #111214; display: flex; justify-content: center; align-items: center; height: 100vh;">
   <img src="${base64Data}" style="max-width: 100%; max-height: 100%; object-fit: contain;" />
 </body>
 </html>`;
@@ -1997,6 +2244,10 @@ function applyStreamingVolumeToView(view, volume) {
 function hideStreamingView(service) {
     if (!mainWindow || mainWindow.isDestroyed())
         return;
+    if (isStreamingPiP && streamingPiPService === service) {
+        // Do not hide or mute while actively playing in Picture-in-Picture
+        return;
+    }
     const inst = streamingInstances.get(service);
     if (!inst || !inst.view || inst.view.webContents.isDestroyed())
         return;
@@ -2184,6 +2435,15 @@ function closeStreamingInstance(targetService) {
     const s = targetService || activeStreamingService;
     if (!s)
         return;
+    if (isStreamingPiP && streamingPiPService === s) {
+        restoreStreamingFromPiP();
+        if (pipWindow && !pipWindow.isDestroyed()) {
+            try {
+                pipWindow.close();
+            }
+            catch (e) { }
+        }
+    }
     const inst = streamingInstances.get(s);
     if (inst && mainWindow && !mainWindow.isDestroyed()) {
         hideStreamingView(s);
@@ -2322,25 +2582,25 @@ electron_1.ipcMain.handle('open-streaming-view', async (_event, options) => {
     const applyStyling = () => {
         if (!view || view.webContents.isDestroyed())
             return;
-        // Inject styles: thin 6px dark purple custom scrollbar and rounded container clipping
+        // Inject styles: thin 6px neutral dark custom scrollbar and rounded container clipping
         const customScrollbarCss = `
             * {
                 scrollbar-width: thin !important;
-                scrollbar-color: rgba(124, 58, 237, 0.45) rgba(10, 10, 20, 0.6) !important;
+                scrollbar-color: rgba(148, 163, 184, 0.35) rgba(15, 17, 21, 0.7) !important;
             }
             ::-webkit-scrollbar {
                 width: 6px !important;
                 height: 6px !important;
             }
             ::-webkit-scrollbar-track {
-                background: rgba(10, 10, 20, 0.6) !important;
+                background: rgba(15, 17, 21, 0.7) !important;
             }
             ::-webkit-scrollbar-thumb {
-                background: rgba(124, 58, 237, 0.45) !important;
+                background: rgba(148, 163, 184, 0.35) !important;
                 border-radius: 4px !important;
             }
             ::-webkit-scrollbar-thumb:hover {
-                background: rgba(124, 58, 237, 0.75) !important;
+                background: rgba(148, 163, 184, 0.55) !important;
             }
             ::-webkit-scrollbar-corner {
                 background: transparent !important;
@@ -2706,6 +2966,20 @@ electron_1.ipcMain.on('streaming-command', (_event, command, payload) => {
                 positionSeconds: payload.time,
                 isPlaying: true,
             });
+        }
+    }
+    else if (command === 'pip' || command === 'toggle-pip') {
+        if (isStreamingPiP) {
+            restoreStreamingFromPiP();
+            if (pipWindow && !pipWindow.isDestroyed()) {
+                try {
+                    pipWindow.close();
+                }
+                catch (e) { }
+            }
+        }
+        else {
+            openStreamingPiPWindow(inst.service);
         }
     }
     else if (command === 'fullscreen') {

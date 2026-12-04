@@ -356,9 +356,9 @@ export const UserProfileModal: React.FC<Props> = ({ user, onClose }) => {
                 <span 
                   className={styles.roleBadge}
                   style={{
-                    borderColor: user.customRole.color || '#7c5cff',
-                    color: user.customRole.color || '#c4b5fd',
-                    background: `${user.customRole.color || '#7c5cff'}22`,
+                    borderColor: user.customRole.color || '#d97706',
+                    color: user.customRole.color || '#e5a93c',
+                    background: `${user.customRole.color || '#d97706'}1f`,
                   }}
                   title={`Cargo Personalizado: ${user.customRole.name}`}
                 >

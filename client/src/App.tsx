@@ -11,7 +11,8 @@ import { useAppStore } from './stores/useAppStore';
 import { useAudioStore } from './stores/useAudioStore';
 import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored } from './lib/supabase';
 import { initSocialRealtime } from './lib/socialRealtime';
-import { applyTheme } from './utils/theme';
+import { applyThemePreferences } from './utils/theme';
+import { isThemePresetId } from './themes/registry';
 import type { UserInfo } from './types';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -289,6 +290,7 @@ export default function App() {
     onReceiveAnswer: rtc.onReceiveAnswer,
     onReceiveIce: rtc.onReceiveIce,
     onPlayYouTube: (videoId, startSeconds, token) => {
+      if (!useAppStore.getState().inVoice) return;
       yt.playYouTube(videoId, startSeconds, token);
     },
     onStopYouTube: yt.stopYouTube,
@@ -296,10 +298,13 @@ export default function App() {
       yt.pauseYouTube();
     },
     onResumeYouTube: () => {
+      if (!useAppStore.getState().inVoice) return;
       yt.resumeYouTube();
     },
     onMusicSeek: (time) => {
-      yt.seekTo(time);
+      if (useAppStore.getState().inVoice) {
+        yt.seekTo(time);
+      }
       store.setMusicStartTime(Date.now() - (time * 1000));
     },
     onRoomJoined: (roomInfo) => {
@@ -597,14 +602,17 @@ export default function App() {
                 }
               }
             }
-            if (prefs.concord_theme === 'light') {
-              applyTheme('light');
-            } else {
-              const current = localStorage.getItem('concord_theme');
-              if (current !== 'light') {
-                applyTheme('dark');
-              }
-            }
+            // Reaplica as duas dimensões do tema (modo + preset) após hidratar as preferências do Electron
+            const storedMode = localStorage.getItem('concord_theme');
+            const storedPreset = localStorage.getItem('concord_theme_preset');
+            applyThemePreferences({
+              mode: storedMode === 'light' || storedMode === 'dark'
+                ? storedMode
+                : (prefs.concord_theme === 'light' ? 'light' : 'dark'),
+              preset: isThemePresetId(storedPreset)
+                ? storedPreset
+                : (isThemePresetId(prefs.concord_theme_preset) ? prefs.concord_theme_preset : undefined),
+            });
           }
         } catch {}
       }
@@ -781,6 +789,15 @@ export default function App() {
 
       socket.emit('update_media_state', useAudioStore.getState().micMuted, useAudioStore.getState().callMuted);
       monitorSpeaking(processedStream, store.myId);
+
+      // Se houver música/vídeo tocando na sala, sincronizar e iniciar reprodução para quem acabou de entrar na call
+      const appState = useAppStore.getState();
+      if (appState.currentVideoId && appState.isPlaying) {
+        const startSecs = appState.musicStartTime
+          ? Math.max(0, Math.floor((Date.now() - appState.musicStartTime) / 1000))
+          : 0;
+        yt.playYouTube(appState.currentVideoId, startSecs, 0);
+      }
     } catch (err) {
       console.error('Voice join error', err);
       alert('Erro ao entrar na chamada de voz. Verifique suas conexões e permissões.');
@@ -792,12 +809,22 @@ export default function App() {
     audio.cleanup();
     store.setInVoice(false);
     store.setActiveCallInfo(null);
+    store.setShowVideoPlayer(false);
+    if (store.screenShareUserId) {
+      store.setScreenShare(null);
+    }
     if (store.amSharing) {
       screenShare.stopScreenShare();
     }
-    // Apenas pausa o YouTube localmente ao sair da call.
-    // NÃO para o player — assim ele retoma quando o usuário voltar à call.
+    // Ao sair da call, pausar e silenciar o YouTube localmente
     yt.pauseYouTube();
+    if (yt.stopYouTube) {
+      yt.stopYouTube();
+    }
+    if (store.isPiPActive) {
+      (window as any).electron?.closePipWindow?.();
+      store.setPiPActive(false);
+    }
     stopSpeaking(store.myId);
 
     // Ensure the raw microphone stream is also stopped
@@ -923,12 +950,13 @@ export default function App() {
         {!isHome && (
           <div className={styles.sidePanels}>
             <MusicPanel
-              onRequestMusic={(url, title, playNow) => {
+              onRequestMusic={(url, title, playNow, requesterName) => {
                 if (!store.inVoice) {
                   notifyInChat('Você precisa estar em uma call de voz para colocar vídeos.');
                   return;
                 }
-                socket.emit('request_music', url, title, playNow);
+                const reqName = requesterName || store.myName || undefined;
+                socket.emit('request_music', url, title, playNow, reqName);
               }}
               onRemoveFromQueue={(token) => socket.emit('remove_from_queue', token)}
               onReorderQueue={(oldIndex, newIndex) => socket.emit('reorder_queue', oldIndex, newIndex)}
@@ -993,12 +1021,12 @@ export default function App() {
         position="bottom-center"
         toastOptions={{
           style: {
-            background: 'var(--bg-elevated, #1A1A28)',
-            color: 'var(--text-primary, #EEF0FF)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
+            background: 'var(--bg-elevated)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-default)',
             borderRadius: '10px',
-            fontSize: '14px',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            fontSize: '13.5px',
+            boxShadow: 'var(--shadow-md)',
           },
           error: {
             style: {
@@ -1006,7 +1034,7 @@ export default function App() {
               color: '#ffffff',
               fontWeight: 600,
               border: '1px solid #b91c1c',
-              boxShadow: '0 8px 30px rgba(220, 38, 38, 0.5)',
+              boxShadow: 'var(--shadow-md)',
             },
             iconTheme: {
               primary: '#ffffff',

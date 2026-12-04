@@ -25,6 +25,7 @@ import {
 } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import styles from './HomeHub.module.css';
+import { ThemeEmblem } from '../themes/ThemeEmblem';
 import { SERVER_URL } from '../config';
 import { findLiveRoomInHub } from '../lib/roomLookup';
 
@@ -461,7 +462,7 @@ export const HomeHub: React.FC = () => {
           <div className={styles.friendsHeader}>
             <div className={styles.friendsTabs}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '12px', fontWeight: 700, fontSize: '15px' }}>
-                <i className="fa-solid fa-user-group" style={{ color: '#818cf8' }} />
+                <i className="fa-solid fa-user-group" style={{ color: 'var(--accent-bright)' }} />
                 <span>Amigos</span>
               </div>
               <button
@@ -607,7 +608,7 @@ export const HomeHub: React.FC = () => {
                   {outgoingPending.length > 0 && (
                     <div className={styles.pendingSectionBlock}>
                       <div className={styles.pendingSectionHeader}>
-                        <i className="fa-regular fa-paper-plane" style={{ color: '#94a3b8' }} />
+                        <i className="fa-regular fa-paper-plane" style={{ color: 'var(--text-muted)' }} />
                         <span>SOLICITAÇÕES ENVIADAS — {outgoingPending.length}</span>
                       </div>
                       <div className={styles.pendingList}>
@@ -779,7 +780,7 @@ export const HomeHub: React.FC = () => {
               <h1 className={styles.heroGreeting}>
                 <span>Olá,</span>
                 <span className={styles.heroName}>{myName || 'Concordiano'}</span>
-                <span>👋</span>
+                <ThemeEmblem variant="pill" className={styles.heroEmblem} />
               </h1>
               <p className={styles.heroSub}>
                 Conecte-se instantaneamente aos seus servidores ou crie chamadas de alta fidelidade sem fricção.
@@ -890,7 +891,7 @@ export const HomeHub: React.FC = () => {
           <section className={styles.section}>
             <div className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>
-                <i className="fa-solid fa-clock-rotate-left" style={{ color: '#818cf8', fontSize: '16px' }} />
+                <i className="fa-solid fa-clock-rotate-left" style={{ color: 'var(--accent-bright)', fontSize: '15px' }} />
                 <span>Servidores Recentes</span>
                 {recentCallServers.length > 0 && (
                   <span className={styles.badgeCount}>
@@ -945,7 +946,7 @@ export const HomeHub: React.FC = () => {
             <section className={styles.section}>
               <div className={styles.sectionHeader}>
                 <h2 className={styles.sectionTitle}>
-                  <i className="fa-solid fa-server" style={{ color: '#a78bfa', fontSize: '16px' }} />
+                  <i className="fa-solid fa-server" style={{ color: 'var(--accent-bright)', fontSize: '15px' }} />
                   <span>Meus Servidores</span>
                   <span className={styles.badgeCount}>{servers.length}</span>
                 </h2>
@@ -1070,7 +1071,7 @@ export const HomeHub: React.FC = () => {
           <div className={styles.floatingAlertBadge} />
           <i className={`fa-solid fa-triangle-exclamation ${styles.floatingAlertIcon}`} />
           <span className={styles.floatingAlertTooltip}>
-            Aviso Importante: Migração em Breve ⚠️
+            Aviso Importante: Migração em Breve
           </span>
         </div>
       )}
