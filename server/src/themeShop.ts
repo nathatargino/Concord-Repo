@@ -137,8 +137,23 @@ export function registerThemeShopRoutes(app: Express) {
     if (data?.signedUrl) return res.json({ url: data.signedUrl });
 
     try {
-      const assetPath = path.resolve(__dirname, '../theme-shop-assets', product.filePath);
-      const theme = JSON.parse(await readFile(assetPath, 'utf8')) as { id?: string };
+      const assetPaths = [
+        path.resolve(__dirname, '../theme-shop-assets', product.filePath),
+        path.resolve(process.cwd(), 'theme-shop-assets', product.filePath),
+        path.resolve(process.cwd(), 'server/theme-shop-assets', product.filePath),
+      ];
+      let contents: string | undefined;
+      let lastFileError: unknown;
+      for (const assetPath of [...new Set(assetPaths)]) {
+        try {
+          contents = await readFile(assetPath, 'utf8');
+          break;
+        } catch (assetError) {
+          lastFileError = assetError;
+        }
+      }
+      if (!contents) throw lastFileError || new Error('Arquivo do tema não encontrado.');
+      const theme = JSON.parse(contents) as { id?: string };
       if (theme.id !== product.id) throw new Error('O arquivo não corresponde ao tema solicitado.');
       return res.json({ theme });
     } catch (fileError) {
