@@ -2,6 +2,8 @@ import type { Express, Request, Response } from 'express';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { randomUUID } from 'crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 type ShopProduct = { id: string; name: string; description: string; price: number; free: boolean; preview: string; filePath: string };
 const products: ShopProduct[] = [
@@ -132,7 +134,16 @@ export function registerThemeShopRoutes(app: Express) {
     if (!product.free && !purchase) return res.status(403).json({ error: 'Este tema ainda não foi comprado.' });
     if (product.free) return res.json({ url: `${process.env.THEME_SHOP_PUBLIC_URL || 'http://localhost:4174'}/themes/${product.filePath}` });
     const { data, error } = await admin.storage.from(storageBucket).createSignedUrl(product.filePath, 90);
-    if (error || !data?.signedUrl) return res.status(503).json({ error: 'Arquivo do tema não está disponível.' });
-    return res.json({ url: data.signedUrl });
+    if (data?.signedUrl) return res.json({ url: data.signedUrl });
+
+    try {
+      const assetPath = path.resolve(__dirname, '../theme-shop-assets', product.filePath);
+      const theme = JSON.parse(await readFile(assetPath, 'utf8')) as { id?: string };
+      if (theme.id !== product.id) throw new Error('O arquivo não corresponde ao tema solicitado.');
+      return res.json({ theme });
+    } catch (fileError) {
+      console.error('[Theme Shop] Arquivo do tema indisponível no Storage e no servidor:', error || fileError);
+      return res.status(503).json({ error: 'Arquivo do tema não está disponível.' });
+    }
   });
 }

@@ -21,3 +21,8 @@
 .loadingSpinner { display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pixQrSpin .7s linear infinite; }
 @keyframes pixQrSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .loadingSpinner { animation-duration: 1.8s; } }
+.paymentSuccess { display: grid; justify-items: center; gap: 18px; padding: 22px 0 8px; }.paymentSuccess h2 { margin: 0; color: var(--success-text, var(--text-primary)); }
+.successIcon { display: grid; place-items: center; width: 88px; height: 88px; border: 3px solid var(--success-text, #23a55a); border-radius: 50%; color: var(--success-text, #23a55a); animation: pixSuccessPop .42s cubic-bezier(.2,.8,.2,1) both; }.successIcon svg { width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }.successIcon path { stroke-dasharray: 38; stroke-dashoffset: 38; animation: pixSuccessCheck .35s .22s ease-out forwards; }
+@keyframes pixSuccessPop { from { opacity: 0; transform: scale(.65); } to { opacity: 1; transform: scale(1); } }
+@keyframes pixSuccessCheck { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .successIcon, .successIcon path { animation: none; }.successIcon path { stroke-dashoffset: 0; } }
