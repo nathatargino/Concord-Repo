@@ -15,9 +15,9 @@ type ShopProduct = {
 type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string; ticketUrl?: string };
 
 const products: ShopProduct[] = [
-  { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfÃ­cies translÃºcidas.', price: 0, free: true, preview: 'linear-gradient(135deg,#101d2b,#127c73 58%,#b1f4d4)', wallpaper: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1920&q=85', colors: { background: '#10202a', surface: 'rgba(15, 31, 43, .46)', elevated: 'rgba(24, 48, 59, .72)', accent: '#36cbb2', accentAlt: '#b5f2d3', highlight: '#8be5e1', text: '#f1fff9', muted: '#a6c8c3' } },
-  { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilÃ¡s e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 58%,#7347a8)', wallpaper: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1920&q=85', colors: { background: '#f2eafb', surface: 'rgba(249, 244, 255, .52)', elevated: 'rgba(255, 251, 255, .8)', accent: '#8355c7', accentAlt: '#bd6ca9', highlight: '#417eaa', text: '#2d1c3b', muted: '#695876' } },
-  { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translÃºcido e imagem de fundo visÃ­vel nas superfÃ­cies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/f130c999-b42a-4ea2-a5f2-4c197cb76d1a/diam5zm-7d1bf898-0853-4c20-a54b-1ac916d17b2c.png/v1/fill/w_780,h_785,q_80,strp/_open__kitty_girl_adoptable_by_princessgirlcute_diam5zm-fullview.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9Nzg1IiwicGF0aCI6IlwvZlwvZjEzMGM5OTktYjQyYS00ZWEyLWE1ZjItNGMxOTdjYjc2ZDFhXC9kaWFtNXptLTdkMWJmODk4LTA4NTMtNGMyMC1hNTRiLTFhYzkxNmQxN2IyYy5wbmciLCJ3aWR0aCI6Ijw9NzgwIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmltYWdlLm9wZXJhdGlvbnMiXX0.rVSWiCWu1AqR_2VRQSyokcOlbghwtCyeAvKCXaMQQpQ", colors: { background: '#1c1226', surface: 'rgba(42, 27, 56, .42)', elevated: 'rgba(62, 39, 82, .34)', accent: '#ff6bb5', accentAlt: '#e879f9', highlight: '#38bdf8', text: '#fdf2f8', muted: '#e5b8d4' } },
+  { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies translúcidas.', price: 0, free: true, preview: 'linear-gradient(135deg,#101d2b,#127c73 58%,#b1f4d4)', wallpaper: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1920&q=85', colors: { background: '#10202a', surface: 'rgba(15, 31, 43, .46)', elevated: 'rgba(24, 48, 59, .72)', accent: '#36cbb2', accentAlt: '#b5f2d3', highlight: '#8be5e1', text: '#f1fff9', muted: '#a6c8c3' } },
+  { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 58%,#7347a8)', wallpaper: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1920&q=85', colors: { background: '#f2eafb', surface: 'rgba(249, 244, 255, .52)', elevated: 'rgba(255, 251, 255, .8)', accent: '#8355c7', accentAlt: '#bd6ca9', highlight: '#417eaa', text: '#2d1c3b', muted: '#695876' } },
+  { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/f130c999-b42a-4ea2-a5f2-4c197cb76d1a/diam5zm-7d1bf898-0853-4c20-a54b-1ac916d17b2c.png/v1/fill/w_780,h_785,q_80,strp/_open__kitty_girl_adoptable_by_princessgirlcute_diam5zm-fullview.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9Nzg1IiwicGF0aCI6IlwvZlwvZjEzMGM5OTktYjQyYS00ZWEyLWE1ZjItNGMxOTdjYjc2ZDFhXC9kaWFtNXptLTdkMWJmODk4LTA4NTMtNGMyMC1hNTRiLTFhYzkxNmQxN2IyYy5wbmciLCJ3aWR0aCI6Ijw9NzgwIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmltYWdlLm9wZXJhdGlvbnMiXX0.rVSWiCWu1AqR_2VRQSyokcOlbghwtCyeAvKCXaMQQpQ", colors: { background: '#1c1226', surface: 'rgba(42, 27, 56, .42)', elevated: 'rgba(62, 39, 82, .34)', accent: '#ff6bb5', accentAlt: '#e879f9', highlight: '#38bdf8', text: '#fdf2f8', muted: '#e5b8d4' } },
 ];
 
 const themeFor = (product: ShopProduct): ThemePreset => {
@@ -54,7 +54,7 @@ const themeFor = (product: ShopProduct): ThemePreset => {
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100);
 
-// A prÃ©via deve sobreviver ao unmount da pÃ¡gina da loja durante a navegaÃ§Ã£o.
+// A prévia deve sobreviver ao unmount da página da loja durante a navegação.
 const PREVIEW_EVENT = 'concord:theme-preview';
 let activePreviewId: string | null = null;
 let previousThemePreferences = getThemePreferences();
@@ -79,7 +79,7 @@ const abandonThemePreviewForSelection = () => {
   activePreviewId = null;
   previewDeadline = 0;
   setPreviewThemePreset(null);
-  // A nova preferÃªncia jÃ¡ foi aplicada por ConfiguraÃ§Ãµes; nÃ£o restaure a anterior.
+  // A nova preferência já foi aplicada por Configurações; não restaure a anterior.
   notifyPreview();
 };
 const beginThemePreview = (product: ShopProduct) => {
@@ -96,7 +96,7 @@ const beginThemePreview = (product: ShopProduct) => {
   }, 1000);
 };
 
-// SincronizaÃ§Ãµes de perfil podem emitir outra preferÃªncia enquanto a prÃ©via estÃ¡ ativa.
+// Sincronizações de perfil podem emitir outra preferência enquanto a prévia está ativa.
 if (typeof window !== 'undefined') {
   window.addEventListener(THEME_CHANGED_EVENT, () => {
     if (!activePreviewId || getThemePreferences().preset === activePreviewId) return;
@@ -117,7 +117,7 @@ export const ThemeShop: React.FC = () => {
     try {
       const response = await fetch(`${SERVER_URL}/api/theme-shop/purchases`, { headers: { Authorization: `Bearer ${session.access_token}` } });
       if (response.ok) setPurchased((await response.json() as Array<{ product_id: string }>).map((item) => item.product_id));
-    } catch { /* Loja continua visÃ­vel sem backend; compras aparecem ao reconectar. */ }
+    } catch { /* Loja continua visível sem backend; compras aparecem ao reconectar. */ }
   };
 
   const clearPreview = useCallback(() => stopThemePreview(), []);
@@ -140,9 +140,9 @@ export const ThemeShop: React.FC = () => {
       try {
         const response = await fetch(`${SERVER_URL}/api/theme-shop/orders/${checkout.orderId}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const order = await response.json() as { status?: string };
-        if (alive && order.status === 'approved') { setCheckoutStatus('Pagamento aprovado. Os temas jÃ¡ estÃ£o disponÃ­veis na sua biblioteca.'); loadPurchases(); }
+        if (alive && order.status === 'approved') { setCheckoutStatus('Pagamento aprovado. Os temas já estão disponíveis na sua biblioteca.'); loadPurchases(); }
         else if (alive && order.status && order.status !== 'pending') setCheckoutStatus(`Status do pagamento: ${order.status}`);
-      } catch { /* webhook e prÃ³xima tentativa atualizam o status */ }
+      } catch { /* webhook e próxima tentativa atualizam o status */ }
     };
     void poll();
     const interval = setInterval(poll, 5000);
@@ -166,12 +166,12 @@ export const ThemeShop: React.FC = () => {
         if (!session) throw new Error('Entre na sua conta Concord para baixar os temas comprados.');
         const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const payload = await response.json() as { url?: string; error?: string };
-        if (!response.ok || !payload.url) throw new Error(payload.error || 'O arquivo do tema ainda nÃ£o estÃ¡ disponÃ­vel.');
+        if (!response.ok || !payload.url) throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
         const fileResponse = await fetch(payload.url);
-        if (!fileResponse.ok) throw new Error('NÃ£o foi possÃ­vel baixar o tema.');
+        if (!fileResponse.ok) throw new Error('Não foi possível baixar o tema.');
         theme = await fileResponse.json() as ThemePreset;
       }
-      if (isCustomThemePreset(theme.id)) throw new Error('Este tema jÃ¡ estÃ¡ na sua biblioteca.');
+      if (isCustomThemePreset(theme.id)) throw new Error('Este tema já está na sua biblioteca.');
       importThemePreset(theme);
       if (activePreviewId === product.id) {
         if (previewTimer) clearInterval(previewTimer);
@@ -184,8 +184,8 @@ export const ThemeShop: React.FC = () => {
         setSecondsLeft(0);
         notifyPreview();
       }
-      toast.success(`â€œ${product.name}â€ adicionado Ã  biblioteca.`);
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel adicionar o tema.'); }
+      toast.success(`“${product.name}” adicionado à biblioteca.`);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível adicionar o tema.'); }
     finally { setBusy(null); }
   };
 
@@ -196,9 +196,9 @@ export const ThemeShop: React.FC = () => {
       if (!session) throw new Error('Entre na sua conta Concord para comprar temas.');
       const response = await fetch(`${SERVER_URL}/api/theme-shop/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ productIds: [product.id] }) });
       const payload = await response.json() as Checkout & { error?: string };
-      if (!response.ok) throw new Error(payload.error || 'NÃ£o foi possÃ­vel iniciar o Pix.');
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível iniciar o Pix.');
       setCheckout(payload);
-      setCheckoutStatus('Aguardando confirmaÃ§Ã£o do Pixâ€¦');
+      setCheckoutStatus('Aguardando confirmação do Pix…');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao criar pagamento Pix.'); }
     finally { setBusy(null); }
   };
@@ -206,26 +206,26 @@ export const ThemeShop: React.FC = () => {
   const copyPix = async () => {
     if (!checkout?.qrCode) return;
     await navigator.clipboard.writeText(checkout.qrCode);
-    toast.success('CÃ³digo Pix copiado.');
+    toast.success('Código Pix copiado.');
   };
 
   return <section className={styles.shop}>
     <header className={styles.hero}>
-      <div><span className={styles.eyebrow}>CONCORD â€¢ PERSONALIZAÃ‡ÃƒO</span><h1><i className="fa-solid fa-store" /> Lojinha de Temas</h1><p>Explore temas, teste por atÃ© cinco minutos e escolha os que ficam na sua biblioteca.</p></div>
+      <div><span className={styles.eyebrow}>CONCORD • PERSONALIZAÇÃO</span><h1><i className="fa-solid fa-store" /> Lojinha de Temas</h1><p>Explore temas, teste por até cinco minutos e escolha os que ficam na sua biblioteca.</p></div>
       {previewing && <div className={styles.previewClock}><span>Testando {products.find((p) => p.id === previewing)?.name}</span><strong>{String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}</strong><button onClick={clearPreview}>Encerrar teste</button></div>}
     </header>
-    <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no mÃ¡ximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grÃ¡tis podem ser adicionados Ã  biblioteca; temas pagos sÃ£o liberados apÃ³s a confirmaÃ§Ã£o do Pix.</span></div>
+    <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no máximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grátis podem ser adicionados à biblioteca; temas pagos são liberados após a confirmação do Pix.</span></div>
     <div className={styles.grid}>{products.map((product) => {
       const inLibrary = isCustomThemePreset(product.id);
       const owns = owned.has(product.id);
       return <article key={product.id} className={styles.product}>
-        <div className={styles.art} style={{ background: product.preview }}><div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div><span className={styles.badge}>{product.free ? 'GRÃTIS' : money(product.price)}</span></div>
+        <div className={styles.art} style={{ background: product.preview }}><div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div><span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span></div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
           <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
-          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionandoâ€¦' : 'Adicionar Ã  biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixandoâ€¦' : 'Adicionar Ã  biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> {busy === product.id ? 'Preparando Pixâ€¦' : 'Comprar com Pix'}</button>}
+          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}>{busy === product.id ? <><span className={styles.loadingSpinner} aria-hidden="true" /> Gerando QR Code…</> : <><i className="fa-brands fa-pix" /> Comprar com Pix</>}</button>}
         </div></div>
       </article>;
     })}</div>
-    {checkout && <div className={styles.modalBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setCheckout(null); }}><section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title"><button className={styles.close} aria-label="Fechar" onClick={() => setCheckout(null)}>Ã—</button><span className={styles.eyebrow}>PAGAMENTO SEGURO</span><h2 id="pix-title">Pague com Pix</h2>{checkout.qrCodeBase64 && <img className={styles.qr} src={`data:image/png;base64,${checkout.qrCodeBase64}`} alt="QR Code Pix" />}<p>{checkoutStatus}</p>{checkout.qrCode && <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar cÃ³digo Pix</button>}{checkout.ticketUrl && <a href={checkout.ticketUrl} target="_blank" rel="noreferrer">Abrir pagamento</a>}</section></div>}
+    {checkout && <div className={styles.modalBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setCheckout(null); }}><section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title"><button className={styles.close} aria-label="Fechar" onClick={() => setCheckout(null)}>×</button><span className={styles.eyebrow}>PAGAMENTO SEGURO</span><h2 id="pix-title">Pague com Pix</h2>{checkout.qrCodeBase64 && <img className={styles.qr} src={`data:image/png;base64,${checkout.qrCodeBase64}`} alt="QR Code Pix" />}<p>{checkoutStatus}</p>{checkout.qrCode && <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar código Pix</button>}{checkout.ticketUrl && <a href={checkout.ticketUrl} target="_blank" rel="noreferrer">Abrir pagamento</a>}</section></div>}
   </section>;
 };
