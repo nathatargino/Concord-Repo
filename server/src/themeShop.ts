@@ -126,6 +126,7 @@ export function registerThemeShopRoutes(app: Express) {
   });
 
   app.get('/api/theme-shop/download/:productId', async (req, res) => {
+    console.info('[Theme Shop] Download request:', { productId: req.params.productId });
     const user = await requireUser(req, res);
     if (!user || !admin) return;
     const product = products.find((item) => item.id === req.params.productId);
@@ -133,16 +134,23 @@ export function registerThemeShopRoutes(app: Express) {
     const { data: purchase } = await admin.from('theme_shop_purchases').select('product_id').eq('user_id', user.id).eq('product_id', product.id).maybeSingle();
     if (!product.free && !purchase) return res.status(403).json({ error: 'Este tema ainda não foi comprado.' });
     if (product.free) return res.json({ url: `${process.env.THEME_SHOP_PUBLIC_URL || 'http://localhost:4174'}/themes/${product.filePath}` });
-    const { data, error } = await admin.storage.from(storageBucket).createSignedUrl(product.filePath, 90);
-    if (data?.signedUrl) return res.json({ url: data.signedUrl });
-
+    let storageError: unknown;
     try {
-      const assetPaths = [
-        path.resolve(__dirname, 'theme-shop-assets', product.filePath),
-        path.resolve(__dirname, '../theme-shop-assets', product.filePath),
-        path.resolve(process.cwd(), 'theme-shop-assets', product.filePath),
-        path.resolve(process.cwd(), 'server/theme-shop-assets', product.filePath),
-      ];
+      const { data, error } = await admin.storage.from(storageBucket).createSignedUrl(product.filePath, 90);
+      if (data?.signedUrl) return res.json({ url: data.signedUrl });
+      storageError = error;
+    } catch (error) {
+      storageError = error;
+    }
+
+    const assetPaths = [
+      path.resolve(__dirname, 'theme-shop-assets', product.filePath),
+      path.resolve(__dirname, '../theme-shop-assets', product.filePath),
+      path.resolve(process.cwd(), 'theme-shop-assets', product.filePath),
+      path.resolve(process.cwd(), 'server/theme-shop-assets', product.filePath),
+    ];
+    const error = storageError;
+    try {
       let contents: string | undefined;
       let lastFileError: unknown;
       for (const assetPath of [...new Set(assetPaths)]) {
@@ -158,6 +166,7 @@ export function registerThemeShopRoutes(app: Express) {
       if (theme.id !== product.id) throw new Error('O arquivo não corresponde ao tema solicitado.');
       return res.json({ theme });
     } catch (fileError) {
+      console.error('[Theme Shop] Download failure details:', { productId: product.id, storageError, fileError, assetPaths });
       console.error('[Theme Shop] Arquivo do tema indisponível no Storage e no servidor:', error || fileError);
       return res.status(503).json({ error: 'Arquivo do tema não está disponível.' });
     }
