@@ -82,8 +82,8 @@ interface AppState {
   setDirectChats: (d: DirectChat[]) => void;
   activeDmChat: DirectChat | null;
   setActiveDmChat: (c: DirectChat | null) => void;
-  homeTab: 'hub' | 'friends' | 'dm';
-  setHomeTab: (t: 'hub' | 'friends' | 'dm') => void;
+  homeTab: 'hub' | 'friends' | 'dm' | 'shop';
+  setHomeTab: (t: 'hub' | 'friends' | 'dm' | 'shop') => void;
   friendsFilter: 'online' | 'all' | 'pending' | 'blocked' | 'add';
   setFriendsFilter: (f: 'online' | 'all' | 'pending' | 'blocked' | 'add') => void;
 

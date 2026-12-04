@@ -876,6 +876,20 @@ export const Sidebar: React.FC<Props> = ({
                 </button>
 
                 <button
+                  className={`${styles.channelItem} ${homeTab === 'shop' ? styles.channelActive : ''}`}
+                  onClick={() => {
+                    setHomeTab('shop');
+                    setActiveRailContext('home');
+                    navigate('/');
+                  }}
+                >
+                  <span className={styles.channelItemLeft}>
+                    <i className="fa-solid fa-store" style={{ color: 'var(--accent-bright)' }} />
+                    <span className={styles.channelName}>Lojinha de Temas</span>
+                  </span>
+                </button>
+
+                <button
                   className={styles.channelItem}
                   onClick={() => setCreateRoomPromptOpen(true)}
                 >

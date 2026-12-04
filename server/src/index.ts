@@ -15,6 +15,7 @@ import multer from 'multer';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
+import { registerThemeShopRoutes } from './themeShop';
 
 const app = express();
 const httpServer = createServer(app);
@@ -51,6 +52,7 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
+registerThemeShopRoutes(app);
 
 // Root health check endpoint
 app.get('/', (_req, res) => {

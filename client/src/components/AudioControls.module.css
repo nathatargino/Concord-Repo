@@ -1,6 +1,6 @@
 /* ── AudioControls Panel ── */
 .panel {
-  background: var(--bg-surface);
+  background: var(--surface-audio-panel, var(--bg-surface));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
@@ -101,7 +101,7 @@
   gap: 7px;
   padding: 8px 10px;
   border-radius: 9px;
-  background: var(--bg-elevated);
+  background: var(--surface-audio-control, var(--bg-elevated));
   border: 1px solid var(--border-default);
   color: var(--text-primary);
   font-size: 12px;
@@ -111,7 +111,7 @@
 }
 
 .toggleBtn:hover {
-  background: var(--bg-elevated-hover);
+  background: var(--surface-audio-hover, var(--bg-elevated-hover));
   border-color: var(--border-strong);
 }
 
@@ -129,7 +129,7 @@
 
 /* ── Noise Suppression Card ── */
 .noiseCard {
-  background: var(--bg-surface-subtle);
+  background: var(--surface-audio-card, var(--bg-surface-subtle));
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
@@ -164,7 +164,7 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: var(--bg-elevated);
+  background: var(--surface-audio-control, var(--bg-elevated));
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
   display: flex;
@@ -263,7 +263,7 @@
 }
 
 .vadPillBtn {
-  background: var(--bg-elevated);
+  background: var(--surface-audio-control, var(--bg-elevated));
   border: 1px solid var(--border-default);
   border-radius: 9999px;
   padding: 3px 8px;
@@ -279,7 +279,7 @@
 }
 
 .vadPillBtn:hover {
-  background: var(--bg-elevated-hover);
+  background: var(--surface-audio-hover, var(--bg-elevated-hover));
   color: var(--text-primary);
 }
 

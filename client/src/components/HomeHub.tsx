@@ -27,6 +27,7 @@ import styles from './HomeHub.module.css';
 import { ThemeEmblem } from '../themes/ThemeEmblem';
 import { SERVER_URL } from '../config';
 import { findLiveRoomInHub } from '../lib/roomLookup';
+import { ThemeShop } from './ThemeShop';
 
 export const HomeHub: React.FC = () => {
   const navigate = useNavigate();
@@ -446,7 +447,9 @@ export const HomeHub: React.FC = () => {
       <div className={styles.blob2} />
 
       {/* ── SEÇÃO: GERENCIADOR DE AMIGOS (DISCORD STYLE) ── */}
-      {homeTab === 'friends' ? (
+      {homeTab === 'shop' ? (
+        <ThemeShop />
+      ) : homeTab === 'friends' ? (
         <div className={styles.friendsContainer}>
           <div className={styles.friendsHeader}>
             <div className={styles.friendsTabs}>

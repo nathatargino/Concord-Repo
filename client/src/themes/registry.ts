@@ -18,6 +18,11 @@ import { viceCityTheme } from './presets/viceCity';
 
 export const DEFAULT_THEME_PRESET_ID = classicTheme.id;
 
+let previewThemePreset: ThemePreset | null = null;
+export function setPreviewThemePreset(preset: ThemePreset | null): void {
+  previewThemePreset = preset;
+}
+
 const CUSTOM_THEMES_KEY = 'concord_custom_themes';
 
 function readCustomThemes(): ThemePreset[] {
@@ -56,7 +61,10 @@ function isHttpUrl(value: unknown): value is string {
 
 export const THEME_PRESETS: readonly ThemePreset[] = [classicTheme, viceCityTheme];
 export function getAllThemePresets(): ThemePreset[] {
-  return [...THEME_PRESETS, ...readCustomThemes()];
+  const themes = [...THEME_PRESETS, ...readCustomThemes()];
+  return previewThemePreset && !themes.some((theme) => theme.id === previewThemePreset?.id)
+    ? [...themes, previewThemePreset]
+    : themes;
 }
 export function importThemePreset(input: unknown): ThemePreset {
   if (!isValidThemePreset(input)) throw new Error('Arquivo de tema inválido. Confira o modelo de exemplo.');
