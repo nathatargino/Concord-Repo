@@ -5,7 +5,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "start:dev": "tsx src/index.ts",
-    "build": "tsc"
+    "build": "tsc && node scripts/copy-theme-assets.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",

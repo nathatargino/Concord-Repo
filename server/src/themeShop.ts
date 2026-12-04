@@ -138,6 +138,7 @@ export function registerThemeShopRoutes(app: Express) {
 
     try {
       const assetPaths = [
+        path.resolve(__dirname, 'theme-shop-assets', product.filePath),
         path.resolve(__dirname, '../theme-shop-assets', product.filePath),
         path.resolve(process.cwd(), 'theme-shop-assets', product.filePath),
         path.resolve(process.cwd(), 'server/theme-shop-assets', product.filePath),
