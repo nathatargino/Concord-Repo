@@ -12,7 +12,7 @@ type ShopProduct = {
   preview: string; colors: { background: string; surface: string; elevated: string; accent: string; accentAlt: string; highlight: string; text: string; muted: string };
   wallpaper?: string;
 };
-type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string; ticketUrl?: string };
+type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string };
 
 const products: ShopProduct[] = [
   { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies translúcidas.', price: 0, free: true, preview: 'linear-gradient(135deg,#101d2b,#127c73 58%,#b1f4d4)', wallpaper: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1920&q=85', colors: { background: '#10202a', surface: 'rgba(15, 31, 43, .46)', elevated: 'rgba(24, 48, 59, .72)', accent: '#36cbb2', accentAlt: '#b5f2d3', highlight: '#8be5e1', text: '#f1fff9', muted: '#a6c8c3' } },
@@ -109,6 +109,7 @@ export const ThemeShop: React.FC = () => {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [checkoutStatus, setCheckoutStatus] = useState('');
+  const [paymentApproved, setPaymentApproved] = useState(false);
   const [purchased, setPurchased] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const loadPurchases = async () => {
@@ -132,7 +133,7 @@ export const ThemeShop: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!checkout) return;
+    if (!checkout || paymentApproved) return;
     let alive = true;
     const poll = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -140,14 +141,14 @@ export const ThemeShop: React.FC = () => {
       try {
         const response = await fetch(`${SERVER_URL}/api/theme-shop/orders/${checkout.orderId}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const order = await response.json() as { status?: string };
-        if (alive && order.status === 'approved') { setCheckoutStatus('Pagamento aprovado. Os temas já estão disponíveis na sua biblioteca.'); loadPurchases(); }
+        if (alive && order.status === 'approved') { setPaymentApproved(true); loadPurchases(); }
         else if (alive && order.status && order.status !== 'pending') setCheckoutStatus(`Status do pagamento: ${order.status}`);
       } catch { /* webhook e próxima tentativa atualizam o status */ }
     };
     void poll();
     const interval = setInterval(poll, 5000);
     return () => { alive = false; clearInterval(interval); };
-  }, [checkout]);
+  }, [checkout, paymentApproved]);
 
   useEffect(() => { void loadPurchases(); }, []);
 
@@ -165,11 +166,14 @@ export const ThemeShop: React.FC = () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('Entre na sua conta Concord para baixar os temas comprados.');
         const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-        const payload = await response.json() as { url?: string; error?: string };
-        if (!response.ok || !payload.url) throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
-        const fileResponse = await fetch(payload.url);
-        if (!fileResponse.ok) throw new Error('Não foi possível baixar o tema.');
-        theme = await fileResponse.json() as ThemePreset;
+        const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
+        if (!response.ok || (!payload.url && !payload.theme)) throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
+        if (payload.theme) theme = payload.theme;
+        else {
+          const fileResponse = await fetch(payload.url!);
+          if (!fileResponse.ok) throw new Error('Não foi possível baixar o tema.');
+          theme = await fileResponse.json() as ThemePreset;
+        }
       }
       if (isCustomThemePreset(theme.id)) throw new Error('Este tema já está na sua biblioteca.');
       importThemePreset(theme);
@@ -198,6 +202,7 @@ export const ThemeShop: React.FC = () => {
       const payload = await response.json() as Checkout & { error?: string };
       if (!response.ok) throw new Error(payload.error || 'Não foi possível iniciar o Pix.');
       setCheckout(payload);
+      setPaymentApproved(false);
       setCheckoutStatus('Aguardando confirmação do Pix…');
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao criar pagamento Pix.'); }
     finally { setBusy(null); }
@@ -226,6 +231,6 @@ export const ThemeShop: React.FC = () => {
         </div></div>
       </article>;
     })}</div>
-    {checkout && <div className={styles.modalBackdrop} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setCheckout(null); }}><section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title"><button className={styles.close} aria-label="Fechar" onClick={() => setCheckout(null)}>×</button><span className={styles.eyebrow}>PAGAMENTO SEGURO</span><h2 id="pix-title">Pague com Pix</h2>{checkout.qrCodeBase64 && <img className={styles.qr} src={`data:image/png;base64,${checkout.qrCodeBase64}`} alt="QR Code Pix" />}<p>{checkoutStatus}</p>{checkout.qrCode && <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar código Pix</button>}{checkout.ticketUrl && <a href={checkout.ticketUrl} target="_blank" rel="noreferrer">Abrir pagamento</a>}</section></div>}
+    {checkout && <div className={styles.modalBackdrop} role="presentation"><section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title"><button className={styles.close} aria-label="Fechar" onClick={() => { setCheckout(null); setPaymentApproved(false); }}>×</button>{paymentApproved ? <div className={styles.paymentSuccess} role="status"><span className={styles.successIcon} aria-hidden="true"><svg viewBox="0 0 52 52"><path d="m14 27 8 8 17-18" /></svg></span><h2 id="pix-title">Pagamento aprovado</h2></div> : <><span className={styles.eyebrow}>PAGAMENTO SEGURO</span><h2 id="pix-title">Pague com Pix</h2>{checkout.qrCodeBase64 && <img className={styles.qr} src={`data:image/png;base64,${checkout.qrCodeBase64}`} alt="QR Code Pix" />}<p>{checkoutStatus}</p>{checkout.qrCode && <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar código Pix</button>}</>}</section></div>}
   </section>;
 };
