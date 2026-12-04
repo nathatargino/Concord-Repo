@@ -92,7 +92,13 @@
       "--warning-color": "#e9ad53",
       "--warning-soft": "rgba(233, 173, 83, 0.16)",
       "--warning-text": "#f4c878",
-      "--warning-border": "rgba(233, 173, 83, 0.36)"
+      "--warning-border": "rgba(233, 173, 83, 0.36)",
+      "--surface-hub": "rgba(14, 20, 33, 0.42)",
+      "--surface-card-hover": "rgba(40, 55, 82, 0.86)",
+      "--surface-audio-panel": "rgba(17, 24, 39, 0.54)",
+      "--surface-audio-card": "rgba(24, 34, 53, 0.62)",
+      "--surface-audio-control": "rgba(34, 47, 70, 0.72)",
+      "--surface-audio-hover": "rgba(42, 57, 84, 0.82)"
     },
     "light": {
       "--bg-app": "rgba(231, 237, 247, 0.42)",
@@ -159,7 +165,13 @@
       "--warning-color": "#a8660b",
       "--warning-soft": "rgba(168, 102, 11, 0.12)",
       "--warning-text": "#89520a",
-      "--warning-border": "rgba(168, 102, 11, 0.28)"
+      "--warning-border": "rgba(168, 102, 11, 0.28)",
+      "--surface-hub": "rgba(245, 248, 252, 0.44)",
+      "--surface-card-hover": "rgba(235, 241, 250, 0.9)",
+      "--surface-audio-panel": "rgba(232, 238, 248, 0.58)",
+      "--surface-audio-card": "rgba(241, 245, 251, 0.68)",
+      "--surface-audio-control": "rgba(247, 249, 253, 0.78)",
+      "--surface-audio-hover": "rgba(229, 236, 247, 0.88)"
     }
   }
 }

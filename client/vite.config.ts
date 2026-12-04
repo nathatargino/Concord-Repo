@@ -73,6 +73,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    watch: {
+      ignored: ['**/release/**', '**/release-*/**', '**/dist-electron/**', '**/dist/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:3001',

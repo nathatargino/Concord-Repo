@@ -18,7 +18,7 @@
   display: flex;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--surface-hub, var(--bg-surface));
   border: 1px solid var(--border-subtle);
 }
 

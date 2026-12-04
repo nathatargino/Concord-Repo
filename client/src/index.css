@@ -39,6 +39,12 @@ body[data-theme="dark"] {
   --surface-user-footer: var(--bg-surface-subtle);
   --surface-channel-bar: var(--bg-surface-subtle);
   --surface-chat: var(--bg-surface);
+  --surface-hub: var(--bg-surface);
+  --surface-card-hover: var(--bg-card-hover);
+  --surface-audio-panel: var(--bg-surface);
+  --surface-audio-card: var(--bg-surface-subtle);
+  --surface-audio-control: var(--bg-elevated);
+  --surface-audio-hover: var(--bg-elevated-hover);
   --surface-composer-area: var(--bg-surface-subtle);
   --surface-composer: var(--bg-input);
   --surface-media-panel: var(--bg-surface);
@@ -158,6 +164,12 @@ body[data-theme="light"],
   --surface-user-footer: var(--bg-surface-subtle);
   --surface-channel-bar: var(--bg-surface-subtle);
   --surface-chat: var(--bg-surface);
+  --surface-hub: var(--bg-surface);
+  --surface-card-hover: var(--bg-card-hover);
+  --surface-audio-panel: var(--bg-surface);
+  --surface-audio-card: var(--bg-surface-subtle);
+  --surface-audio-control: var(--bg-elevated);
+  --surface-audio-hover: var(--bg-elevated-hover);
   --surface-composer-area: var(--bg-surface-subtle);
   --surface-composer: var(--bg-input);
   --surface-media-panel: var(--bg-surface);
