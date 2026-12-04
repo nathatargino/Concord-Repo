@@ -55,6 +55,8 @@ export interface ThemePreset {
   tokens: Record<ThemeMode, ThemeTokens>;
   /** Emblema/arte temática opcional (renderizado por <ThemeEmblem />). */
   emblem?: ThemeEmblemKind;
+  /** Optional HTTP(S) image URL used as the app background. */
+  backgroundImage?: string;
 }
 
 export interface ThemePreferences {

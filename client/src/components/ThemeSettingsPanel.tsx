@@ -1,6 +1,9 @@
 import React from 'react';
 import {
-  THEME_PRESETS,
+  getAllThemePresets,
+  importThemePreset,
+  isCustomThemePreset,
+  removeThemePreset,
   applyThemePreferences,
   useThemePreferences,
   type ThemeMode,
@@ -10,6 +13,15 @@ import {
 import { ThemeEmblem, ViceCityArt } from '../themes/ThemeEmblem';
 import { saveUserSettingsToCloud } from '../lib/supabase';
 import styles from './ThemeSettingsPanel.module.css';
+import { useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+
+function downloadThemeTemplate() {
+  const link = document.createElement('a');
+  link.href = `${import.meta.env.BASE_URL}concord-theme-example.json`;
+  link.download = 'concord-theme-example.json';
+  link.click();
+}
 
 const MODE_OPTIONS: { id: ThemeMode; label: string; icon: string; hint: string }[] = [
   { id: 'dark', label: 'Escuro', icon: 'fa-solid fa-moon', hint: 'Superfícies profundas' },
@@ -25,9 +37,10 @@ interface PresetCardProps {
   mode: ThemeMode;
   active: boolean;
   onSelect: () => void;
+  onDelete?: () => void;
 }
 
-function PresetCard({ preset, mode, active, onSelect }: PresetCardProps) {
+function PresetCard({ preset, mode, active, onSelect, onDelete }: PresetCardProps) {
   const p = preset.preview[mode];
   const gradient = preset.previewGradient?.[mode];
   const cardVars = {
@@ -43,6 +56,7 @@ function PresetCard({ preset, mode, active, onSelect }: PresetCardProps) {
   } as React.CSSProperties;
 
   return (
+    <div className={styles.presetCardWrap}>
     <button
       type="button"
       role="radio"
@@ -108,6 +122,8 @@ function PresetCard({ preset, mode, active, onSelect }: PresetCardProps) {
         </div>
       </div>
     </button>
+    {onDelete && <button type="button" className={styles.deleteThemeButton} onClick={onDelete} title={`Excluir tema ${preset.name}`} aria-label={`Excluir tema ${preset.name}`}><i className="fa-solid fa-trash" /></button>}
+    </div>
   );
 }
 
@@ -118,6 +134,9 @@ function PresetCard({ preset, mode, active, onSelect }: PresetCardProps) {
  */
 export function ThemeSettingsPanel() {
   const { preset, mode, presetDef } = useThemePreferences();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [showGuide, setShowGuide] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   const select = (prefs: Partial<ThemePreferences>) => {
     const next = applyThemePreferences(prefs);
@@ -131,14 +150,39 @@ export function ThemeSettingsPanel() {
         <ThemeEmblem variant="pill" />
       </div>
 
-      <div className={styles.presetGrid} role="radiogroup" aria-label="Preset de tema">
-        {THEME_PRESETS.map((p) => (
+      <div className={styles.importActions}>
+        <button type="button" className={styles.actionButton} onClick={() => fileInput.current?.click()}><i className="fa-solid fa-file-import" /> Importar tema</button>
+        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={async (event) => {
+          const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
+          try { const parsed: unknown = JSON.parse(await file.text()); const imported = importThemePreset(parsed); setRefresh((value) => value + 1); select({ preset: imported.id }); toast.success(`Tema “${imported.name}” importado.`); }
+          catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível importar o tema.'); }
+        }} />
+        <button type="button" className={styles.helpButton} onClick={() => setShowGuide(!showGuide)}><i className="fa-regular fa-circle-question" /> Como criar um tema</button>
+      </div>
+      {showGuide && <div className={styles.guide}>
+        <strong>Como criar um tema</strong>
+        <ol><li>Baixe o JSON de exemplo e edite nome, descrição, identificador e cores.</li><li>Use um identificador único em letras minúsculas, números e hífens.</li><li>Preencha as paletas <code>preview.dark/light</code> e tokens CSS em <code>tokens.dark/light</code>.</li><li>Opcionalmente, informe em <code>backgroundImage</code> um link direto HTTP ou HTTPS para uma imagem. O endereço deve ser público e acessível ao app.</li><li>Salve como JSON e importe pelo botão acima. O tema fica salvo neste dispositivo; temas importados também podem ser excluídos pelo ícone de lixeira.</li></ol>
+        <p>Você também pode pedir ao seu agente: “Crie um tema Concord em JSON seguindo o arquivo de exemplo. Defina id único, nome, descrição, paleta de preview para dark e light, e tokens CSS dark e light. Retorne somente JSON válido, sem blocos markdown.”</p>
+        <p>Mantenha as mesmas chaves em <code>tokens.dark</code> e <code>tokens.light</code>. Use valores <code>rgba()</code> nos tokens de superficie para revelar a imagem; substitua a URL de exemplo em <code>backgroundImage</code> e <code>--bg-image</code>. <code>--wallpaper-tint</code> ajusta a camada de contraste da imagem.</p>
+        <p>Tambem ajuste bordas com <code>--border-subtle/default/strong/card</code>, estados com <code>--bg-hover</code> e <code>--bg-active</code>, e cores de status com <code>--success-*</code>, <code>--danger-*</code> e <code>--warning-*</code>. O importador exige JSON valido e as mesmas chaves nos modos dark/light.</p>
+        <details className={styles.tokenMap}><summary>Onde os tokens de superficie sao aplicados</summary><ul><li><code>--surface-rail</code> e <code>--surface-rail-item</code>: barra lateral esquerda e botoes de icone, em <code>ServerRail.module.css</code>.</li><li><code>--surface-sidebar</code>, <code>--surface-server-header</code>, <code>--surface-user-footer</code>, <code>--surface-user-controls</code>: painel lateral, cabecalho do servidor e rodape/botoes do usuario, em <code>Sidebar.module.css</code>.</li><li><code>--surface-channel-bar</code>, <code>--surface-chat</code>, <code>--surface-composer-area</code>, <code>--surface-composer</code>, <code>--surface-button</code>: cabecalho do canal, area de mensagens e campo/botoes de digitacao, em <code>ChatPanel.module.css</code>.</li><li><code>--surface-media-panel</code>, <code>--surface-media-tabs</code>, <code>--surface-media-input</code>, <code>--surface-media-card</code>, <code>--surface-media-button</code>, <code>--surface-media-action</code>: painel, seletores YouTube/Netflix/Prime/Crunchyroll, busca, fila e botoes, em <code>MusicPanel.module.css</code>.</li><li><code>--surface-card</code>, <code>--surface-input</code>, <code>--surface-popover</code>: modais, campos e menus globais, em <code>index.css</code> e <code>Sidebar.module.css</code>.</li><li><code>--bg-image</code> e <code>--wallpaper-tint</code>: imagem e camada para legibilidade, em <code>App.module.css</code>.</li></ul></details>
+        <button type="button" className={styles.actionButton} onClick={downloadThemeTemplate}><i className="fa-solid fa-download" /> Baixar arquivo de exemplo</button>
+      </div>}
+      <div className={styles.presetGrid} role="radiogroup" aria-label="Preset de tema" key={refresh}>
+        {getAllThemePresets().map((p) => (
           <PresetCard
             key={p.id}
             preset={p}
             mode={mode}
             active={p.id === preset}
             onSelect={() => select({ preset: p.id })}
+            onDelete={isCustomThemePreset(p.id) ? () => {
+              if (!window.confirm(`Excluir o tema “${p.name}”?`)) return;
+              removeThemePreset(p.id);
+              setRefresh((value) => value + 1);
+              select({ preset: preset === p.id ? 'classic' : preset });
+              toast.success(`Tema “${p.name}” excluído.`);
+            } : undefined}
           />
         ))}
       </div>

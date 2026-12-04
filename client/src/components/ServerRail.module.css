@@ -2,7 +2,7 @@
   width: 72px;
   min-width: 72px;
   height: 100%;
-  background: var(--bg-rail);
+  background: var(--surface-rail);
   border-right: 1px solid var(--border-subtle);
   display: flex;
   flex-direction: column;
@@ -27,7 +27,7 @@
   width: 46px;
   height: 46px;
   border-radius: 23px;
-  background: var(--bg-surface);
+  background: var(--surface-rail-item);
   border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
@@ -41,7 +41,7 @@
 }
 
 .homeIconWrapper {
-  background: var(--bg-elevated);
+  background: var(--surface-rail-item);
   border: 1px solid var(--border-default);
   color: var(--text-primary);
 }
@@ -166,7 +166,7 @@
   width: 46px;
   height: 46px;
   border-radius: 23px;
-  background: var(--bg-surface);
+  background: var(--surface-rail-item);
   border: 1px dashed var(--border-strong);
   color: var(--success-color);
   display: flex;
@@ -200,7 +200,7 @@
   width: 40px;
   height: 40px;
   border-radius: 12px;
-  background: var(--bg-surface);
+  background: var(--surface-rail-item);
   border: 1px solid var(--border-subtle);
   color: var(--text-muted);
   display: flex;

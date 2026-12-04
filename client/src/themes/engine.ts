@@ -1,5 +1,5 @@
 import type { ThemeMode, ThemePreferences, ThemeTokens } from './types';
-import { DEFAULT_THEME_PRESET_ID, THEME_PRESETS, getThemePreset, isThemePresetId } from './registry';
+import { DEFAULT_THEME_PRESET_ID, getAllThemePresets, getThemePreset, isThemePresetId } from './registry';
 
 /* ==========================================================================
    THEME ENGINE
@@ -69,12 +69,13 @@ function serializeTokens(tokens: ThemeTokens): string {
 
 export function buildPresetStylesheet(): string {
   const blocks: string[] = [];
-  for (const preset of THEME_PRESETS) {
+  for (const preset of getAllThemePresets()) {
     for (const mode of ['dark', 'light'] as const) {
       const body = serializeTokens(preset.tokens[mode]);
-      if (!body) continue; // Presets sem overrides (ex.: Clássico) usam o index.css puro
+      if (!body && !preset.backgroundImage) continue; // Presets sem overrides (ex.: Clássico) usam o index.css puro
       const sel = `[data-theme-preset="${preset.id}"][data-theme="${mode}"]`;
-      blocks.push(`html${sel},\nbody${sel} {\n  color-scheme: ${mode};\n${body}\n}`);
+      const wallpaper = preset.backgroundImage ? `\n  --theme-wallpaper: url(${JSON.stringify(new URL(preset.backgroundImage).href)});` : '';
+      blocks.push(`html${sel},\nbody${sel} {\n  color-scheme: ${mode};\n${body}${wallpaper}\n}`);
     }
   }
   return blocks.join('\n\n');

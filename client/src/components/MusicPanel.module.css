@@ -1,6 +1,6 @@
 /* ── MusicPanel (Mídia em Grupo) ── */
 .panel {
-  background: var(--bg-surface);
+  background: var(--surface-media-panel);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 14px 16px;
@@ -80,7 +80,7 @@
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
   padding: 5px;
-  background: var(--bg-surface-subtle);
+  background: var(--surface-media-tabs);
   border-radius: 11px;
   border: 1px solid var(--border-subtle);
 }
@@ -166,7 +166,7 @@
 
 .mediaInput {
   width: 100%;
-  background: var(--bg-input);
+  background: var(--surface-media-input);
   border: 1px solid var(--border-default);
   border-radius: 9px;
   padding: 8px 11px;
@@ -193,7 +193,7 @@
   width: 100%;
   padding: 9px 12px;
   border-radius: 8px;
-  background: var(--accent-primary);
+  background: var(--surface-media-action);
   color: var(--accent-contrast);
   font-weight: 600;
   font-size: 12px;
@@ -235,7 +235,7 @@
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   border: 1px solid var(--border-default);
-  background: var(--bg-elevated);
+  background: var(--surface-media-button);
   color: var(--text-primary);
 }
 
@@ -359,7 +359,7 @@
   gap: 8px;
   padding: 6px 8px;
   border-radius: 8px;
-  background: var(--bg-surface-subtle);
+  background: var(--surface-media-card);
   border: 1px solid var(--border-subtle);
   font-size: 11.5px;
   transition: background-color 0.15s ease, border-color 0.15s ease;

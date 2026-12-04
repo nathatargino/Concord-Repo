@@ -31,6 +31,28 @@ body[data-theme="dark"] {
   --bg-popover: #1c1f24;
   --bg-media-stage: #0b0c0e;
 
+  /* Theme authoring surfaces (fallbacks preserve Concord's default palette). */
+  --surface-rail: var(--bg-rail);
+  --surface-rail-item: var(--bg-surface);
+  --surface-sidebar: var(--bg-sidebar);
+  --surface-server-header: var(--bg-surface-subtle);
+  --surface-user-footer: var(--bg-surface-subtle);
+  --surface-channel-bar: var(--bg-surface-subtle);
+  --surface-chat: var(--bg-surface);
+  --surface-composer-area: var(--bg-surface-subtle);
+  --surface-composer: var(--bg-input);
+  --surface-media-panel: var(--bg-surface);
+  --surface-media-tabs: var(--bg-surface-subtle);
+  --surface-media-input: var(--bg-input);
+  --surface-media-card: var(--bg-elevated);
+  --surface-media-button: var(--bg-elevated);
+  --surface-media-action: var(--accent-primary);
+  --surface-card: var(--bg-elevated);
+  --surface-button: transparent;
+  --surface-user-controls: transparent;
+  --surface-input: var(--bg-input);
+  --surface-popover: var(--bg-popover);
+
   /* Borders */
   --border-subtle: #23262d;
   --border-default: #2a2e36;
@@ -128,6 +150,27 @@ body[data-theme="light"],
   --bg-overlay: rgba(17, 18, 20, 0.46);
   --bg-popover: #ffffff;
   --bg-media-stage: #111214;
+
+  --surface-rail: var(--bg-rail);
+  --surface-rail-item: var(--bg-surface);
+  --surface-sidebar: var(--bg-sidebar);
+  --surface-server-header: var(--bg-surface-subtle);
+  --surface-user-footer: var(--bg-surface-subtle);
+  --surface-channel-bar: var(--bg-surface-subtle);
+  --surface-chat: var(--bg-surface);
+  --surface-composer-area: var(--bg-surface-subtle);
+  --surface-composer: var(--bg-input);
+  --surface-media-panel: var(--bg-surface);
+  --surface-media-tabs: var(--bg-surface-subtle);
+  --surface-media-input: var(--bg-input);
+  --surface-media-card: var(--bg-elevated);
+  --surface-media-button: var(--bg-elevated);
+  --surface-media-action: var(--accent-primary);
+  --surface-card: var(--bg-elevated);
+  --surface-button: transparent;
+  --surface-user-controls: transparent;
+  --surface-input: var(--bg-input);
+  --surface-popover: var(--bg-popover);
 
   /* Borders */
   --border-subtle: #dcdfe4;
@@ -308,7 +351,7 @@ a:focus-visible {
 }
 
 .modal-conteudo {
-  background-color: var(--bg-elevated);
+  background-color: var(--surface-card);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: 28px;
@@ -363,7 +406,7 @@ a:focus-visible {
 .input-grupo input {
   width: 100%;
   padding: 11px 14px;
-  background-color: var(--bg-input);
+  background-color: var(--surface-input);
   border: 1px solid var(--border-default);
   border-radius: 8px;
   color: var(--text-primary);
