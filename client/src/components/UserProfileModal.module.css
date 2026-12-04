@@ -60,6 +60,10 @@
   box-sizing: border-box;
 }
 
+:global(html[data-theme-preset="vice-city"]) .banner {
+  background: linear-gradient(135deg, var(--accent-soft-hover) 0%, var(--warm-accent-soft) 55%, var(--bg-surface-subtle) 100%);
+}
+
 .bannerCloseBtn {
   width: 30px;
   height: 30px;

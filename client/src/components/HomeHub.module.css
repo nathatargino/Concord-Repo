@@ -54,6 +54,30 @@
   color: var(--accent-bright);
 }
 
+/* ── Preset Vice City: assinatura pôr do sol no hero (inativa no Clássico) ── */
+.heroEmblem {
+  margin-left: 4px;
+}
+
+:global(html[data-theme-preset="vice-city"]) .heroName {
+  background: var(--theme-gradient-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+:global(html[data-theme-preset="vice-city"]) .hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--theme-gradient);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
 .heroSub {
   font-size: 13.5px;
   color: var(--text-muted);

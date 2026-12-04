@@ -6,6 +6,8 @@
   <script>
     (function() {
       try {
+        var p = localStorage.getItem('concord_theme_preset');
+        document.documentElement.setAttribute('data-theme-preset', p || 'classic');
         var t = localStorage.getItem('concord_theme');
         if (t === 'light') {
           document.documentElement.setAttribute('data-theme', 'light');

@@ -18,7 +18,8 @@ import { useAudioStore } from '../stores/useAudioStore';
 import { CustomSelect } from './CustomSelect';
 import { LoginModal } from './LoginModal';
 import toast from 'react-hot-toast';
-import { getStoredTheme, applyTheme, type ThemeMode } from '../utils/theme';
+import { useThemePreferences } from '../themes';
+import { ThemeSettingsPanel } from './ThemeSettingsPanel';
 
 interface Props {
   onClose: () => void;
@@ -126,15 +127,8 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
   const [inviteCopied, setInviteCopied] = useState(false);
   const inviteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Tema Claro / Escuro
-  const [theme, setTheme] = useState<ThemeMode>(getStoredTheme);
-  useEffect(() => {
-    const handleThemeChange = (e: any) => {
-      if (e.detail?.theme) setTheme(e.detail.theme);
-    };
-    window.addEventListener('concord:theme-changed', handleThemeChange);
-    return () => window.removeEventListener('concord:theme-changed', handleThemeChange);
-  }, []);
+  // Preferências de Tema (Preset + Modo Claro / Escuro) — estado global reativo
+  const { mode: theme, preset: themePreset } = useThemePreferences();
 
   useEffect(() => {
     const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
@@ -933,7 +927,7 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
         );
       }
 
-      await saveUserSettingsToCloud({ systemNotifications, theme });
+      await saveUserSettingsToCloud({ systemNotifications, theme, themePreset });
       onUpdate(cleanName, avatarUrl);
       toast.success('Perfil atualizado e salvo com sucesso!');
       handleClose();
@@ -1303,49 +1297,8 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               />
             </div>
 
-            {/* Tema e Aparência */}
-            <div className={styles.appearanceSection}>
-              <label className={styles.label}>Tema do Aplicativo</label>
-              <div className={styles.themeOptionsGrid}>
-                <button
-                  type="button"
-                  className={`${styles.themeOptionCard} ${theme === 'dark' ? styles.themeOptionCardActive : ''}`}
-                  onClick={() => {
-                    applyTheme('dark');
-                    setTheme('dark');
-                    saveUserSettingsToCloud({ theme: 'dark' });
-                  }}
-                >
-                  <div className={styles.themeOptionIcon}>
-                    <i className="fa-solid fa-moon" />
-                  </div>
-                  <div className={styles.themeOptionInfo}>
-                    <span className={styles.themeOptionTitle}>Tema Escuro</span>
-                    <span className={styles.themeOptionDesc}>Preto profundo e roxo neon clássico</span>
-                  </div>
-                  {theme === 'dark' && <i className={`fa-solid fa-circle-check ${styles.themeCheckIcon}`} />}
-                </button>
-
-                <button
-                  type="button"
-                  className={`${styles.themeOptionCard} ${theme === 'light' ? styles.themeOptionCardActive : ''}`}
-                  onClick={() => {
-                    applyTheme('light');
-                    setTheme('light');
-                    saveUserSettingsToCloud({ theme: 'light' });
-                  }}
-                >
-                  <div className={styles.themeOptionIcon}>
-                    <i className="fa-solid fa-sun" />
-                  </div>
-                  <div className={styles.themeOptionInfo}>
-                    <span className={styles.themeOptionTitle}>Tema Claro</span>
-                    <span className={styles.themeOptionDesc}>Tons neutros modernos e alto contraste</span>
-                  </div>
-                  {theme === 'light' && <i className={`fa-solid fa-circle-check ${styles.themeCheckIcon}`} />}
-                </button>
-              </div>
-            </div>
+            {/* Tema e Aparência — Preset de Tema + Modo (Escuro / Claro) */}
+            <ThemeSettingsPanel />
 
             {/* Notificações do Sistema no Chat */}
             <div className={styles.notificationSection}>

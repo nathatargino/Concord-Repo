@@ -24,6 +24,7 @@ import {
 } from '../lib/supabase';
 import { playChimeSound } from '../hooks/useAudio';
 import { CrunchyrollIcon, NetflixIcon, PrimeIcon, YouTubeIcon } from './MusicPanel';
+import { useThemePreferences } from '../themes';
 
 const EmojiPicker = lazy(() => import('emoji-picker-react'));
 
@@ -359,6 +360,7 @@ export function ChatPanel({
   } = useAppStore();
 
   const { ytVol, setYtVol, callMuted } = useAudioStore();
+  const { mode: themeMode } = useThemePreferences();
   const prevYtVolRef = useRef<number>(ytVol > 0 ? ytVol : 50);
 
   const handleToggleYtMute = useCallback(() => {
@@ -3013,7 +3015,7 @@ export function ChatPanel({
               {showEmojiPicker && (
                 <div className={styles.emojiPickerContainer} ref={emojiPickerRef}>
                   <Suspense fallback={<div style={{ padding: '16px', color: '#aaa' }}>Carregando...</div>}>
-                    <EmojiPicker onEmojiClick={onEmojiClick} theme={"dark" as any} />
+                    <EmojiPicker onEmojiClick={onEmojiClick} theme={themeMode as any} />
                   </Suspense>
                 </div>
               )}
@@ -3381,7 +3383,7 @@ export function ChatPanel({
                                   borderWidth: '2.5px',
                                   borderStyle: 'solid',
                                   borderColor: 'rgba(255, 255, 255, 0.12)',
-                                  borderTopColor: '#8aa7cc',
+                                  borderTopColor: 'var(--accent-bright, #8aa7cc)',
                                   margin: '0 auto 14px',
                                   animation: 'spin 1s linear infinite',
                                 }}

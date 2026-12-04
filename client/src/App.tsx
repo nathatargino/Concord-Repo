@@ -11,7 +11,8 @@ import { useAppStore } from './stores/useAppStore';
 import { useAudioStore } from './stores/useAudioStore';
 import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored } from './lib/supabase';
 import { initSocialRealtime } from './lib/socialRealtime';
-import { applyTheme } from './utils/theme';
+import { applyThemePreferences } from './utils/theme';
+import { isThemePresetId } from './themes/registry';
 import type { UserInfo } from './types';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -601,14 +602,17 @@ export default function App() {
                 }
               }
             }
-            if (prefs.concord_theme === 'light') {
-              applyTheme('light');
-            } else {
-              const current = localStorage.getItem('concord_theme');
-              if (current !== 'light') {
-                applyTheme('dark');
-              }
-            }
+            // Reaplica as duas dimensões do tema (modo + preset) após hidratar as preferências do Electron
+            const storedMode = localStorage.getItem('concord_theme');
+            const storedPreset = localStorage.getItem('concord_theme_preset');
+            applyThemePreferences({
+              mode: storedMode === 'light' || storedMode === 'dark'
+                ? storedMode
+                : (prefs.concord_theme === 'light' ? 'light' : 'dark'),
+              preset: isThemePresetId(storedPreset)
+                ? storedPreset
+                : (isThemePresetId(prefs.concord_theme_preset) ? prefs.concord_theme_preset : undefined),
+            });
           }
         } catch {}
       }

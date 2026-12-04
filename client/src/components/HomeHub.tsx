@@ -25,6 +25,7 @@ import {
 } from '../lib/supabase';
 import toast from 'react-hot-toast';
 import styles from './HomeHub.module.css';
+import { ThemeEmblem } from '../themes/ThemeEmblem';
 import { SERVER_URL } from '../config';
 import { findLiveRoomInHub } from '../lib/roomLookup';
 
@@ -779,6 +780,7 @@ export const HomeHub: React.FC = () => {
               <h1 className={styles.heroGreeting}>
                 <span>Olá,</span>
                 <span className={styles.heroName}>{myName || 'Concordiano'}</span>
+                <ThemeEmblem variant="pill" className={styles.heroEmblem} />
               </h1>
               <p className={styles.heroSub}>
                 Conecte-se instantaneamente aos seus servidores ou crie chamadas de alta fidelidade sem fricção.

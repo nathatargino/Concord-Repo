@@ -1,0 +1,378 @@
+/* ==========================================================================
+   SELETOR DE APARÊNCIA — Preset de Tema + Modo
+   ========================================================================== */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* ── Cards de preset ── */
+.presetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.presetCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  background: var(--bg-surface-subtle);
+  border: 1.5px solid var(--border-default);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.presetCard:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.presetCardActive {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* Presets temáticos: borda ativa em gradiente (ex.: pôr do sol Vice City) */
+.presetCardGradient.presetCardActive {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--bg-surface-subtle), var(--bg-surface-subtle)) padding-box,
+    var(--pv-ring) border-box;
+}
+
+/* ── Miniatura ── */
+.preview {
+  display: flex;
+  height: 92px;
+  background: var(--pv-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.pvRail {
+  width: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 8px;
+  background: var(--pv-bg);
+}
+
+.pvRailDot,
+.pvRailDotAccent {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--pv-elevated);
+  opacity: 0.9;
+}
+
+.pvRailDotAccent {
+  background: var(--pv-accent);
+  opacity: 1;
+}
+
+.pvSidebar {
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 7px;
+  background: var(--pv-surface);
+}
+
+.pvLine,
+.pvLineStrong,
+.pvChannelActive {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--pv-muted);
+  opacity: 0.35;
+}
+
+.pvLineStrong {
+  width: 70%;
+  background: var(--pv-text);
+  opacity: 0.55;
+}
+
+.pvChannelActive {
+  height: 8px;
+  background: var(--pv-accent);
+  opacity: 0.9;
+}
+
+.pvMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--pv-elevated);
+}
+
+.pvHeader {
+  position: relative;
+  height: 22px;
+  background: var(--pv-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--pv-muted) 18%, transparent);
+  overflow: hidden;
+}
+
+.pvArt {
+  position: absolute;
+  right: 4px;
+  bottom: -14px;
+  width: 40px;
+  height: 40px;
+  opacity: 0.95;
+}
+
+.pvMessages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+}
+
+.pvMsg {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pvAvatar,
+.pvAvatarAlt {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pv-accent);
+  flex-shrink: 0;
+}
+
+.pvAvatarAlt {
+  background: var(--pv-accent-alt);
+}
+
+.pvMsgLine,
+.pvMsgLineShort {
+  height: 5px;
+  width: 78%;
+  border-radius: 3px;
+  background: var(--pv-text);
+  opacity: 0.45;
+}
+
+.pvMsgLineShort {
+  width: 52%;
+  opacity: 0.3;
+}
+
+.pvComposer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 8px 7px;
+}
+
+.pvVoiceDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pv-highlight);
+}
+
+.pvButton {
+  width: 26px;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--pv-accent);
+}
+
+/* ── Corpo do card ── */
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 11px;
+}
+
+.cardTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardIcon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-bright);
+  flex-shrink: 0;
+}
+
+.presetCardActive .cardIcon {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-contrast);
+}
+
+.cardTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  letter-spacing: 0.1px;
+}
+
+.cardCheck {
+  margin-left: auto;
+  color: var(--accent-bright);
+  font-size: 14px;
+}
+
+.cardDesc {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.swatches {
+  display: flex;
+  gap: 3px;
+}
+
+.swatches i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+}
+
+.tagline {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taglineGradient {
+  background: linear-gradient(90deg, var(--pv-accent), var(--pv-accent-alt));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: italic;
+}
+
+/* ── Seletor de modo ── */
+.modeSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: 11px;
+}
+
+.modeBtn {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 9px;
+  align-items: center;
+  text-align: left;
+  padding: 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.modeBtn i {
+  grid-row: 1 / span 2;
+  font-size: 14px;
+}
+
+.modeBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.modeBtnActive,
+.modeBtnActive:hover {
+  background: var(--bg-elevated);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.modeBtnActive i {
+  color: var(--accent-bright);
+}
+
+.modeLabel {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.modeHint {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.footnote {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  line-height: 1.4;
+}

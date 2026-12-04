@@ -558,3 +558,21 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ==========================================================================
+   PRESET VICE CITY — detalhes exclusivos (inativos no Clássico)
+   ========================================================================== */
+
+/* Brilho crepuscular sutil no topo do rail */
+:global(html[data-theme-preset="vice-city"]) .railContainer {
+  background-image: linear-gradient(180deg, var(--theme-glow) 0%, transparent 160px);
+}
+
+/* Indicador ativo em gradiente pôr do sol */
+:global(html[data-theme-preset="vice-city"]) .railItem.active .pillIndicator {
+  background: var(--theme-gradient-vertical);
+}
+
+:global(html[data-theme-preset="vice-city"]) .themeBtn:hover {
+  color: var(--warm-accent);
+}
