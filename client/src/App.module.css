@@ -3,7 +3,10 @@
   flex-direction: row;
   height: 100%;
   width: 100%;
-  background: var(--bg-app);
+  background-color: var(--bg-app);
+  background-image: linear-gradient(var(--wallpaper-tint, color-mix(in srgb, var(--bg-app) 68%, transparent)), var(--wallpaper-tint, color-mix(in srgb, var(--bg-app) 68%, transparent))), var(--bg-image, var(--theme-wallpaper, none));
+  background-position: center;
+  background-size: cover;
   color: var(--text-primary);
   overflow: hidden;
   position: relative;

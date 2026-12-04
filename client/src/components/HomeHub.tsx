@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../stores/useAppStore';
 import { 
@@ -69,16 +68,6 @@ export const HomeHub: React.FC = () => {
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [promptRoomName, setPromptRoomName] = useState('');
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
-
-  // Modal de Aviso de Migração e Escalabilidade
-  const [isMigrationModalOpen, setIsMigrationModalOpen] = useState(false);
-  const [isMigrationAcknowledged, setIsMigrationAcknowledged] = useState(() => {
-    try {
-      return localStorage.getItem('concord_migration_notice_acknowledged') === 'true';
-    } catch {
-      return false;
-    }
-  });
 
   // Adicionar amigo input
   const [addFriendInput, setAddFriendInput] = useState('');
@@ -1057,115 +1046,6 @@ export const HomeHub: React.FC = () => {
             </form>
           </div>
         </div>
-      )}
-
-      {/* ── BOTÃO FLUTUANTE DE ATENÇÃO (MIGRAÇÃO & ESCALABILIDADE) ── */}
-      {!isMigrationAcknowledged && (
-        <div
-          className={styles.floatingAlertBtn}
-          onClick={() => setIsMigrationModalOpen(true)}
-          role="button"
-          tabIndex={0}
-          title="Aviso de Migração e Escalabilidade"
-        >
-          <div className={styles.floatingAlertBadge} />
-          <i className={`fa-solid fa-triangle-exclamation ${styles.floatingAlertIcon}`} />
-          <span className={styles.floatingAlertTooltip}>
-            Aviso Importante: Migração em Breve
-          </span>
-        </div>
-      )}
-
-      {/* ── MODAL: AVISO DE MIGRAÇÃO E ESCALABILIDADE ── */}
-      {!isMigrationAcknowledged && isMigrationModalOpen && createPortal(
-        <div
-          className={styles.migrationOverlay}
-          onClick={() => setIsMigrationModalOpen(false)}
-        >
-          <div
-            className={styles.migrationModal}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-          >
-            {/* Header */}
-            <div className={styles.migrationHeader}>
-              <div className={styles.migrationHeaderLeft}>
-                <div className={styles.migrationIconWrapper}>
-                  <i className="fa-solid fa-triangle-exclamation" />
-                </div>
-                <div className={styles.migrationTitleWrap}>
-                  <h3 className={styles.migrationTitle}>Aviso de Migração</h3>
-                  <span className={styles.migrationSubtitle}>Atualização de Infraestrutura • Concord</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.migrationCloseBtn}
-                onClick={() => setIsMigrationModalOpen(false)}
-                title="Fechar"
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </div>
-
-            {/* Body Content */}
-            <div className={styles.migrationBody}>
-              {/* Card 1: Escalabilidade */}
-              <div className={styles.migrationSectionCard}>
-                <div className={styles.migrationSectionHeader}>
-                  <i className="fa-solid fa-server" />
-                  <span>Migração Importante para Escalabilidade</span>
-                </div>
-                <p className={styles.migrationText}>
-                  Nos próximos dias, passaremos por uma migração importante no projeto Concord, focada na expansão da capacidade e infraestrutura dos nossos servidores. Essa atualização foi planejada para permitir que muito mais pessoas se conectem simultaneamente, trazendo maior estabilidade, menor latência e suporte a grandes comunidades.
-                </p>
-              </div>
-
-              {/* Card 2: Possíveis Instabilidades */}
-              <div className={styles.migrationWarningBox}>
-                <i className={`fa-solid fa-triangle-exclamation ${styles.migrationWarningBoxIcon}`} />
-                <div className={styles.migrationWarningBoxContent}>
-                  <span className={styles.migrationWarningBoxTitle}>Possíveis Instabilidades Momentâneas</span>
-                  <p className={styles.migrationWarningBoxText}>
-                    Durante o processo de transição e sincronização de dados nos próximos dias, é possível que ocorram pequenas instabilidades temporárias ou breves oscilações de conexão na plataforma. Nossa equipe estará monitorando tudo de perto para minimizar qualquer impacto.
-                  </p>
-                </div>
-              </div>
-
-              {/* Card 3: Agradecimento */}
-              <div className={styles.migrationThanksBox}>
-                <i className="fa-solid fa-heart" />
-                <span>
-                  Agradecemos imensamente pela sua compreensão, paciência e apoio contínuo enquanto preparamos o Concord para uma nova fase ainda mais rápida e escalável!
-                </span>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className={styles.migrationFooter}>
-              <div className={styles.migrationStatusPill}>
-                <span className={styles.migrationStatusDot} />
-                <span>Status: Migração Programada</span>
-              </div>
-              <button
-                type="button"
-                className={styles.migrationConfirmBtn}
-                onClick={() => {
-                  try {
-                    localStorage.setItem('concord_migration_notice_acknowledged', 'true');
-                  } catch {}
-                  setIsMigrationAcknowledged(true);
-                  setIsMigrationModalOpen(false);
-                }}
-              >
-                <i className="fa-solid fa-check" />
-                <span>Entendido</span>
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
       )}
     </div>
   );

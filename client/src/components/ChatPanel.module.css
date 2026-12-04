@@ -7,7 +7,7 @@
   flex-direction: column;
   height: 100%;
   width: 100%;
-  background: var(--bg-surface);
+  background: var(--surface-chat);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   position: relative;
@@ -80,7 +80,7 @@
   height: 54px;
   min-height: 54px;
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface-subtle);
+  background: var(--surface-channel-bar);
   flex-shrink: 0;
   gap: 12px;
 }
@@ -277,7 +277,7 @@
   flex-direction: column;
   gap: 14px;
   scrollbar-width: thin;
-  background: var(--bg-surface);
+  background: var(--surface-chat);
 }
 
 .chatLoadingContainer {
@@ -920,7 +920,7 @@
 /* ── Input Container ── */
 .inputContainer {
   padding: 10px 16px 12px;
-  background: var(--bg-surface-subtle);
+  background: var(--surface-composer-area);
   border-top: 1px solid var(--border-subtle);
   flex-shrink: 0;
   position: relative;
@@ -930,7 +930,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: var(--bg-input);
+  background: var(--surface-composer);
   border: 1px solid var(--border-default);
   border-radius: 12px;
   padding: 5px 10px;
@@ -971,7 +971,7 @@
 .formIconBtn,
 .actionBtnGiphy,
 .actionBtnEmoji {
-  background: transparent;
+  background: var(--surface-button);
   border: none;
   color: var(--text-muted);
   padding: 6px;
