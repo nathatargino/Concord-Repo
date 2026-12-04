@@ -9,6 +9,8 @@ type ShopProduct = { id: string; name: string; description: string; price: numbe
 const products: ShopProduct[] = [
   { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies suaves.', price: 0, free: true, preview: 'linear-gradient(135deg,#10252a,#176b61 55%,#b7f7d3)', filePath: 'aurora-gratis.json' },
   { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 55%,#7347a8)', filePath: 'lavanda-gratis.json' },
+  { id: 'cosmos-premium', name: 'Cosmos', description: 'Nebulosa profunda, detalhes ciano e contraste refinado.', price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', filePath: 'cosmos-premium.json' },
+  { id: 'oceano-premium', name: 'Oceano', description: 'Azul profundo e turquesa para uma interface serena.', price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', filePath: 'oceano-premium.json' },
   { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 55%,#ff6bb5)', filePath: 'tema-neko-sakura.json' },
 ];
 

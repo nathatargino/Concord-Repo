@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase';
 import { applyThemePreferences, getThemePreferences, THEME_CHANGED_EVENT } from '../themes/engine';
 import { importThemePreset, isCustomThemePreset, setPreviewThemePreset } from '../themes/registry';
 import type { ThemePreset } from '../themes/types';
+import cosmosTheme from '../themes/shopAssets/cosmos.json';
+import oceanoTheme from '../themes/shopAssets/oceano.json';
+import nekoSakuraTheme from '../themes/shopAssets/neko-sakura.json';
 import toast from 'react-hot-toast';
 import styles from './ThemeShop.module.css';
 
@@ -11,16 +14,20 @@ type ShopProduct = {
   id: string; name: string; description: string; price: number; free: boolean;
   preview: string; colors: { background: string; surface: string; elevated: string; accent: string; accentAlt: string; highlight: string; text: string; muted: string };
   wallpaper?: string;
+  preset?: ThemePreset;
 };
 type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string };
 
 const products: ShopProduct[] = [
   { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies translúcidas.', price: 0, free: true, preview: 'linear-gradient(135deg,#101d2b,#127c73 58%,#b1f4d4)', wallpaper: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1920&q=85', colors: { background: '#10202a', surface: 'rgba(15, 31, 43, .46)', elevated: 'rgba(24, 48, 59, .72)', accent: '#36cbb2', accentAlt: '#b5f2d3', highlight: '#8be5e1', text: '#f1fff9', muted: '#a6c8c3' } },
   { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 58%,#7347a8)', wallpaper: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1920&q=85', colors: { background: '#f2eafb', surface: 'rgba(249, 244, 255, .52)', elevated: 'rgba(255, 251, 255, .8)', accent: '#8355c7', accentAlt: '#bd6ca9', highlight: '#417eaa', text: '#2d1c3b', muted: '#695876' } },
+  { id: cosmosTheme.id, name: cosmosTheme.name, description: cosmosTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', wallpaper: cosmosTheme.backgroundImage, colors: { ...cosmosTheme.preview.dark }, preset: cosmosTheme as ThemePreset },
+  { id: oceanoTheme.id, name: oceanoTheme.name, description: oceanoTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', wallpaper: oceanoTheme.backgroundImage, colors: { ...oceanoTheme.preview.dark }, preset: oceanoTheme as ThemePreset },
   { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/f130c999-b42a-4ea2-a5f2-4c197cb76d1a/diam5zm-7d1bf898-0853-4c20-a54b-1ac916d17b2c.png/v1/fill/w_780,h_785,q_80,strp/_open__kitty_girl_adoptable_by_princessgirlcute_diam5zm-fullview.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9Nzg1IiwicGF0aCI6IlwvZlwvZjEzMGM5OTktYjQyYS00ZWEyLWE1ZjItNGMxOTdjYjc2ZDFhXC9kaWFtNXptLTdkMWJmODk4LTA4NTMtNGMyMC1hNTRiLTFhYzkxNmQxN2IyYy5wbmciLCJ3aWR0aCI6Ijw9NzgwIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmltYWdlLm9wZXJhdGlvbnMiXX0.rVSWiCWu1AqR_2VRQSyokcOlbghwtCyeAvKCXaMQQpQ", colors: { background: '#1c1226', surface: 'rgba(42, 27, 56, .42)', elevated: 'rgba(62, 39, 82, .34)', accent: '#ff6bb5', accentAlt: '#e879f9', highlight: '#38bdf8', text: '#fdf2f8', muted: '#e5b8d4' } },
 ];
 
 const themeFor = (product: ShopProduct): ThemePreset => {
+  if (product.preset) return product.preset;
   const makeTokens = (light: boolean): Record<string, string> => {
     const c = product.colors;
     const appBackground = light ? '#f2eafb' : c.background;
@@ -105,6 +112,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const ThemeShop: React.FC = () => {
+  const [filter, setFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [checkout, setCheckout] = useState<Checkout | null>(null);
@@ -153,6 +161,7 @@ export const ThemeShop: React.FC = () => {
   useEffect(() => { void loadPurchases(); }, []);
 
   const owned = useMemo(() => new Set(purchased), [purchased]);
+  const visibleProducts = useMemo(() => products.filter((product) => filter === 'all' || product.free === (filter === 'free')), [filter]);
   const startPreview = (product: ShopProduct) => {
     beginThemePreview(product);
   };
@@ -165,14 +174,23 @@ export const ThemeShop: React.FC = () => {
       else {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('Entre na sua conta Concord para baixar os temas comprados.');
-        const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-        const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
-        if (!response.ok || (!payload.url && !payload.theme)) throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
-        if (payload.theme) theme = payload.theme;
-        else {
-          const fileResponse = await fetch(payload.url!);
-          if (!fileResponse.ok) throw new Error('Não foi possível baixar o tema.');
-          theme = await fileResponse.json() as ThemePreset;
+        try {
+          const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+          const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
+          if (!response.ok || (!payload.url && !payload.theme)) {
+            if (owned.has(product.id) && response.status >= 500) theme = nekoSakuraTheme as ThemePreset;
+            else throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
+          } else if (payload.theme) theme = payload.theme;
+          else {
+            const fileResponse = await fetch(payload.url!);
+            if (!fileResponse.ok) {
+              if (owned.has(product.id)) theme = nekoSakuraTheme as ThemePreset;
+              else throw new Error('Não foi possível baixar o tema.');
+            } else theme = await fileResponse.json() as ThemePreset;
+          }
+        } catch (error) {
+          if (owned.has(product.id)) theme = nekoSakuraTheme as ThemePreset;
+          else throw error;
         }
       }
       if (isCustomThemePreset(theme.id)) throw new Error('Este tema já está na sua biblioteca.');
@@ -220,7 +238,11 @@ export const ThemeShop: React.FC = () => {
       {previewing && <div className={styles.previewClock}><span>Testando {products.find((p) => p.id === previewing)?.name}</span><strong>{String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}</strong><button onClick={clearPreview}>Encerrar teste</button></div>}
     </header>
     <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no máximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grátis podem ser adicionados à biblioteca; temas pagos são liberados após a confirmação do Pix.</span></div>
-    <div className={styles.grid}>{products.map((product) => {
+    <div className={styles.filters} role="group" aria-label="Filtrar temas">
+      <span>Mostrar:</span>
+      {([['all', 'Todos'], ['free', 'Grátis'], ['paid', 'Pagos']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? styles.filterActive : ''} onClick={() => setFilter(value)}>{label}</button>)}
+    </div>
+    <div className={styles.grid}>{visibleProducts.map((product) => {
       const inLibrary = isCustomThemePreset(product.id);
       const owns = owned.has(product.id);
       return <article key={product.id} className={styles.product}>
