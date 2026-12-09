@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SERVER_URL } from '../config';
 import { supabase } from '../lib/supabase';
 import { applyThemePreferences, getThemePreferences, THEME_CHANGED_EVENT } from '../themes/engine';
@@ -21,6 +21,10 @@ type ShopProduct = {
   preset?: ThemePreset;
 };
 type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string };
+type PixModalState =
+  | { stage: 'generating'; product: ShopProduct }
+  | { stage: 'qr'; product: ShopProduct; checkout: Checkout; status: string }
+  | { stage: 'approved'; product: ShopProduct; checkout: Checkout };
 
 const products: ShopProduct[] = [
   { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies translúcidas.', price: 0, free: true, preview: 'linear-gradient(135deg,#101d2b,#127c73 58%,#b1f4d4)', wallpaper: 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1920&q=85', colors: { background: '#10202a', surface: 'rgba(15, 31, 43, .46)', elevated: 'rgba(24, 48, 59, .72)', accent: '#36cbb2', accentAlt: '#b5f2d3', highlight: '#8be5e1', text: '#f1fff9', muted: '#a6c8c3' } },
@@ -123,11 +127,10 @@ export const ThemeShop: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const [checkout, setCheckout] = useState<Checkout | null>(null);
-  const [checkoutStatus, setCheckoutStatus] = useState('');
-  const [paymentApproved, setPaymentApproved] = useState(false);
+  const [pixModal, setPixModal] = useState<PixModalState | null>(null);
   const [purchased, setPurchased] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const checkoutAbortRef = useRef<AbortController | null>(null);
   const loadPurchases = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
@@ -148,23 +151,37 @@ export const ThemeShop: React.FC = () => {
     return () => window.removeEventListener(PREVIEW_EVENT, syncPreview);
   }, []);
 
+  const activeOrderId = pixModal?.stage === 'qr' ? pixModal.checkout.orderId : null;
   useEffect(() => {
-    if (!checkout || paymentApproved) return;
+    if (!activeOrderId) return;
     let alive = true;
     const poll = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
       try {
-        const response = await fetch(`${SERVER_URL}/api/theme-shop/orders/${checkout.orderId}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+        const response = await fetch(`${SERVER_URL}/api/theme-shop/orders/${activeOrderId}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
         const order = await response.json() as { status?: string };
-        if (alive && order.status === 'approved') { setPaymentApproved(true); loadPurchases(); }
-        else if (alive && order.status && order.status !== 'pending') setCheckoutStatus(`Status do pagamento: ${order.status}`);
+        if (!alive) return;
+        if (order.status === 'approved') {
+          setPixModal((current) => (current?.stage === 'qr' && current.checkout.orderId === activeOrderId
+            ? { ...current, stage: 'approved' }
+            : current));
+          void loadPurchases();
+        } else if (order.status && order.status !== 'pending') {
+          setPixModal((current) => (current?.stage === 'qr' && current.checkout.orderId === activeOrderId
+            ? { ...current, status: `Status do pagamento: ${order.status}` }
+            : current));
+        }
       } catch { /* webhook e próxima tentativa atualizam o status */ }
     };
     void poll();
     const interval = setInterval(poll, 5000);
     return () => { alive = false; clearInterval(interval); };
-  }, [checkout, paymentApproved]);
+  }, [activeOrderId]);
+
+  useEffect(() => () => {
+    checkoutAbortRef.current?.abort();
+  }, []);
 
   useEffect(() => { void loadPurchases(); }, []);
 
@@ -219,24 +236,49 @@ export const ThemeShop: React.FC = () => {
     finally { setBusy(null); }
   };
 
+  const closePixModal = () => {
+    checkoutAbortRef.current?.abort();
+    checkoutAbortRef.current = null;
+    setPixModal(null);
+    setBusy(null);
+  };
+
   const buyProduct = async (product: ShopProduct) => {
+    checkoutAbortRef.current?.abort();
+    const controller = new AbortController();
+    checkoutAbortRef.current = controller;
+
     setBusy(product.id);
+    setPixModal({ stage: 'generating', product });
     try {
       const { data: { session } } = await supabase.auth.getSession();
+      if (controller.signal.aborted) return;
       if (!session) throw new Error('Entre na sua conta Concord para comprar temas.');
-      const response = await fetch(`${SERVER_URL}/api/theme-shop/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ productIds: [product.id] }) });
+      const response = await fetch(`${SERVER_URL}/api/theme-shop/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ productIds: [product.id] }),
+        signal: controller.signal,
+      });
       const payload = await response.json() as Checkout & { error?: string };
+      if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(payload.error || 'Não foi possível iniciar o Pix.');
-      setCheckout(payload);
-      setPaymentApproved(false);
-      setCheckoutStatus('Aguardando confirmação do Pix…');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Falha ao criar pagamento Pix.'); }
-    finally { setBusy(null); }
+      setPixModal({ stage: 'qr', product, checkout: payload, status: 'Aguardando confirmação do Pix…' });
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
+      setPixModal(null);
+      toast.error(error instanceof Error ? error.message : 'Falha ao criar pagamento Pix.');
+    } finally {
+      if (checkoutAbortRef.current === controller) {
+        checkoutAbortRef.current = null;
+        setBusy(null);
+      }
+    }
   };
 
   const copyPix = async () => {
-    if (!checkout?.qrCode) return;
-    await navigator.clipboard.writeText(checkout.qrCode);
+    if (pixModal?.stage !== 'qr' || !pixModal.checkout.qrCode) return;
+    await navigator.clipboard.writeText(pixModal.checkout.qrCode);
     toast.success('Código Pix copiado.');
   };
 
@@ -257,10 +299,68 @@ export const ThemeShop: React.FC = () => {
         <div className={styles.art} style={{ background: product.preview }}><div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div><span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span></div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
           <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
-          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}>{busy === product.id ? <><span className={styles.loadingSpinner} aria-hidden="true" /> Gerando QR Code…</> : <><i className="fa-brands fa-pix" /> Comprar com Pix</>}</button>}
+          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
         </div></div>
       </article>;
     })}</div>
-    {checkout && <div className={styles.modalBackdrop} role="presentation"><section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title"><button className={styles.close} aria-label="Fechar" onClick={() => { setCheckout(null); setPaymentApproved(false); }}>×</button>{paymentApproved ? <div className={styles.paymentSuccess} role="status"><span className={styles.successIcon} aria-hidden="true"><svg viewBox="0 0 52 52"><path d="m14 27 8 8 17-18" /></svg></span><h2 id="pix-title">Pagamento aprovado</h2></div> : <><span className={styles.eyebrow}>PAGAMENTO SEGURO</span><h2 id="pix-title">Pague com Pix</h2>{checkout.qrCodeBase64 && <img className={styles.qr} src={`data:image/png;base64,${checkout.qrCodeBase64}`} alt="QR Code Pix" />}<p>{checkoutStatus}</p>{checkout.qrCode && <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar código Pix</button>}</>}</section></div>}
+    {pixModal && (
+      <div className={styles.modalBackdrop} role="presentation">
+        <section className={styles.pixModal} role="dialog" aria-modal="true" aria-labelledby="pix-title">
+          <button className={styles.close} aria-label="Fechar" onClick={closePixModal}>×</button>
+          {pixModal.stage === 'generating' && (
+            <div key="generating" className={styles.pixGenerating} role="status" aria-live="polite">
+              <div className={styles.pixLoaderStage} aria-hidden="true">
+                <span className={styles.pixOrbit} />
+                <span className={styles.pixPulseRing} />
+                <div className={styles.pixQrFrame}>
+                  <span className={styles.pixCornerTl} />
+                  <span className={styles.pixCornerTr} />
+                  <span className={styles.pixCornerBl} />
+                  <span className={styles.pixCornerBr} />
+                  <span className={styles.pixScanLine} />
+                  <div className={styles.pixCenterBadge}>
+                    <i className="fa-brands fa-pix" />
+                  </div>
+                </div>
+              </div>
+              <span className={styles.eyebrow}>PAGAMENTO SEGURO</span>
+              <h2 id="pix-title">Gerando Pix…</h2>
+              <p className={styles.pixMeta}>
+                <strong>{pixModal.product.name}</strong> • {money(pixModal.product.price)}
+              </p>
+              <div className={styles.pixProgressTrack} aria-hidden="true">
+                <span className={styles.pixProgressBar} />
+              </div>
+              <p className={styles.pixHint}>
+                Preparando seu QR Code instantâneo
+                <span className={styles.pixDots} aria-hidden="true"><i /><i /><i /></span>
+              </p>
+            </div>
+          )}
+          {pixModal.stage === 'qr' && (
+            <div key="qr" className={styles.pixStage}>
+              <span className={styles.eyebrow}>PAGAMENTO SEGURO</span>
+              <h2 id="pix-title">Pague com Pix</h2>
+              {pixModal.checkout.qrCodeBase64 && (
+                <img className={styles.qr} src={`data:image/png;base64,${pixModal.checkout.qrCodeBase64}`} alt="QR Code Pix" />
+              )}
+              <p>{pixModal.status}</p>
+              {pixModal.checkout.qrCode && (
+                <button className={styles.primaryButton} onClick={() => void copyPix()}>Copiar código Pix</button>
+              )}
+            </div>
+          )}
+          {pixModal.stage === 'approved' && (
+            <div key="approved" className={styles.paymentSuccess} role="status">
+              <span className={styles.successIcon} aria-hidden="true">
+                <svg viewBox="0 0 52 52"><path d="m14 27 8 8 17-18" /></svg>
+              </span>
+              <h2 id="pix-title">Pagamento aprovado</h2>
+              <p className={styles.pixHint}>“{pixModal.product.name}” já está liberado para sua biblioteca.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    )}
   </section>;
 };
