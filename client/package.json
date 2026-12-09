@@ -7,7 +7,7 @@
     "email": "nathatargino@users.noreply.github.com"
   },
   "private": true,
-  "version": "1.0.134",
+  "version": "1.0.135",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
@@ -67,6 +67,7 @@
     },
     "afterPack": "./build/afterPack.cjs",
     "afterSign": "./build/afterPack.cjs",
+    "appxManifestCreated": "./build/fixAppxManifest.cjs",
     "protocols": [
       {
         "name": "Concord",
@@ -99,7 +100,7 @@
       "identityName": "NathSTargino.Concord-VoiceChat",
       "publisher": "CN=23A8D0D4-5602-4BD4-B2DB-B1D23E5F8436",
       "publisherDisplayName": "Nathã S Targino",
-      "displayName": "Concord - Voz &amp; Chat",
+      "displayName": "Concord - Voz & Chat",
       "applicationId": "App",
       "backgroundColor": "#111214",
       "minVersion": "10.0.17763.0",

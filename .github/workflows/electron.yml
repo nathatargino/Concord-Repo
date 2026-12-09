@@ -69,6 +69,26 @@ jobs:
           echo "=== client/release contents ==="
           find client/release -maxdepth 1 -type f | sort
 
+      - name: Verify MSIX AppxManifest DisplayName
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem -Path client/release -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) { throw "MSIX not found" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
+          $entry = $zip.Entries | Where-Object { $_.FullName -eq 'AppxManifest.xml' }
+          $reader = New-Object System.IO.StreamReader($entry.Open())
+          $xmlText = $reader.ReadToEnd()
+          $reader.Close(); $zip.Dispose()
+          Write-Host "=== AppxManifest.xml ==="
+          Write-Host $xmlText
+          [xml]$doc = $xmlText
+          $dn = $doc.Package.Properties.DisplayName
+          Write-Host "Decoded DisplayName: '$dn'"
+          if ($dn -ne 'Concord - Voz & Chat') {
+            throw "Unexpected MSIX DisplayName: '$dn' (expected 'Concord - Voz & Chat')"
+          }
+
       - name: Create GitHub Release (sem assets)
         shell: bash
         env:
