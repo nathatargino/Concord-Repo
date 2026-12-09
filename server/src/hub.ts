@@ -810,12 +810,23 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
             }
 
             if (roomIdForQuery) {
-              const { data, error } = await supabaseClient
+              let { data, error } = await supabaseClient
                 .from('messages')
                 .select('sender_name, content, created_at, msg_type, file_url, file_name, channel_id, avatar_url')
                 .eq('room_id', roomIdForQuery)
                 .order('created_at', { ascending: true })
                 .limit(300);
+
+              if (error && (error.code === 'PGRST204' || error.message?.includes('column') || error.message?.includes('schema cache'))) {
+                const fb = await supabaseClient
+                  .from('messages')
+                  .select('sender_name, content, created_at')
+                  .eq('room_id', roomIdForQuery)
+                  .order('created_at', { ascending: true })
+                  .limit(300);
+                data = fb.data as any;
+                error = fb.error;
+              }
 
               if (!error && data && data.length > 0) {
                 room.messageHistory = data.map((m: any) => ({
@@ -1436,7 +1447,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
             }
             if (roomIdForDb) {
               const validChId = (channelId && isValidUUID(channelId)) ? channelId : null;
-              supabaseClient.from('messages').insert({
+              const { error } = await supabaseClient.from('messages').insert({
                 room_id: roomIdForDb,
                 sender_name: user.name,
                 content: safe,
@@ -1445,9 +1456,19 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
                 file_name: filename || null,
                 channel_id: validChId,
                 avatar_url: avatarUrl || null,
-              }).then(({ error }: { error: any }) => {
-                if (error) console.warn('[Hub] Failed to save message to Supabase:', error.message);
               });
+              if (error) {
+                if (error.code === 'PGRST204' || error.message?.includes('column') || error.message?.includes('schema cache')) {
+                  const { error: fbErr } = await supabaseClient.from('messages').insert({
+                    room_id: roomIdForDb,
+                    sender_name: user.name,
+                    content: safe,
+                  });
+                  if (fbErr) console.warn('[Hub] Failed to save message to Supabase:', fbErr.message);
+                } else {
+                  console.warn('[Hub] Failed to save message to Supabase:', error.message);
+                }
+              }
             }
           })().catch(() => {});
         }

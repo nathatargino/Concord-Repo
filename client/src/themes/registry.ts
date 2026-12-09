@@ -25,10 +25,114 @@ export function setPreviewThemePreset(preset: ThemePreset | null): void {
 
 const CUSTOM_THEMES_KEY = 'concord_custom_themes';
 
+const LEGACY_MODAL_OVERRIDES: Record<string, {
+  dark: Record<string, [string, string]>;
+  light: Record<string, [string, string]>;
+}> = {
+  'anime-neko-sakura': {
+    dark: {
+      '--bg-elevated': ['rgba(62, 39, 82, 0.34)', 'rgba(46, 28, 64, 0.84)'],
+      '--bg-elevated-hover': ['rgba(76, 48, 98, 0.44)', 'rgba(68, 42, 92, 0.88)'],
+      '--bg-overlay': ['rgba(14, 8, 22, 0.36)', 'rgba(14, 8, 22, 0.58)'],
+    },
+    light: {
+      '--bg-elevated': ['rgba(255, 255, 255, 0.42)', 'rgba(255, 248, 252, 0.86)'],
+      '--bg-elevated-hover': ['rgba(252, 231, 243, 0.56)', 'rgba(252, 231, 243, 0.90)'],
+      '--bg-overlay': ['rgba(59, 23, 44, 0.30)', 'rgba(59, 23, 44, 0.45)'],
+    },
+  },
+  'tema-winx': {
+    dark: {
+      '--bg-elevated': ['rgba(42, 30, 88, 0.34)', 'rgba(34, 24, 72, 0.84)'],
+      '--bg-elevated-hover': ['rgba(58, 38, 110, 0.44)', 'rgba(48, 34, 98, 0.88)'],
+      '--bg-overlay': ['rgba(10, 8, 26, 0.36)', 'rgba(10, 8, 26, 0.58)'],
+    },
+    light: {
+      '--bg-elevated': ['rgba(255, 255, 255, 0.42)', 'rgba(250, 245, 255, 0.86)'],
+      '--bg-elevated-hover': ['rgba(237, 233, 254, 0.56)', 'rgba(237, 233, 254, 0.90)'],
+      '--bg-overlay': ['rgba(46, 16, 101, 0.30)', 'rgba(46, 16, 101, 0.45)'],
+    },
+  },
+};
+
+const LEGACY_WALLPAPER_OVERRIDES: Record<string, string> = {
+  'anime-neko-sakura': '/theme-wallpapers/neko-sakura.jpg',
+  'tema-winx': '/theme-wallpapers/winx-bloom.jpg',
+};
+
+const LEGACY_NAME_OVERRIDES: Record<string, [string, string]> = {
+  'tema-winx': ['Tema Winx', 'Winx'],
+  'valorant-neon': ['Valorant Neon', 'Valorant Hush'],
+  'pantera-negra-neon': ['Pantera Negra Neon', 'Pantera Negra'],
+};
+
+function migrateLegacyCustomThemes(themes: ThemePreset[]): ThemePreset[] {
+  let changed = false;
+  const updated = themes.map((theme) => {
+    const spec = LEGACY_MODAL_OVERRIDES[theme.id];
+    const localWallpaper = LEGACY_WALLPAPER_OVERRIDES[theme.id];
+    const nameOverride = LEGACY_NAME_OVERRIDES[theme.id];
+    if (!spec && !localWallpaper && !nameOverride) return theme;
+    const dark = (theme.tokens?.dark || {}) as Record<string, string | undefined>;
+    const light = (theme.tokens?.light || {}) as Record<string, string | undefined>;
+    let themeChanged = false;
+    let nextBackgroundImage = theme.backgroundImage;
+    let nextName = theme.name;
+    const nextDark: Record<string, string | undefined> = { ...dark };
+    const nextLight: Record<string, string | undefined> = { ...light };
+
+    if (nameOverride && theme.name === nameOverride[0]) {
+      nextName = nameOverride[1];
+      themeChanged = true;
+    }
+
+    if (localWallpaper && theme.backgroundImage !== localWallpaper) {
+      nextBackgroundImage = localWallpaper;
+      const cssUrl = `url(${JSON.stringify(localWallpaper)})`;
+      nextDark['--bg-image'] = cssUrl;
+      nextLight['--bg-image'] = cssUrl;
+      themeChanged = true;
+    }
+
+    if (spec) {
+      for (const [token, [legacyVal, nextVal]] of Object.entries(spec.dark)) {
+        if (dark[token] === legacyVal) {
+          nextDark[token] = nextVal;
+          themeChanged = true;
+        }
+      }
+      for (const [token, [legacyVal, nextVal]] of Object.entries(spec.light)) {
+        if (light[token] === legacyVal) {
+          nextLight[token] = nextVal;
+          themeChanged = true;
+        }
+      }
+    }
+
+    if (!themeChanged) return theme;
+    changed = true;
+    return {
+      ...theme,
+      name: nextName,
+      backgroundImage: nextBackgroundImage,
+      tokens: {
+        dark: nextDark,
+        light: nextLight,
+      },
+    };
+  });
+  if (changed) {
+    try {
+      localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(updated));
+    } catch {}
+  }
+  return updated;
+}
+
 function readCustomThemes(): ThemePreset[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY) || '[]');
-    return Array.isArray(parsed) ? parsed.filter(isValidThemePreset) : [];
+    return Array.isArray(parsed) ? migrateLegacyCustomThemes(parsed.filter(isValidThemePreset)) : [];
   } catch { return []; }
 }
 
@@ -40,7 +144,7 @@ function isValidThemePreset(value: unknown): value is ThemePreset {
     typeof p.description === 'string' && typeof p.icon === 'string' &&
     !!p.preview?.dark && !!p.preview?.light && haveEqualKeys(p.preview.dark, p.preview.light) &&
     !!p.tokens?.dark && !!p.tokens?.light && haveEqualTokenKeys(p.tokens) &&
-    (p.backgroundImage === undefined || isHttpUrl(p.backgroundImage));
+    (p.backgroundImage === undefined || isBackgroundImageUrl(p.backgroundImage));
 }
 
 function haveEqualTokenKeys(tokens: ThemePreset['tokens']): boolean {
@@ -53,10 +157,17 @@ function haveEqualKeys(dark: object, light: object): boolean {
   return darkKeys.length === lightKeys.length && darkKeys.every((key, index) => key === lightKeys[index]);
 }
 
-function isHttpUrl(value: unknown): value is string {
+const SAFE_LOCAL_WALLPAPER_REGEX = /^\/theme-wallpapers\/[a-z0-9._-]+\.(?:png|jpe?g|webp)$/i;
+
+function isBackgroundImageUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false;
+  if (SAFE_LOCAL_WALLPAPER_REGEX.test(value)) return true;
   try { return ['http:', 'https:'].includes(new URL(value).protocol); }
   catch { return false; }
+}
+
+function resolveBackgroundImageHref(value: string): string {
+  return SAFE_LOCAL_WALLPAPER_REGEX.test(value) ? value : new URL(value).href;
 }
 
 export const THEME_PRESETS: readonly ThemePreset[] = [classicTheme, viceCityTheme];
@@ -78,7 +189,7 @@ export function importThemePreset(input: unknown): ThemePreset {
         throw new Error('O tema contém tokens CSS inválidos.');
     }
   }
-  const wallpaperToken = input.backgroundImage ? `url(${JSON.stringify(new URL(input.backgroundImage).href)})` : undefined;
+  const wallpaperToken = input.backgroundImage ? `url(${JSON.stringify(resolveBackgroundImageHref(input.backgroundImage))})` : undefined;
   const safe = {
     ...input,
     icon: 'fa-solid fa-palette',

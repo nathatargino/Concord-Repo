@@ -74,7 +74,10 @@ export function buildPresetStylesheet(): string {
       const body = serializeTokens(preset.tokens[mode]);
       if (!body && !preset.backgroundImage) continue; // Presets sem overrides (ex.: Clássico) usam o index.css puro
       const sel = `[data-theme-preset="${preset.id}"][data-theme="${mode}"]`;
-      const wallpaper = preset.backgroundImage ? `\n  --theme-wallpaper: url(${JSON.stringify(new URL(preset.backgroundImage).href)});` : '';
+      const wallpaperHref = preset.backgroundImage
+        ? (preset.backgroundImage.startsWith('/') ? preset.backgroundImage : new URL(preset.backgroundImage).href)
+        : '';
+      const wallpaper = wallpaperHref ? `\n  --theme-wallpaper: url(${JSON.stringify(wallpaperHref)});` : '';
       blocks.push(`html${sel},\nbody${sel} {\n  color-scheme: ${mode};\n${body}${wallpaper}\n}`);
     }
   }

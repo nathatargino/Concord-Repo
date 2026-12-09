@@ -11,7 +11,10 @@ import {
   updateServerNameInSupabase,
   updateServerLogoInSupabase,
   removeLocalServerMember,
-  saveUserSettingsToCloud
+  saveUserSettingsToCloud,
+  isSupabaseTableUnavailable,
+  markSupabaseTableUnavailable,
+  isMissingTableError
 } from '../lib/supabase';
 import { useAppStore } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
@@ -870,8 +873,8 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
           }
 
           // Se estiver conectado em um servidor, atualiza o nome e avatar de membro pelo user_id
-          if (room?.id && (room.isServer || isServer)) {
-            await supabase
+          if (room?.id && (room.isServer || isServer) && !isSupabaseTableUnavailable('server_members')) {
+            const { error: memUpErr } = await supabase
               .from('server_members')
               .update({
                 username: cleanName,
@@ -880,8 +883,10 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               .eq('server_id', room.id)
               .eq('user_id', user.id);
 
-            // Limpar linhas com o nome antigo para eliminar o "membro offline fantasma"
-            if (oldName && oldName.toLowerCase() !== cleanName.toLowerCase()) {
+            if (memUpErr && isMissingTableError(memUpErr)) {
+              markSupabaseTableUnavailable('server_members');
+            } else if (oldName && oldName.toLowerCase() !== cleanName.toLowerCase()) {
+              // Limpar linhas com o nome antigo para eliminar o "membro offline fantasma"
               try {
                 await supabase
                   .from('server_members')
@@ -896,14 +901,17 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
           }
         } else {
           // Usuário sem login: limpar membro antigo anônimo no Supabase
-          if (room?.id && (room.isServer || isServer) && oldName && oldName.toLowerCase() !== cleanName.toLowerCase()) {
+          if (room?.id && (room.isServer || isServer) && oldName && oldName.toLowerCase() !== cleanName.toLowerCase() && !isSupabaseTableUnavailable('server_members')) {
             try {
-              await supabase
+              const { error: delErr } = await supabase
                 .from('server_members')
                 .delete()
                 .eq('server_id', room.id)
                 .ilike('username', oldName)
                 .is('user_id', null);
+              if (delErr && isMissingTableError(delErr)) {
+                markSupabaseTableUnavailable('server_members');
+              }
             } catch (ghostErr) {
               console.warn('[ProfileModal] Erro ao limpar membro fantasma anônimo:', ghostErr);
             }

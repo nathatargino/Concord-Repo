@@ -264,7 +264,7 @@ export function initSocialRealtime(force = false) {
         try {
           const list: Friend[] = JSON.parse(e.newValue);
           useAppStore.getState().setFriends(list);
-          window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+          window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
         } catch {}
       } else if (e.key === 'concord_direct_chats' && e.newValue) {
         try {
@@ -426,7 +426,7 @@ function handlePresenceSync() {
       try {
         localStorage.setItem('concord_mock_friends', JSON.stringify(updatedFriends));
       } catch {}
-      window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+      window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
       window.dispatchEvent(
         new CustomEvent('concord:presence-updated', {
           detail: { activeCount: activePresences.length, presences: activePresences },
@@ -520,7 +520,7 @@ export function handleIncomingProfileUpdate(data: any) {
     try {
       localStorage.setItem('concord_mock_friends', JSON.stringify(updatedFriends));
     } catch {}
-    window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+    window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
   }
 
   // 2. Atualizar chats diretos
@@ -662,7 +662,7 @@ export function handleIncomingFriendRequest(data: any) {
   });
 
   showNativeFriendRequestNotification(data.senderName, data.senderAvatarUrl);
-  window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+  window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
 }
 
 // ── PROCESS FRIEND REQUEST RESPONSE (ACCEPT / DECLINE) ──
@@ -740,7 +740,7 @@ export function handleIncomingFriendResponse(data: any) {
       data.responderAvatarUrl,
       `${data.responderName} aceitou sua solicitação de amizade!`
     );
-    window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+    window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
   } else if (data.action === 'decline') {
     const updated = currentFriends.filter(
       (f) =>
@@ -753,7 +753,7 @@ export function handleIncomingFriendResponse(data: any) {
     try {
       localStorage.setItem('concord_mock_friends', JSON.stringify(updated));
     } catch {}
-    window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+    window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
   }
 }
 
@@ -791,7 +791,7 @@ export function handleIncomingFriendCancelled(data: any) {
   try {
     localStorage.setItem('concord_mock_friends', JSON.stringify(updated));
   } catch {}
-  window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+  window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
 }
 
 // ── PROCESS INCOMING DIRECT MESSAGE ──
@@ -957,7 +957,7 @@ export function handleIncomingDirectMessage(data: any) {
       try {
         localStorage.setItem('concord_mock_friends', JSON.stringify(updatedF));
       } catch {}
-      window.dispatchEvent(new CustomEvent('concord:friends-updated'));
+      window.dispatchEvent(new CustomEvent('concord:friends-updated', { detail: { skipFetch: true } }));
     }
   }
 

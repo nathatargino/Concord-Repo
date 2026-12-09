@@ -376,6 +376,8 @@ function startLocalServer(): Promise<number> {
                 else if (ext === '.css') mime = 'text/css';
                 else if (ext === '.svg') mime = 'image/svg+xml';
                 else if (ext === '.png') mime = 'image/png';
+                else if (ext === '.jpg' || ext === '.jpeg') mime = 'image/jpeg';
+                else if (ext === '.webp') mime = 'image/webp';
                 else if (ext === '.json') mime = 'application/json';
                 else if (ext === '.ico') mime = 'image/x-icon';
 
