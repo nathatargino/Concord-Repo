@@ -1,5 +1,20 @@
 export type { ThemeMode, ThemePreset, ThemePreferences, ThemeTokens, ThemePreviewPalette } from './types';
-export { THEME_PRESETS, DEFAULT_THEME_PRESET_ID, getAllThemePresets, getThemePreset, importThemePreset, isCustomThemePreset, removeThemePreset, isThemePresetId, setPreviewThemePreset } from './registry';
+export {
+  THEME_PRESETS,
+  DEFAULT_THEME_PRESET_ID,
+  CUSTOM_THEMES_KEY,
+  CUSTOM_THEMES_CHANGED_EVENT,
+  getAllThemePresets,
+  getThemePreset,
+  getCustomThemeIds,
+  importThemePreset,
+  isCustomThemePreset,
+  removeThemePreset,
+  isThemePresetId,
+  ensureKnownThemePreset,
+  mergeStoredCustomThemes,
+  setPreviewThemePreset,
+} from './registry';
 export {
   THEME_MODE_KEY,
   THEME_PRESET_KEY,

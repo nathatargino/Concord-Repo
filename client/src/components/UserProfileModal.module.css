@@ -9,8 +9,7 @@
   align-items: center;
   justify-content: center;
   z-index: 25000;
-  padding: 16px;
-  padding-top: calc(32px + 16px);
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
   animation: fadeIn 0.16s ease-out;
   box-sizing: border-box;
 }
@@ -39,11 +38,14 @@
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 400px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
   box-shadow: var(--shadow-lg);
   position: relative;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
   animation: modalScale 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
 }

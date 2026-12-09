@@ -25,6 +25,17 @@ export function Titlebar() {
         }
     }, [isElectron]);
 
+    useEffect(() => {
+        if (typeof document !== 'undefined') {
+            document.documentElement.style.setProperty('--titlebar-height', isElectron ? '32px' : '0px');
+        }
+        return () => {
+            if (typeof document !== 'undefined') {
+                document.documentElement.style.setProperty('--titlebar-height', '0px');
+            }
+        };
+    }, [isElectron]);
+
     if (!isElectron) return null;
 
     const handleMinimize = () => {

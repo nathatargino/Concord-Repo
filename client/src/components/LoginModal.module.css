@@ -9,8 +9,7 @@
   align-items: center;
   justify-content: center;
   z-index: 25000;
-  padding: 16px;
-  padding-top: calc(32px + 16px);
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
   animation: fadeIn 0.16s ease-out;
   box-sizing: border-box;
 }
@@ -40,6 +39,9 @@
   padding: 24px 26px;
   width: 100%;
   max-width: 430px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   box-shadow: var(--shadow-lg);
   position: relative;
   display: flex;

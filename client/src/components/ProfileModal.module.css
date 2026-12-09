@@ -9,7 +9,8 @@
   z-index: 10000;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  padding: 16px;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
   animation: fadeIn 0.16s ease-out;
 }
 
@@ -38,7 +39,7 @@
   padding: 22px 24px;
   width: 100%;
   max-width: 530px;
-  max-height: calc(100vh - 40px);
+  max-height: min(680px, calc(100dvh - var(--titlebar-height, 0px) - 32px));
   overflow: hidden;
   box-shadow: var(--shadow-lg);
   position: relative;
@@ -47,6 +48,16 @@
   gap: 16px;
   animation: modalScale 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   box-sizing: border-box;
+}
+
+@media (max-height: 820px) {
+  .modal {
+    padding: 16px 18px;
+    gap: 12px;
+  }
+  .modalHeader {
+    padding-bottom: 10px;
+  }
 }
 
 /* ── Header ── */
@@ -549,11 +560,16 @@
   align-items: center;
   justify-content: center;
   z-index: 20000;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .leaveModalCard {
   width: 90%;
   max-width: 430px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);

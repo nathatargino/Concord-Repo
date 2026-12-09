@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  CUSTOM_THEMES_CHANGED_EVENT,
   getAllThemePresets,
   importThemePreset,
   isCustomThemePreset,
@@ -13,7 +14,6 @@ import {
 import { ThemeEmblem, ViceCityArt } from '../themes/ThemeEmblem';
 import { saveUserSettingsToCloud } from '../lib/supabase';
 import styles from './ThemeSettingsPanel.module.css';
-import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 function downloadThemeTemplate() {
@@ -137,6 +137,12 @@ export function ThemeSettingsPanel() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    const syncCustomThemes = () => setRefresh((value) => value + 1);
+    window.addEventListener(CUSTOM_THEMES_CHANGED_EVENT, syncCustomThemes);
+    return () => window.removeEventListener(CUSTOM_THEMES_CHANGED_EVENT, syncCustomThemes);
+  }, []);
 
   const select = (prefs: Partial<ThemePreferences>) => {
     const next = applyThemePreferences(prefs);

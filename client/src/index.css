@@ -356,6 +356,8 @@ a:focus-visible {
   backdrop-filter: blur(6px);
   align-items: center;
   justify-content: center;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .modal-concord.active {
@@ -371,6 +373,10 @@ a:focus-visible {
   padding: 28px;
   width: 90%;
   max-width: 420px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg);
   color: var(--text-primary);
   font-family: 'Inter', sans-serif;

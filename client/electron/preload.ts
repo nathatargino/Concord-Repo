@@ -1,9 +1,18 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
+export interface UpdateStatusInfo {
+    status: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error' | 'disabled';
+    version?: string;
+    percent?: number;
+    message?: string;
+}
+
 export interface ElectronAPI {
     getAppVersion: () => Promise<string>;
     isWindowsStore?: () => Promise<boolean>;
     checkForUpdates: () => void;
+    getUpdateStatus?: () => Promise<UpdateStatusInfo>;
+    onUpdateStatus?: (callback: (status: UpdateStatusInfo) => void) => () => void;
     installUpdate?: () => void;
     onUpdateDownloaded?: (callback: (version: string) => void) => () => void;
     onUpdateMessage: (callback: (message: string) => void) => () => void;
@@ -107,6 +116,14 @@ const electronBridge: ElectronAPI = {
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
     isWindowsStore: () => ipcRenderer.invoke('is-windows-store'),
     checkForUpdates: () => ipcRenderer.send('check-for-updates'),
+    getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
+    onUpdateStatus: (callback: (status: UpdateStatusInfo) => void) => {
+        const subscription = (_event: any, status: UpdateStatusInfo) => callback(status);
+        ipcRenderer.on('update-status', subscription);
+        return () => {
+            ipcRenderer.removeListener('update-status', subscription);
+        };
+    },
     installUpdate: () => ipcRenderer.send('install-update'),
     onUpdateDownloaded: (callback: (version: string) => void) => {
         const subscription = (_event: any, version: string) => callback(version);

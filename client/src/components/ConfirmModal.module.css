@@ -8,7 +8,8 @@
   z-index: 100000;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  padding: 16px;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
   animation: fadeIn 0.16s ease-out;
 }
 
@@ -37,6 +38,9 @@
   padding: 24px;
   width: 100%;
   max-width: 420px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;

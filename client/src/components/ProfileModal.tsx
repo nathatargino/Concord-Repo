@@ -141,6 +141,19 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
       }
       (window as any).electron.getAppVersion?.().then((v: string) => setAppVersion(v));
       (window as any).electron.isWindowsStore?.().then((isStore: boolean) => setIsWindowsStore(Boolean(isStore)));
+      (window as any).electron.getUpdateStatus?.().then((st: { status?: string; message?: string }) => {
+        if (!st) return;
+        if (st.message) setUpdateMessage(st.message);
+        if (st.status === 'downloaded') {
+          setUpdateDownloaded(true);
+          setUpdateAvailable(false);
+          setIsCheckingUpdates(false);
+        } else if (st.status === 'available' || st.status === 'downloading') {
+          setUpdateAvailable(true);
+          setUpdateDownloaded(false);
+          setIsCheckingUpdates(false);
+        }
+      }).catch(() => {});
       (window as any).electron.getAutoLaunch?.().then((enabled: boolean) => setAutoLaunch(Boolean(enabled))).catch(() => {});
       const unsub = (window as any).electron.onUpdateMessage?.((msg: string) => {
         setUpdateMessage(msg);

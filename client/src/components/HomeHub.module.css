@@ -504,6 +504,8 @@
   align-items: center;
   justify-content: center;
   z-index: 9999;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .modalContent {
@@ -513,6 +515,10 @@
   padding: 24px 26px;
   width: 90%;
   max-width: 430px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg);
 }
 
@@ -1046,7 +1052,8 @@
   align-items: center;
   justify-content: center;
   z-index: 10000;
-  padding: 16px;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .migrationModal {
@@ -1055,10 +1062,14 @@
   border-radius: var(--radius-lg);
   width: 100%;
   max-width: 510px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .migrationHeader {

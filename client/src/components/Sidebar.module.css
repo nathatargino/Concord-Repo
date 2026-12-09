@@ -1047,6 +1047,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .modalContent {
@@ -1056,6 +1058,10 @@
   padding: 22px 24px;
   width: 90%;
   max-width: 440px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
   box-shadow: var(--shadow-lg);
   color: var(--text-primary);
 }

@@ -12,7 +12,7 @@ import { useAudioStore } from './stores/useAudioStore';
 import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored, isSupabaseTableUnavailable, markSupabaseTableUnavailable, isMissingTableError } from './lib/supabase';
 import { initSocialRealtime } from './lib/socialRealtime';
 import { applyThemePreferences } from './utils/theme';
-import { isThemePresetId } from './themes/registry';
+import { CUSTOM_THEMES_KEY, ensureKnownThemePreset, isThemePresetId, mergeStoredCustomThemes } from './themes/registry';
 import type { UserInfo } from './types';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -67,8 +67,11 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const rawMicStreamRef = useRef<MediaStream | null>(null);
 
-  // Tela de loading estilo Discord na primeira vez do dia
+  // Tela de abertura: no Electron exibe sempre ao abrir (verificando atualizações); na Web, uma vez ao dia
   const [showDailyLoading, setShowDailyLoading] = useState(() => {
+    if (typeof window !== 'undefined' && (/electron/i.test(navigator.userAgent) || !!(window as any).electron)) {
+      return true;
+    }
     try {
       const today = new Date().toISOString().split('T')[0];
       const last = localStorage.getItem(LAST_LAUNCH_DAY_KEY);
@@ -428,6 +431,7 @@ export default function App() {
   // ─── DIRECT CHAT ROUTE (/dm/:chatId) ──────────────────────────────
   useEffect(() => {
     if (!dmChatId) return;
+    store.setRoom(null);
     store.setActiveRailContext('home');
     store.setHomeTab('dm');
     if (store.activeDmChat?.id === dmChatId) return;
@@ -599,6 +603,10 @@ export default function App() {
           if (prefs && typeof prefs === 'object') {
             for (const [k, v] of Object.entries(prefs)) {
               if (v && typeof v === 'string') {
+                if (k === CUSTOM_THEMES_KEY) {
+                  mergeStoredCustomThemes(v);
+                  continue;
+                }
                 const current = localStorage.getItem(k);
                 // Hidrata se chave não existir ou se a chave local estiver com array vazio '[]' enquanto prefs tem dados válidos
                 if (!current || (current.trim() === '[]' && v.trim() !== '[]')) {
@@ -609,6 +617,12 @@ export default function App() {
             // Reaplica as duas dimensões do tema (modo + preset) após hidratar as preferências do Electron
             const storedMode = localStorage.getItem('concord_theme');
             const storedPreset = localStorage.getItem('concord_theme_preset');
+            const candidatePreset = isThemePresetId(storedPreset)
+              ? storedPreset
+              : (storedPreset || (typeof prefs.concord_theme_preset === 'string' ? prefs.concord_theme_preset : undefined));
+            if (candidatePreset) {
+              ensureKnownThemePreset(candidatePreset);
+            }
             applyThemePreferences({
               mode: storedMode === 'light' || storedMode === 'dark'
                 ? storedMode

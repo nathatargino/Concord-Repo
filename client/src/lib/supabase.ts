@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { useAppStore } from '../stores/useAppStore';
 import { applyThemePreferences, getStoredThemePreset } from '../utils/theme';
-import { isThemePresetId } from '../themes/registry';
+import { ensureKnownThemePreset, isThemePresetId } from '../themes/registry';
 import {
   broadcastFriendRequest,
   broadcastFriendRequestResponse,
@@ -1258,6 +1258,37 @@ export function getLocalUserSettings(): UserAccountSettings {
   };
 }
 
+/**
+ * Aplica as preferências de tema vindas da nuvem somente quando não houver
+ * alteração local mais recente (evitando sobrescrever um tema recém-instalado).
+ */
+function applyCloudThemeSettingsIfNewer(cloudSettings: UserAccountSettings): { mode: 'dark' | 'light'; preset: string } {
+  if (cloudSettings.themePreset) {
+    ensureKnownThemePreset(cloudSettings.themePreset);
+  }
+  const localRawPreset = typeof window !== 'undefined' ? localStorage.getItem('concord_theme_preset') : null;
+  const localRawMode = typeof window !== 'undefined' ? localStorage.getItem('concord_theme') : null;
+  const localTs = typeof window !== 'undefined' ? Date.parse(localStorage.getItem('concord_settings_updated_at') || '') : NaN;
+  const cloudTs = Date.parse(cloudSettings.updatedAt || '');
+
+  if (localRawPreset && isThemePresetId(localRawPreset) && !Number.isNaN(localTs) && (Number.isNaN(cloudTs) || localTs > cloudTs)) {
+    return applyThemePreferences({
+      mode: localRawMode === 'light' || localRawMode === 'dark' ? localRawMode : 'dark',
+      preset: localRawPreset,
+    });
+  }
+
+  const nextMode = cloudSettings.theme === 'dark' || cloudSettings.theme === 'light' ? cloudSettings.theme : undefined;
+  const nextPreset = isThemePresetId(cloudSettings.themePreset) ? cloudSettings.themePreset : undefined;
+  if (nextMode || nextPreset) {
+    return applyThemePreferences({
+      ...(nextMode ? { mode: nextMode } : {}),
+      ...(nextPreset ? { preset: nextPreset } : {}),
+    });
+  }
+  return applyThemePreferences({});
+}
+
 export async function saveUserSettingsToCloud(settings: Partial<UserAccountSettings>): Promise<void> {
   const current = getLocalUserSettings();
   const merged: UserAccountSettings = {
@@ -1284,6 +1315,11 @@ export async function saveUserSettingsToCloud(settings: Partial<UserAccountSetti
       localStorage.setItem('concord_theme_preset', merged.themePreset);
     } catch {}
   }
+  if (merged.updatedAt) {
+    try {
+      localStorage.setItem('concord_settings_updated_at', merged.updatedAt);
+    } catch {}
+  }
 
   // 2. Persistir localmente no Electron se disponível
   savePrefsToElectron({
@@ -1291,6 +1327,7 @@ export async function saveUserSettingsToCloud(settings: Partial<UserAccountSetti
     concord_system_notifications: String(merged.systemNotifications),
     concord_theme: merged.theme,
     concord_theme_preset: merged.themePreset || 'classic',
+    ...(merged.updatedAt ? { concord_settings_updated_at: merged.updatedAt } : {}),
   }).catch(() => {});
 
   // 3. Persistir na conta Supabase se logado (permanente em qualquer máquina)
@@ -1415,14 +1452,7 @@ export async function syncProfileAfterAuth(user: any): Promise<{ username: strin
       } catch {}
       useAppStore.getState().setSystemNotificationsEnabled(cloudSettings.systemNotifications);
     }
-    if (cloudSettings.theme && (cloudSettings.theme === 'dark' || cloudSettings.theme === 'light')) {
-      applyThemePreferences({
-        mode: cloudSettings.theme,
-        ...(isThemePresetId(cloudSettings.themePreset) ? { preset: cloudSettings.themePreset } : {}),
-      });
-    } else if (isThemePresetId(cloudSettings.themePreset)) {
-      applyThemePreferences({ preset: cloudSettings.themePreset });
-    }
+    applyCloudThemeSettingsIfNewer(cloudSettings);
   }
 
   // Disparar sincronização em nuvem completa multi-dispositivo em segundo plano
@@ -1667,19 +1697,12 @@ export async function syncCloudUserData(userId?: string): Promise<void> {
           localStorage.setItem('concord_system_notifications', String(effectiveSysNotif));
         } catch {}
         useAppStore.getState().setSystemNotificationsEnabled(effectiveSysNotif);
-        if (userSettings.theme && (userSettings.theme === 'dark' || userSettings.theme === 'light')) {
-          applyThemePreferences({
-            mode: userSettings.theme,
-            ...(isThemePresetId(userSettings.themePreset) ? { preset: userSettings.themePreset } : {}),
-          });
-        } else if (isThemePresetId(userSettings.themePreset)) {
-          applyThemePreferences({ preset: userSettings.themePreset });
-        }
+        const appliedTheme = applyCloudThemeSettingsIfNewer(userSettings);
         savePrefsToElectron({
           concord_system_notifications_v2: String(effectiveSysNotif),
           concord_system_notifications: String(effectiveSysNotif),
-          concord_theme: userSettings.theme || 'dark',
-          concord_theme_preset: getStoredThemePreset(),
+          concord_theme: appliedTheme.mode,
+          concord_theme_preset: appliedTheme.preset,
         }).catch(() => {});
       }
     }

@@ -450,7 +450,7 @@ export function ChatPanel({
 
   // ── DM (Direct Message) Mode ──
   // O modo DM é exclusivo da visualização inicial (Home) e nunca deve sobrepor um servidor ou sala
-  const isDmMode = activeRailContext === 'home' && !room?.id && homeTab === 'dm' && Boolean(activeDmChat);
+  const isDmMode = activeRailContext === 'home' && homeTab === 'dm' && Boolean(activeDmChat);
   const [dmMessages, setDmMessages] = useState<DirectMessage[]>([]);
   const [isLoadingMessages, setIsLoadingMessages] = useState<boolean>(false);
   const isPartnerBlocked = useMemo(() => {
