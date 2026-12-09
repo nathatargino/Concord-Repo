@@ -1,6 +1,7 @@
 import type { ThemePreset } from './types';
 import { classicTheme } from './presets/classic';
 import { viceCityTheme } from './presets/viceCity';
+import { findShopThemePresetById } from './shopPresets';
 
 /* ==========================================================================
    REGISTRO CENTRAL DE PRESETS DE TEMA
@@ -23,7 +24,27 @@ export function setPreviewThemePreset(preset: ThemePreset | null): void {
   previewThemePreset = preset;
 }
 
-const CUSTOM_THEMES_KEY = 'concord_custom_themes';
+export const CUSTOM_THEMES_KEY = 'concord_custom_themes';
+export const CUSTOM_THEMES_CHANGED_EVENT = 'concord:custom-themes-changed';
+
+function persistCustomThemes(themes: ThemePreset[]): void {
+  const serialized = JSON.stringify(themes);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(CUSTOM_THEMES_KEY, serialized);
+    }
+  } catch {}
+  try {
+    if (typeof window !== 'undefined' && (window as any).electron?.savePreferences) {
+      (window as any).electron.savePreferences({ [CUSTOM_THEMES_KEY]: serialized });
+    }
+  } catch {}
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(CUSTOM_THEMES_CHANGED_EVENT));
+    }
+  } catch {}
+}
 
 const LEGACY_MODAL_OVERRIDES: Record<string, {
   dark: Record<string, [string, string]>;
@@ -122,9 +143,7 @@ function migrateLegacyCustomThemes(themes: ThemePreset[]): ThemePreset[] {
     };
   });
   if (changed) {
-    try {
-      localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(updated));
-    } catch {}
+    persistCustomThemes(updated);
   }
   return updated;
 }
@@ -198,8 +217,40 @@ export function importThemePreset(input: unknown): ThemePreset {
       light: { ...input.tokens.light, '--bg-image': wallpaperToken },
     } } : {}),
   };
-  localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify([...themes, safe]));
+  persistCustomThemes([...themes, safe]);
   return safe;
+}
+
+export function getCustomThemeIds(): string[] {
+  return readCustomThemes().map((p) => p.id);
+}
+
+export function mergeStoredCustomThemes(serialized: string): void {
+  try {
+    const incoming: unknown = JSON.parse(serialized);
+    if (!Array.isArray(incoming)) return;
+    const validIncoming = incoming.filter(isValidThemePreset);
+    if (validIncoming.length === 0) return;
+    const current = readCustomThemes();
+    const existingIds = new Set(current.map((p) => p.id));
+    const missing = validIncoming.filter((p) => !existingIds.has(p.id));
+    if (missing.length > 0) {
+      persistCustomThemes([...current, ...missing]);
+    }
+  } catch {}
+}
+
+export function ensureKnownThemePreset(id: unknown): boolean {
+  if (typeof id !== 'string' || !id) return false;
+  if (isThemePresetId(id)) return true;
+  const shopPreset = findShopThemePresetById(id);
+  if (!shopPreset) return false;
+  try {
+    importThemePreset(shopPreset);
+    return true;
+  } catch {
+    return isThemePresetId(id);
+  }
 }
 
 export function isThemePresetId(value: unknown): value is string {
@@ -214,7 +265,7 @@ export function removeThemePreset(id: string): boolean {
   const themes = readCustomThemes();
   const remaining = themes.filter((p) => p.id !== id);
   if (remaining.length === themes.length) return false;
-  localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(remaining));
+  persistCustomThemes(remaining);
   return true;
 }
 

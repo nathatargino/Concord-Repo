@@ -424,12 +424,17 @@
   align-items: center;
   justify-content: center;
   z-index: 200000;
-  padding: 16px;
+  padding: calc(var(--titlebar-height, 0px) + 16px) 16px 16px;
+  box-sizing: border-box;
 }
 
 .leaveModalCard {
   width: 92%;
   max-width: 430px;
+  max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  box-sizing: border-box;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);

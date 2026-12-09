@@ -71,6 +71,16 @@
   animation: loadingMove 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+.progressBarDeterminate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: 999px;
+  transition: width 0.22s ease-out;
+}
+
 .statusMessage {
   font-size: 15px;
   font-weight: 600;

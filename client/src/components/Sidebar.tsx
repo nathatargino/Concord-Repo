@@ -762,7 +762,13 @@ export const Sidebar: React.FC<Props> = ({
 
   const isTargetOffline = Boolean(contextMenu?.isOffline || (!targetUserInContextMenu && targetMemberEntry));
   const canModerateTarget = isOwner ? !isTargetOwner : (isSubOwner && !isTargetOwner && !isTargetSubOwner);
-  const isHomeView = activeRailContext === 'home' && (!room?.id || window.location.hash === '#/' || window.location.hash === '');
+  const isHomeView = activeRailContext === 'home' && (
+    !room?.id ||
+    window.location.hash === '#/' ||
+    window.location.hash === '' ||
+    window.location.hash === '#/home' ||
+    window.location.hash.startsWith('#/dm/')
+  );
 
   return (
     <aside className={styles.sidebar}>
@@ -1772,23 +1778,33 @@ export const Sidebar: React.FC<Props> = ({
                 onClick={async () => {
                   const targetUserObj = users.find(u => u.id === contextMenu.targetId);
                   const targetMember = serverMembers.find(m => m.username.toLowerCase() === (targetDisplayName || '').toLowerCase());
-                  const resolvedAvatar = targetUserObj?.avatarUrl || targetMember?.avatarUrl || null;
-                  const targetUid = targetMember?.user_id || contextMenu.targetId;
                   const targetName = targetDisplayName || targetMember?.username || 'Usuário';
+                  const friendMatch = friends.find(f =>
+                    (targetMember?.user_id && (f.friendId === targetMember.user_id || f.userId === targetMember.user_id)) ||
+                    f.friendName?.trim().toLowerCase() === targetName.trim().toLowerCase()
+                  );
+                  const resolvedAvatar = targetUserObj?.avatarUrl || targetMember?.avatarUrl || friendMatch?.friendAvatarUrl || null;
+                  const targetUid =
+                    targetMember?.user_id ||
+                    targetMember?.userId ||
+                    (isUuid(contextMenu.targetId) ? contextMenu.targetId : friendMatch?.friendId) ||
+                    contextMenu.targetId;
 
                   setContextMenu(null);
                   try {
                     const chat = await getOrCreateDirectChatInSupabase(
                       targetUid,
                       targetName,
-                      resolvedAvatar
+                      resolvedAvatar,
+                      friendMatch?.friendTag
                     );
                     if (chat) {
+                      useAppStore.getState().setRoom(null);
                       setActiveDmChat(chat);
                       setHomeTab('dm');
                       setShowVideoPlayer(false);
                       setActiveRailContext('home');
-                      navigate('/home');
+                      navigate('/');
                     } else {
                       toast.error('Não foi possível abrir a mensagem direta.');
                     }

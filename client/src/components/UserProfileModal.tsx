@@ -253,12 +253,13 @@ export const UserProfileModal: React.FC<Props> = ({ user, onClose }) => {
         tagClean || undefined
       );
       if (chat) {
+        useAppStore.getState().setRoom(null);
         setActiveDmChat(chat);
         setHomeTab('dm');
         setShowVideoPlayer(false);
         setActiveRailContext('home');
         onClose();
-        navigate('/home');
+        navigate('/');
       } else {
         toast.error('Não foi possível abrir a mensagem direta.');
       }

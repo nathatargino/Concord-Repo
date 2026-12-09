@@ -1,5 +1,11 @@
 import type { ThemeMode, ThemePreferences, ThemeTokens } from './types';
-import { DEFAULT_THEME_PRESET_ID, getAllThemePresets, getThemePreset, isThemePresetId } from './registry';
+import {
+  CUSTOM_THEMES_CHANGED_EVENT,
+  DEFAULT_THEME_PRESET_ID,
+  getAllThemePresets,
+  getThemePreset,
+  isThemePresetId,
+} from './registry';
 
 /* ==========================================================================
    THEME ENGINE
@@ -109,6 +115,12 @@ export function applyThemePreferences(prefs: Partial<ThemePreferences>, persist 
     if (persist) {
       writeStorage(THEME_MODE_KEY, next.mode);
       writeStorage(THEME_PRESET_KEY, next.preset);
+      if (typeof window !== 'undefined' && (window as any).electron?.savePreferences) {
+        (window as any).electron.savePreferences({
+          [THEME_MODE_KEY]: next.mode,
+          [THEME_PRESET_KEY]: next.preset,
+        });
+      }
     }
     ensurePresetStylesheet();
 
@@ -169,6 +181,9 @@ export function initTheme(): ThemeMode {
       } else if (e.key === THEME_PRESET_KEY && isThemePresetId(e.newValue)) {
         applyThemePreferences({ preset: e.newValue }, false);
       }
+    });
+    window.addEventListener(CUSTOM_THEMES_CHANGED_EVENT, () => {
+      ensurePresetStylesheet();
     });
   }
   return prefs.mode;
