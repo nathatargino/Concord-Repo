@@ -30,6 +30,7 @@ import {
   getOrCreatePersistentId,
   getOrCreateDirectChatInSupabase,
   cleanDisplayName,
+  isSupabaseTableUnavailable,
   type DirectChat,
 } from '../lib/supabase';
 import { isDmMuted, toggleMuteDm, deleteDmConversation } from '../lib/dmHelpers';
@@ -398,8 +399,8 @@ export const Sidebar: React.FC<Props> = ({
         }
       });
 
-      // Se actualServerId é UUID válido, iniciar listener em tempo real para presença/membros
-      if (isUuid(actualServerId) && isMounted) {
+      // Se actualServerId é UUID válido e a tabela existe, iniciar listener em tempo real para presença/membros
+      if (isUuid(actualServerId) && isMounted && !isSupabaseTableUnavailable('server_members')) {
         const topicName = `sidebar_members_${actualServerId}`;
         try {
           // Limpar qualquer canal anterior existente com este tópico para evitar "cannot add callbacks after subscribe()"

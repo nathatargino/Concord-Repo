@@ -299,7 +299,9 @@ export function useAudio() {
       const isLocalMuted = localMutedUsers.includes(userId);
       const targetVol = (callMuted || isLocalMuted) ? 0 : (remoteVol / 100) * (userVol / 100);
 
-      audioEl.srcObject = stream;
+      if (audioEl.srcObject !== stream) {
+        audioEl.srcObject = stream;
+      }
       audioEl.volume = Math.min(1, Math.max(0, targetVol));
       audioEl.muted = (callMuted || isLocalMuted || targetVol === 0);
 
@@ -308,7 +310,11 @@ export function useAudio() {
       }
 
       // Force play so Chromium decodes WebRTC RTP audio frames and outputs through the selected sink
-      audioEl.play().catch((e) => console.warn('[useAudio] Autoplay prevented:', e));
+      audioEl.play().catch((e) => {
+        if (e?.name !== 'AbortError') {
+          console.warn('[useAudio] Autoplay prevented:', e);
+        }
+      });
 
       // Reuse the active context for speaking detection and >100% volume boost
       const activeCtx = audioNodes?.ctx ?? getAudioContext();

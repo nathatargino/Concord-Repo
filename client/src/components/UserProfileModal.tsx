@@ -9,7 +9,13 @@ import {
   fetchFriendsFromSupabase, 
   blockUserInSupabase, 
   unblockUserInSupabase,
-  getOrCreateDirectChatInSupabase
+  getOrCreateDirectChatInSupabase,
+  isSupabaseTableUnavailable,
+  markSupabaseTableUnavailable,
+  isSupabaseColumnUnavailable,
+  markSupabaseColumnUnavailable,
+  isMissingTableError,
+  isMissingColumnError
 } from '../lib/supabase';
 import { useAppStore, type UserProfileData } from '../stores/useAppStore';
 import toast from 'react-hot-toast';
@@ -49,17 +55,26 @@ export const UserProfileModal: React.FC<Props> = ({ user, onClose }) => {
       try {
         // 1. Buscar perfil no Supabase pelo id (usuários autenticados)
         if (user.id && user.id.length >= 8) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('created_at, avatar_url, custom_tag')
-            .eq('id', user.id)
-            .maybeSingle();
+          const res = isSupabaseColumnUnavailable('profiles', 'custom_tag')
+            ? await supabase.from('profiles').select('created_at, avatar_url').eq('id', user.id).maybeSingle()
+            : await supabase.from('profiles').select('created_at, avatar_url, custom_tag').eq('id', user.id).maybeSingle();
+          let profile: any = res.data;
+
+          if (res.error && isMissingColumnError(res.error, 'custom_tag')) {
+            markSupabaseColumnUnavailable('profiles', 'custom_tag');
+            const fb = await supabase
+              .from('profiles')
+              .select('created_at, avatar_url')
+              .eq('id', user.id)
+              .maybeSingle();
+            profile = fb.data;
+          }
 
           if (profile && isMounted) {
-            if (profile.avatar_url) setFetchedAvatar(profile.avatar_url);
-            if (profile.custom_tag) setCustomTag(profile.custom_tag);
-            if (profile.created_at) {
-              const d = new Date(profile.created_at);
+            if ((profile as any).avatar_url) setFetchedAvatar((profile as any).avatar_url);
+            if ((profile as any).custom_tag) setCustomTag((profile as any).custom_tag);
+            if ((profile as any).created_at) {
+              const d = new Date((profile as any).created_at);
               if (!isNaN(d.getTime())) {
                 const formatted = new Intl.DateTimeFormat('pt-BR', {
                   day: 'numeric',
@@ -77,14 +92,16 @@ export const UserProfileModal: React.FC<Props> = ({ user, onClose }) => {
         }
 
         // 2. Fallback: buscar na tabela server_members pelo nome de usuário
-        if (user.name) {
-          const { data: member } = await supabase
+        if (user.name && !isSupabaseTableUnavailable('server_members')) {
+          const { data: member, error: memErr } = await supabase
             .from('server_members')
             .select('joined_at, created_at, avatar_url')
             .ilike('username', user.name.trim())
             .maybeSingle();
 
-          if (member && isMounted) {
+          if (memErr && isMissingTableError(memErr)) {
+            markSupabaseTableUnavailable('server_members');
+          } else if (member && isMounted) {
             if (member.avatar_url && !fetchedAvatar) setFetchedAvatar(member.avatar_url);
             const dateVal = member.joined_at || member.created_at;
             if (dateVal) {

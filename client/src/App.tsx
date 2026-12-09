@@ -9,7 +9,7 @@ import { useYouTube } from './hooks/useYouTube';
 import { useScreenShare } from './hooks/useScreenShare';
 import { useAppStore } from './stores/useAppStore';
 import { useAudioStore } from './stores/useAudioStore';
-import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored } from './lib/supabase';
+import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored, isSupabaseTableUnavailable, markSupabaseTableUnavailable, isMissingTableError } from './lib/supabase';
 import { initSocialRealtime } from './lib/socialRealtime';
 import { applyThemePreferences } from './utils/theme';
 import { isThemePresetId } from './themes/registry';
@@ -528,14 +528,18 @@ export default function App() {
         if (user && isServer) {
           if (dbRoom?.created_by && user.id === dbRoom.created_by) {
             isOwner = true;
-          } else if (dbRoom?.id && isUuid(dbRoom.id)) {
-            const { data: mem } = await supabase
+          } else if (dbRoom?.id && isUuid(dbRoom.id) && !isSupabaseTableUnavailable('server_members')) {
+            const { data: mem, error: memErr } = await supabase
               .from('server_members')
               .select('role')
               .eq('server_id', dbRoom.id)
               .eq('user_id', user.id)
               .maybeSingle();
-            if (mem?.role === 'owner') isOwner = true;
+            if (memErr && isMissingTableError(memErr)) {
+              markSupabaseTableUnavailable('server_members');
+            } else if (mem?.role === 'owner') {
+              isOwner = true;
+            }
           }
         }
 

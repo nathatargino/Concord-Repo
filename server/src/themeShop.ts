@@ -12,6 +12,10 @@ const products: ShopProduct[] = [
   { id: 'cosmos-premium', name: 'Cosmos', description: 'Nebulosa profunda, detalhes ciano e contraste refinado.', price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', filePath: 'cosmos-premium.json' },
   { id: 'oceano-premium', name: 'Oceano', description: 'Azul profundo e turquesa para uma interface serena.', price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', filePath: 'oceano-premium.json' },
   { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 55%,#ff6bb5)', filePath: 'tema-neko-sakura.json' },
+  { id: 'tema-winx', name: 'Winx', description: 'Tema inspirado nas Winx com magenta mágico, roxo translúcido e modais com leitura nítida.', price: 20, free: false, preview: 'linear-gradient(135deg,#12102a,#6d28d9 55%,#ff5cc8)', filePath: 'tema-winx.json' },
+  { id: 'valorant-neon', name: 'Valorant Hush', description: 'Energia neon rosa e violeta sobre a arte oficial futurista de Valorant com vidro fosco.', price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 55%,#ff2e93)', filePath: 'tema-valorant-neon.json' },
+  { id: 'viper-valorant', name: 'Viper Valorant', description: 'Névoa tóxica verde esmeralda, detalhes dourados e vidro escuro fosco inspirado na Viper.', price: 15, free: false, preview: 'linear-gradient(135deg,#07140d,#059669 55%,#34d399)', filePath: 'tema-viper-valorant.json' },
+  { id: 'pantera-negra-neon', name: 'Pantera Negra', description: 'Vibranium roxo neon, grafite escuro de Wakanda e superfícies translúcidas com modais nítidos.', price: 20, free: false, preview: 'linear-gradient(135deg,#0b0718,#6b21a8 55%,#d946ef)', filePath: 'tema-pantera-negra-neon.json' },
 ];
 
 const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';

@@ -196,7 +196,9 @@ export function useWebRTC(emit: EmitFn, attachRemoteStream?: AttachRemoteFn, att
         attachRemoteScreenAudio(screenAudioEl, audioOnlyStream, peerId);
       } else {
         screenAudioEl.play().catch((err) => {
-          console.warn('[WebRTC] Remote screen audio autoplay blocked:', err);
+          if (err?.name !== 'AbortError') {
+            console.warn('[WebRTC] Remote screen audio autoplay blocked:', err);
+          }
         });
       }
 
@@ -391,18 +393,28 @@ export function useWebRTC(emit: EmitFn, attachRemoteStream?: AttachRemoteFn, att
               peerData.audioEl = audioEl;
             }
 
-            const micStream = new MediaStream([track]);
-            audioEl.srcObject = micStream;
+            const existingMicStream = audioEl.srcObject as MediaStream | null;
+            const alreadyAttachedMic =
+              existingMicStream instanceof MediaStream &&
+              existingMicStream.getAudioTracks().some((t) => t.id === track.id);
+            const micStream = alreadyAttachedMic && existingMicStream ? existingMicStream : new MediaStream([track]);
+            if (!alreadyAttachedMic) {
+              audioEl.srcObject = micStream;
+            }
+
             const outputId = useAudioStore.getState().selectedAudioOutputId;
             if (outputId && outputId !== 'default' && typeof (audioEl as any).setSinkId === 'function') {
               (audioEl as any).setSinkId(outputId).catch(() => {});
             }
-            audioEl.play().catch((err) => {
-              console.warn('[WebRTC] Remote mic audio autoplay blocked:', err);
-            });
 
             if (attachRemoteStream) {
               attachRemoteStream(audioEl, micStream, peerId);
+            } else {
+              audioEl.play().catch((err) => {
+                if (err?.name !== 'AbortError') {
+                  console.warn('[WebRTC] Remote mic audio autoplay blocked:', err);
+                }
+              });
             }
           }
         }

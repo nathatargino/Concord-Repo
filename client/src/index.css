@@ -363,7 +363,9 @@ a:focus-visible {
 }
 
 .modal-conteudo {
-  background-color: var(--surface-card);
+  background-color: var(--bg-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: 28px;

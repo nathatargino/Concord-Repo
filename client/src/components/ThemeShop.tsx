@@ -7,6 +7,10 @@ import type { ThemePreset } from '../themes/types';
 import cosmosTheme from '../themes/shopAssets/cosmos.json';
 import oceanoTheme from '../themes/shopAssets/oceano.json';
 import nekoSakuraTheme from '../themes/shopAssets/neko-sakura.json';
+import winxTheme from '../themes/shopAssets/winx.json';
+import valorantNeonTheme from '../themes/shopAssets/valorant-neon.json';
+import viperValorantTheme from '../themes/shopAssets/viper-valorant.json';
+import panteraNegraNeonTheme from '../themes/shopAssets/pantera-negra-neon.json';
 import toast from 'react-hot-toast';
 import styles from './ThemeShop.module.css';
 
@@ -23,7 +27,11 @@ const products: ShopProduct[] = [
   { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 58%,#7347a8)', wallpaper: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1920&q=85', colors: { background: '#f2eafb', surface: 'rgba(249, 244, 255, .52)', elevated: 'rgba(255, 251, 255, .8)', accent: '#8355c7', accentAlt: '#bd6ca9', highlight: '#417eaa', text: '#2d1c3b', muted: '#695876' } },
   { id: cosmosTheme.id, name: cosmosTheme.name, description: cosmosTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', wallpaper: cosmosTheme.backgroundImage, colors: { ...cosmosTheme.preview.dark }, preset: cosmosTheme as ThemePreset },
   { id: oceanoTheme.id, name: oceanoTheme.name, description: oceanoTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', wallpaper: oceanoTheme.backgroundImage, colors: { ...oceanoTheme.preview.dark }, preset: oceanoTheme as ThemePreset },
-  { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/f130c999-b42a-4ea2-a5f2-4c197cb76d1a/diam5zm-7d1bf898-0853-4c20-a54b-1ac916d17b2c.png/v1/fill/w_780,h_785,q_80,strp/_open__kitty_girl_adoptable_by_princessgirlcute_diam5zm-fullview.jpg?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9Nzg1IiwicGF0aCI6IlwvZlwvZjEzMGM5OTktYjQyYS00ZWEyLWE1ZjItNGMxOTdjYjc2ZDFhXC9kaWFtNXptLTdkMWJmODk4LTA4NTMtNGMyMC1hNTRiLTFhYzkxNmQxN2IyYy5wbmciLCJ3aWR0aCI6Ijw9NzgwIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmltYWdlLm9wZXJhdGlvbnMiXX0.rVSWiCWu1AqR_2VRQSyokcOlbghwtCyeAvKCXaMQQpQ", colors: { background: '#1c1226', surface: 'rgba(42, 27, 56, .42)', elevated: 'rgba(62, 39, 82, .34)', accent: '#ff6bb5', accentAlt: '#e879f9', highlight: '#38bdf8', text: '#fdf2f8', muted: '#e5b8d4' } },
+  { id: nekoSakuraTheme.id, name: nekoSakuraTheme.name, description: nekoSakuraTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: nekoSakuraTheme.backgroundImage, colors: { ...nekoSakuraTheme.preview.dark, elevated: 'rgba(46, 28, 64, .84)' }, preset: nekoSakuraTheme as ThemePreset },
+  { id: winxTheme.id, name: winxTheme.name, description: winxTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#12102a,#6d28d9 58%,#ff5cc8)', wallpaper: winxTheme.backgroundImage, colors: { ...winxTheme.preview.dark, elevated: 'rgba(34, 24, 72, .84)' }, preset: winxTheme as ThemePreset },
+  { id: valorantNeonTheme.id, name: valorantNeonTheme.name, description: valorantNeonTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 58%,#ff2e93)', wallpaper: valorantNeonTheme.backgroundImage, colors: { ...valorantNeonTheme.preview.dark, elevated: 'rgba(28, 18, 52, .84)' }, preset: valorantNeonTheme as ThemePreset },
+  { id: viperValorantTheme.id, name: viperValorantTheme.name, description: viperValorantTheme.description, price: 15, free: false, preview: 'linear-gradient(135deg,#07140d,#059669 58%,#34d399)', wallpaper: viperValorantTheme.backgroundImage, colors: { ...viperValorantTheme.preview.dark, elevated: 'rgba(12, 34, 22, .86)' }, preset: viperValorantTheme as ThemePreset },
+  { id: panteraNegraNeonTheme.id, name: panteraNegraNeonTheme.name, description: panteraNegraNeonTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#0b0718,#6b21a8 58%,#d946ef)', wallpaper: panteraNegraNeonTheme.backgroundImage, colors: { ...panteraNegraNeonTheme.preview.dark, elevated: 'rgba(22, 14, 42, .86)' }, preset: panteraNegraNeonTheme as ThemePreset },
 ];
 
 const themeFor = (product: ShopProduct): ThemePreset => {
@@ -178,18 +186,18 @@ export const ThemeShop: React.FC = () => {
           const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
           const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
           if (!response.ok || (!payload.url && !payload.theme)) {
-            if (owned.has(product.id) && response.status >= 500) theme = nekoSakuraTheme as ThemePreset;
+            if (owned.has(product.id) && response.status >= 500) theme = product.preset || (nekoSakuraTheme as ThemePreset);
             else throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
           } else if (payload.theme) theme = payload.theme;
           else {
             const fileResponse = await fetch(payload.url!);
             if (!fileResponse.ok) {
-              if (owned.has(product.id)) theme = nekoSakuraTheme as ThemePreset;
+              if (owned.has(product.id)) theme = product.preset || (nekoSakuraTheme as ThemePreset);
               else throw new Error('Não foi possível baixar o tema.');
             } else theme = await fileResponse.json() as ThemePreset;
           }
         } catch (error) {
-          if (owned.has(product.id)) theme = nekoSakuraTheme as ThemePreset;
+          if (owned.has(product.id)) theme = product.preset || (nekoSakuraTheme as ThemePreset);
           else throw error;
         }
       }

@@ -30,6 +30,8 @@
 
 .modal {
   background: var(--bg-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   padding: 24px;

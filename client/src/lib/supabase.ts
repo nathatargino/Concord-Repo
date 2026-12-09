@@ -154,6 +154,157 @@ if (typeof window !== 'undefined') {
 export const isUuid = (val?: string | null): boolean =>
   Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val.trim()));
 
+// Cache de tabelas e colunas ausentes no schema remoto (evita floods 404/400 em polling)
+const SCHEMA_CACHE_TTL_MS = 5 * 60 * 1000;
+const unavailableTables = new Map<string, number>();
+const unavailableColumns = new Map<string, number>();
+
+export function isSupabaseTableUnavailable(table: string): boolean {
+  const ts = unavailableTables.get(table);
+  if (!ts) return false;
+  if (Date.now() - ts > SCHEMA_CACHE_TTL_MS) {
+    unavailableTables.delete(table);
+    return false;
+  }
+  return true;
+}
+
+export function markSupabaseTableUnavailable(table: string): void {
+  unavailableTables.set(table, Date.now());
+}
+
+export function isSupabaseColumnUnavailable(table: string, column: string): boolean {
+  const key = `${table}.${column}`;
+  const ts = unavailableColumns.get(key);
+  if (!ts) return false;
+  if (Date.now() - ts > SCHEMA_CACHE_TTL_MS) {
+    unavailableColumns.delete(key);
+    return false;
+  }
+  return true;
+}
+
+export function markSupabaseColumnUnavailable(table: string, column: string): void {
+  unavailableColumns.set(`${table}.${column}`, Date.now());
+}
+
+export function isMissingTableError(error: any): boolean {
+  if (!error) return false;
+  const msg = String(error.message || '').toLowerCase();
+  const status = error.status ?? error.statusCode;
+  return (
+    error.code === 'PGRST205' ||
+    error.code === '42P01' ||
+    status === 404 ||
+    msg.includes('could not find the table') ||
+    (msg.includes('relation') && msg.includes('does not exist'))
+  );
+}
+
+export function isMissingColumnError(error: any, columnName?: string): boolean {
+  if (!error) return false;
+  const msg = String(error.message || '').toLowerCase();
+  const isColErr =
+    error.code === 'PGRST204' ||
+    error.code === '42703' ||
+    msg.includes('schema cache') ||
+    msg.includes('column');
+  if (!isColErr) return false;
+  return columnName ? msg.includes(columnName.toLowerCase()) : true;
+}
+
+function detectAndMarkMissingColumns(table: string, error: any, candidates: string[]): boolean {
+  if (!isMissingColumnError(error)) return false;
+  const msg = String(error?.message || '').toLowerCase();
+  let matched = false;
+  for (const col of candidates) {
+    if (msg.includes(col.toLowerCase())) {
+      markSupabaseColumnUnavailable(table, col);
+      matched = true;
+    }
+  }
+  if (!matched) {
+    // Caso a mensagem não especifique qual coluna opcional falhou, marca todas as candidatas opcionais
+    for (const col of candidates) {
+      markSupabaseColumnUnavailable(table, col);
+    }
+  }
+  return true;
+}
+
+/**
+ * Executa select compatível em `public.profiles` com fallback caso colunas opcionais
+ * (display_name, custom_tag, settings) ainda não existam no banco remoto.
+ */
+async function selectProfileCompat(
+  userId: string,
+  optionalCols: Array<'display_name' | 'custom_tag' | 'settings'>
+): Promise<any | null> {
+  const activeOptional = optionalCols.filter((c) => !isSupabaseColumnUnavailable('profiles', c));
+  const selectList = ['id', 'username', 'avatar_url', ...activeOptional].join(', ');
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(selectList)
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (!error) return data;
+  if (isMissingColumnError(error)) {
+    detectAndMarkMissingColumns('profiles', error, optionalCols);
+    const { data: fbData } = await supabase
+      .from('profiles')
+      .select('id, username, avatar_url')
+      .eq('id', userId)
+      .maybeSingle();
+    return fbData || null;
+  }
+  return null;
+}
+
+/**
+ * Executa upsert compatível em `public.profiles` omitindo colunas ainda não migradas.
+ */
+async function upsertProfileCompat(payload: {
+  id: string;
+  username: string;
+  avatar_url: string | null;
+  display_name?: string | null;
+  custom_tag?: string | null;
+  email?: string | null;
+  updated_at?: string;
+}): Promise<{ error: any }> {
+  const optionalCols = ['display_name', 'custom_tag', 'email'] as const;
+  const fullPayload: Record<string, any> = {
+    id: payload.id,
+    username: payload.username,
+    avatar_url: payload.avatar_url,
+    updated_at: payload.updated_at || new Date().toISOString(),
+  };
+  if (payload.display_name !== undefined && !isSupabaseColumnUnavailable('profiles', 'display_name')) {
+    fullPayload.display_name = payload.display_name;
+  }
+  if (payload.custom_tag !== undefined && !isSupabaseColumnUnavailable('profiles', 'custom_tag')) {
+    fullPayload.custom_tag = payload.custom_tag;
+  }
+  if (payload.email !== undefined && !isSupabaseColumnUnavailable('profiles', 'email')) {
+    fullPayload.email = payload.email;
+  }
+
+  let { error } = await supabase.from('profiles').upsert(fullPayload);
+  if (error && isMissingColumnError(error)) {
+    detectAndMarkMissingColumns('profiles', error, [...optionalCols]);
+    const basePayload = {
+      id: payload.id,
+      username: payload.username,
+      avatar_url: payload.avatar_url,
+      updated_at: payload.updated_at || new Date().toISOString(),
+    };
+    const res2 = await supabase.from('profiles').upsert(basePayload);
+    error = res2.error;
+  }
+  return { error };
+}
+
 const DOMAIN_LIKE_NAME_REGEX = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|co|io|net|org|app|dev|br|ai|me|in)$/i;
 
 /**
@@ -607,16 +758,21 @@ export async function joinServerInSupabase(serverId: string): Promise<boolean> {
       }
     }
 
-    if (isUuid(resolvedServerId)) {
-      const { data: existing } = await supabase
+    if (isUuid(resolvedServerId) && !isSupabaseTableUnavailable('server_members')) {
+      const { data: existing, error: selErr } = await supabase
         .from('server_members')
         .select('id')
         .eq('server_id', resolvedServerId)
         .eq('user_id', user.id)
         .maybeSingle();
 
-      if (!existing) {
-        await supabase
+      if (selErr && isMissingTableError(selErr)) {
+        markSupabaseTableUnavailable('server_members');
+        return true;
+      }
+
+      if (!existing && !selErr) {
+        const { error: insErr } = await supabase
           .from('server_members')
           .insert({
             server_id: resolvedServerId,
@@ -624,6 +780,9 @@ export async function joinServerInSupabase(serverId: string): Promise<boolean> {
             username,
             role: 'member',
           });
+        if (insErr && isMissingTableError(insErr)) {
+          markSupabaseTableUnavailable('server_members');
+        }
       }
     }
     return true;
@@ -674,7 +833,7 @@ export async function updateServerNameInSupabase(serverId: string, newName: stri
 export async function updateServerLogoInSupabase(serverId: string, iconUrl: string): Promise<boolean> {
   saveMyServer({ id: serverId, icon_url: iconUrl });
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('friendships')) {
     return true;
   }
 
@@ -948,9 +1107,9 @@ export function saveRecentRoom(room: { id: string; code: string; name?: string; 
     localStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify(list.slice(0, 30)));
 
     // Sincronizar na nuvem se autenticado para múltiplos dispositivos
-    if (supabaseUrl && supabaseAnonKey) {
+    if (supabaseUrl && supabaseAnonKey && !isSupabaseTableUnavailable('user_recent_rooms')) {
       supabase.auth.getUser().then(async ({ data: { user } }) => {
-        if (!user) return;
+        if (!user || isSupabaseTableUnavailable('user_recent_rooms')) return;
         let canonicalId = room.id;
         if (!isUuid(canonicalId)) {
           const found = await findRoomInSupabase(room.code || room.id);
@@ -959,7 +1118,7 @@ export function saveRecentRoom(room: { id: string; code: string; name?: string; 
           }
         }
         if (isUuid(canonicalId)) {
-          await supabase.from('user_recent_rooms').upsert({
+          const { error } = await supabase.from('user_recent_rooms').upsert({
             user_id: user.id,
             room_id: canonicalId,
             code: room.code.toUpperCase(),
@@ -967,6 +1126,9 @@ export function saveRecentRoom(room: { id: string; code: string; name?: string; 
             expires_at: new Date(expiresAt).toISOString(),
             last_accessed_at: new Date().toISOString(),
           }, { onConflict: 'user_id,room_id' });
+          if (error && isMissingTableError(error)) {
+            markSupabaseTableUnavailable('user_recent_rooms');
+          }
         }
       }).catch(() => {});
     }
@@ -993,7 +1155,7 @@ export function getRecentRooms(): SavedRoom[] {
 
 export async function syncCloudRecentRooms(): Promise<SavedRoom[]> {
   const localRooms = getRecentRooms();
-  if (!supabaseUrl || !supabaseAnonKey) return localRooms;
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('user_recent_rooms')) return localRooms;
 
   try {
     const { data: { user } } = await supabase.auth.getUser();
@@ -1007,7 +1169,11 @@ export async function syncCloudRecentRooms(): Promise<SavedRoom[]> {
       .gt('expires_at', nowIso)
       .order('last_accessed_at', { ascending: false });
 
-    if (error || !cloudRooms) return localRooms;
+    if (error) {
+      if (isMissingTableError(error)) markSupabaseTableUnavailable('user_recent_rooms');
+      return localRooms;
+    }
+    if (!cloudRooms) return localRooms;
 
     let merged = [...localRooms];
     cloudRooms.forEach((cr: any) => {
@@ -1041,12 +1207,14 @@ export function removeRecentRoom(idOrCode: string): void {
     const filtered = list.filter(r => r.id !== idOrCode && r.code.toUpperCase() !== idOrCode.toUpperCase());
     localStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify(filtered));
 
-    if (supabaseUrl && supabaseAnonKey) {
+    if (supabaseUrl && supabaseAnonKey && !isSupabaseTableUnavailable('user_recent_rooms')) {
       supabase.auth.getUser().then(({ data: { user } }) => {
         if (user) {
           Promise.resolve(
             supabase.from('user_recent_rooms').delete().match({ user_id: user.id, room_id: idOrCode })
-          ).catch(() => {});
+          ).then(({ error }: any) => {
+            if (error && isMissingTableError(error)) markSupabaseTableUnavailable('user_recent_rooms');
+          }).catch(() => {});
         }
       }).catch(() => {});
     }
@@ -1137,14 +1305,19 @@ export async function saveUserSettingsToCloud(settings: Partial<UserAccountSetti
           },
         });
 
-        // 3.2. Salvar em public.profiles
-        await supabase
-          .from('profiles')
-          .update({
-            settings: merged,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', user.id);
+        // 3.2. Salvar em public.profiles (somente se coluna settings existir no schema)
+        if (!isSupabaseColumnUnavailable('profiles', 'settings')) {
+          const { error: settingsErr } = await supabase
+            .from('profiles')
+            .update({
+              settings: merged,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', user.id);
+          if (settingsErr && isMissingColumnError(settingsErr)) {
+            detectAndMarkMissingColumns('profiles', settingsErr, ['settings']);
+          }
+        }
       }
     } catch (err) {
       console.warn('[UserSettings] Erro ao sincronizar configurações na nuvem:', err);
@@ -1167,14 +1340,9 @@ export async function syncProfileAfterAuth(user: any): Promise<{ username: strin
   const localSavedName = (sanitizeDisplayName(useAppStore.getState().myName || localStorage.getItem('concord_username') || localStorage.getItem('concord_username_v1') || '') || '');
   const localSavedAvatar = (useAppStore.getState().myAvatarUrl || localStorage.getItem('concord_avatar_url') || '').trim();
 
-  let existingProfile: { username?: string | null; avatar_url?: string | null; settings?: any } | null = null;
+  let existingProfile: { username?: string | null; avatar_url?: string | null; settings?: any; custom_tag?: string | null } | null = null;
   try {
-    const { data } = await supabase
-      .from('profiles')
-      .select('username, avatar_url, settings')
-      .eq('id', user.id)
-      .maybeSingle();
-    existingProfile = data;
+    existingProfile = await selectProfileCompat(user.id, ['custom_tag', 'settings']);
   } catch (err) {
     console.warn('[Supabase] Erro ao buscar perfil existente:', err);
   }
@@ -1204,7 +1372,7 @@ export async function syncProfileAfterAuth(user: any): Promise<{ username: strin
   localStorage.setItem('concord_user_tag', customTag);
 
   try {
-    await supabase.from('profiles').upsert({
+    await upsertProfileCompat({
       id: user.id,
       username: finalName,
       display_name: finalName,
@@ -1323,7 +1491,7 @@ export async function updateUserProfileInSupabase(updates: {
           authUserId = user.id;
 
           // 4.1. Upsert em public.profiles
-          const { error: profErr } = await supabase.from('profiles').upsert({
+          const { error: profErr } = await upsertProfileCompat({
             id: user.id,
             username: myName,
             display_name: updates.displayName || myName,
@@ -1463,8 +1631,9 @@ export async function syncCloudUserData(userId?: string): Promise<void> {
     if (!uid) return;
 
     // 1. Sincronizar dados de perfil na nuvem
+    let prof: any = null;
     if (supabaseUrl && supabaseAnonKey) {
-      const { data: prof } = await supabase.from('profiles').select('username, display_name, avatar_url, custom_tag, settings').eq('id', uid).maybeSingle();
+      prof = await selectProfileCompat(uid, ['display_name', 'custom_tag', 'settings']);
       if (prof) {
         if (prof.username) {
           useAppStore.getState().setMyName(prof.username);
@@ -1548,7 +1717,7 @@ export async function fetchFriendsFromSupabase(): Promise<Friend[]> {
     if (raw) result = JSON.parse(raw);
   } catch {}
 
-  if (supabaseUrl && supabaseAnonKey) {
+  if (supabaseUrl && supabaseAnonKey && !isSupabaseTableUnavailable('friendships')) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
@@ -1557,7 +1726,9 @@ export async function fetchFriendsFromSupabase(): Promise<Friend[]> {
           .select('id, user_id, friend_id, status, requester_id, created_at')
           .or(`user_id.eq.${user.id},friend_id.eq.${user.id}`);
 
-        if (!error && data && data.length > 0) {
+        if (error && isMissingTableError(error)) {
+          markSupabaseTableUnavailable('friendships');
+        } else if (!error && data && data.length > 0) {
           const targetUserIds = Array.from(new Set(
             data.map((f: any) => (f.user_id === user.id ? f.friend_id : f.user_id)).filter(Boolean)
           ));
@@ -1755,16 +1926,19 @@ export async function sendFriendRequestToSupabase(identifier: string, targetUser
   broadcastFriendRequest(frPayload);
 
   // Tentativa de persistência na nuvem (se as tabelas existirem)
-  if (supabaseUrl && supabaseAnonKey && matchedUser) {
+  if (supabaseUrl && supabaseAnonKey && matchedUser && !isSupabaseTableUnavailable('friendships')) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        await supabase.from('friendships').insert({
+        const { error } = await supabase.from('friendships').insert({
           user_id: user.id,
           friend_id: matchedUser.id,
           requester_id: user.id,
           status: 'pending',
         });
+        if (error && isMissingTableError(error)) {
+          markSupabaseTableUnavailable('friendships');
+        }
       }
     } catch {}
   }
@@ -1803,21 +1977,22 @@ export async function cancelFriendRequestInSupabase(friendshipIdOrTargetId: stri
     }
     broadcastFriendRequestCancelled(cancelPayload);
 
-    if (!supabaseUrl || !supabaseAnonKey) return true;
+    if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('friendships')) return true;
 
     // 4. Deletar no Supabase se logado
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      if (isUuid(friendshipIdOrTargetId)) {
-        await supabase
-          .from('friendships')
-          .delete()
-          .or(`id.eq.${friendshipIdOrTargetId},and(user_id.eq.${user.id},friend_id.eq.${friendshipIdOrTargetId}),and(user_id.eq.${friendshipIdOrTargetId},friend_id.eq.${user.id})`);
-      } else {
-        await supabase
-          .from('friendships')
-          .delete()
-          .eq('id', friendshipIdOrTargetId);
+      const { error } = isUuid(friendshipIdOrTargetId)
+        ? await supabase
+            .from('friendships')
+            .delete()
+            .or(`id.eq.${friendshipIdOrTargetId},and(user_id.eq.${user.id},friend_id.eq.${friendshipIdOrTargetId}),and(user_id.eq.${friendshipIdOrTargetId},friend_id.eq.${user.id})`)
+        : await supabase
+            .from('friendships')
+            .delete()
+            .eq('id', friendshipIdOrTargetId);
+      if (error && isMissingTableError(error)) {
+        markSupabaseTableUnavailable('friendships');
       }
     }
     return true;
@@ -1871,7 +2046,7 @@ export async function respondFriendRequestInSupabase(friendshipId: string, accep
   } catch {}
   window.dispatchEvent(new CustomEvent('concord:friends-updated'));
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('friendships')) {
     return true;
   }
 
@@ -1932,7 +2107,7 @@ export async function removeFriendFromSupabase(friendshipId: string): Promise<bo
   } catch {}
   window.dispatchEvent(new CustomEvent('concord:friends-updated'));
 
-  if (!supabaseUrl || !supabaseAnonKey || !isUuid(friendshipId)) {
+  if (!supabaseUrl || !supabaseAnonKey || !isUuid(friendshipId) || isSupabaseTableUnavailable('friendships')) {
     return true;
   }
 
@@ -1941,6 +2116,10 @@ export async function removeFriendFromSupabase(friendshipId: string): Promise<bo
       .from('friendships')
       .delete()
       .eq('id', friendshipId);
+    if (error && isMissingTableError(error)) {
+      markSupabaseTableUnavailable('friendships');
+      return true;
+    }
     return !error;
   } catch {
     return true;
@@ -1971,19 +2150,22 @@ export async function blockUserInSupabase(targetUserId: string, targetName?: str
     localStorage.setItem('concord_mock_friends', JSON.stringify(list));
   } catch {}
 
-  if (!supabaseUrl || !supabaseAnonKey) return true;
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('friendships')) return true;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return true;
 
     if (isUuid(targetUserId)) {
-      await supabase.from('friendships').upsert({
+      const { error } = await supabase.from('friendships').upsert({
         user_id: user.id,
         friend_id: targetUserId,
         requester_id: user.id,
         status: 'blocked',
         updated_at: new Date().toISOString(),
       });
+      if (error && isMissingTableError(error)) {
+        markSupabaseTableUnavailable('friendships');
+      }
     }
     return true;
   } catch {
@@ -2001,13 +2183,16 @@ export async function unblockUserInSupabase(targetIdOrFriendshipId: string): Pro
     }
   } catch {}
 
-  if (!supabaseUrl || !supabaseAnonKey) return true;
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('friendships')) return true;
   try {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return true;
 
     if (isUuid(targetIdOrFriendshipId)) {
-      await supabase.from('friendships').delete().or(`id.eq.${targetIdOrFriendshipId},friend_id.eq.${targetIdOrFriendshipId}`);
+      const { error } = await supabase.from('friendships').delete().or(`id.eq.${targetIdOrFriendshipId},friend_id.eq.${targetIdOrFriendshipId}`);
+      if (error && isMissingTableError(error)) {
+        markSupabaseTableUnavailable('friendships');
+      }
     }
     return true;
   } catch {
@@ -2024,7 +2209,7 @@ export async function fetchDirectChatsFromSupabase(): Promise<DirectChat[]> {
     if (raw) localChats = JSON.parse(raw);
   } catch {}
 
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('direct_chats')) {
     return localChats;
   }
 
@@ -2040,7 +2225,11 @@ export async function fetchDirectChatsFromSupabase(): Promise<DirectChat[]> {
       .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
       .order('updated_at', { ascending: false });
 
-    if (error || !data) {
+    if (error) {
+      if (isMissingTableError(error)) markSupabaseTableUnavailable('direct_chats');
+      return localChats;
+    }
+    if (!data) {
       return localChats;
     }
 
@@ -2138,7 +2327,7 @@ export async function getOrCreateDirectChatInSupabase(
     } catch {}
   };
 
-  if (!supabaseUrl || !supabaseAnonKey || !isUuid(targetUserId)) {
+  if (!supabaseUrl || !supabaseAnonKey || !isUuid(targetUserId) || isSupabaseTableUnavailable('direct_chats')) {
     saveLocalChat(fallbackChat);
     return fallbackChat;
   }
@@ -2150,12 +2339,18 @@ export async function getOrCreateDirectChatInSupabase(
       return fallbackChat;
     }
 
-    const { data: existingRows } = await supabase
+    const { data: existingRows, error: existingErr } = await supabase
       .from('direct_chats')
       .select('id, user1_id, user2_id, updated_at')
       .or(`and(user1_id.eq.${user.id},user2_id.eq.${targetUserId}),and(user1_id.eq.${targetUserId},user2_id.eq.${user.id})`)
       .order('updated_at', { ascending: false })
       .limit(1);
+
+    if (existingErr && isMissingTableError(existingErr)) {
+      markSupabaseTableUnavailable('direct_chats');
+      saveLocalChat(fallbackChat);
+      return fallbackChat;
+    }
 
     let chatId = existingRows && existingRows.length > 0 ? existingRows[0].id : undefined;
     if (!chatId) {
@@ -2254,7 +2449,7 @@ export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<D
 
   localList.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
-  if (!supabaseUrl || !supabaseAnonKey || !isUuid(chatId)) {
+  if (!supabaseUrl || !supabaseAnonKey || !isUuid(chatId) || isSupabaseTableUnavailable('direct_messages')) {
     return localList;
   }
 
@@ -2266,7 +2461,11 @@ export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<D
       .order('created_at', { ascending: true })
       .limit(100);
 
-    if (error || !data) return localList;
+    if (error) {
+      if (isMissingTableError(error)) markSupabaseTableUnavailable('direct_messages');
+      return localList;
+    }
+    if (!data) return localList;
 
     const cloudList: DirectMessage[] = data.map((m: any) => ({
       id: m.id,
@@ -2427,7 +2626,7 @@ export async function sendDirectMessageToSupabase(
   broadcastDirectMessage(dmPayload);
 
   // 3. Persistir no Supabase se possível
-  if (supabaseUrl && supabaseAnonKey && isUuid(chatId)) {
+  if (supabaseUrl && supabaseAnonKey && isUuid(chatId) && !isSupabaseTableUnavailable('direct_messages')) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
@@ -2444,9 +2643,12 @@ export async function sendDirectMessageToSupabase(
         if (isUuid(localMsg.id)) {
           insertPayload.id = localMsg.id;
         }
-        await supabase
+        const { error } = await supabase
           .from('direct_messages')
           .insert(insertPayload);
+        if (error && isMissingTableError(error)) {
+          markSupabaseTableUnavailable('direct_messages');
+        }
       }
     } catch (err) {
       console.warn('[Supabase] Erro ao persistir mensagem direta na nuvem:', err);
@@ -2500,42 +2702,47 @@ export async function getMyServers(): Promise<SavedServer[]> {
 
           let remoteMembers: any[] = [];
 
-          // 1. Buscar servidores onde o usuário é membro por user_id
-          const { data: memByUid } = await supabase
-            .from('server_members')
-            .select('server_id, role, username')
-            .eq('user_id', user.id);
-          if (memByUid) remoteMembers.push(...memByUid);
+          if (!isSupabaseTableUnavailable('server_members')) {
+            // 1. Buscar servidores onde o usuário é membro por user_id
+            const { data: memByUid, error: memUidErr } = await supabase
+              .from('server_members')
+              .select('server_id, role, username')
+              .eq('user_id', user.id);
+            if (memUidErr && isMissingTableError(memUidErr)) {
+              markSupabaseTableUnavailable('server_members');
+            } else {
+              if (memByUid) remoteMembers.push(...memByUid);
 
-          // 1b. Buscar também por todos os nomes possíveis
-          for (const name of possibleNames) {
-            if (name && name.length >= 2) {
-              const { data: memByName } = await supabase
-                .from('server_members')
-                .select('server_id, role, username')
-                .ilike('username', name);
-              if (memByName) remoteMembers.push(...memByName);
+              // 1b. Buscar também por todos os nomes possíveis
+              for (const name of possibleNames) {
+                if (name && name.length >= 2) {
+                  const { data: memByName, error: memNameErr } = await supabase
+                    .from('server_members')
+                    .select('server_id, role, username')
+                    .ilike('username', name);
+                  if (memNameErr && isMissingTableError(memNameErr)) {
+                    markSupabaseTableUnavailable('server_members');
+                    break;
+                  }
+                  if (memByName) remoteMembers.push(...memByName);
+                }
+              }
             }
           }
 
-          // 1c. Compatibilidade com tabela/relação user_servers se existir
-          try {
-            const { data: usData } = await supabase
-              .from('user_servers')
-              .select('server_id, role')
-              .eq('user_id', user.id);
-            if (usData) remoteMembers.push(...usData);
-          } catch {}
-
           // 2. Buscar servidores onde o usuário é o criador
           let createdRooms: any[] = [];
-          const { data: cr1 } = await supabase
-            .from('rooms')
-            .select('id, code, name, icon_url, created_by, is_server')
-            .eq('created_by', user.id);
+          if (!isSupabaseColumnUnavailable('rooms', 'created_by')) {
+            const { data: cr1, error: crErr } = await supabase
+              .from('rooms')
+              .select('*')
+              .eq('created_by', user.id);
 
-          if (cr1) {
-            createdRooms = cr1.filter((r: any) => r.is_server === true || (r.code && r.code.toUpperCase().startsWith('SRV-')));
+            if (crErr && isMissingColumnError(crErr)) {
+              detectAndMarkMissingColumns('rooms', crErr, ['created_by', 'icon_url', 'is_server']);
+            } else if (cr1) {
+              createdRooms = cr1.filter((r: any) => r.is_server === true || (r.code && r.code.toUpperCase().startsWith('SRV-')));
+            }
           }
 
           // 3. Ler servidores salvos localmente e no Electron para unificação
@@ -2572,7 +2779,7 @@ export async function getMyServers(): Promise<SavedServer[]> {
           if (validUuids.length > 0) {
             const { data: uuidRooms, error: uErr } = await supabase
               .from('rooms')
-              .select('id, code, name, icon_url, created_by, is_server')
+              .select('*')
               .in('id', validUuids);
             if (uuidRooms && !uErr) fetchedRooms.push(...uuidRooms);
           }
@@ -2580,7 +2787,7 @@ export async function getMyServers(): Promise<SavedServer[]> {
           if (codeCandidates.length > 0) {
             const { data: codeRooms, error: cErr } = await supabase
               .from('rooms')
-              .select('id, code, name, icon_url, created_by, is_server')
+              .select('*')
               .in('code', codeCandidates);
             if (codeRooms && !cErr) fetchedRooms.push(...codeRooms);
           }
@@ -2748,7 +2955,7 @@ export function removeMyServer(serverId: string): void {
 // ==========================================
 
 export async function fetchServerChannels(serverId: string): Promise<DbChannel[]> {
-  if (!supabaseUrl || !supabaseAnonKey || !serverId) {
+  if (!supabaseUrl || !supabaseAnonKey || !serverId || isSupabaseTableUnavailable('server_channels')) {
     return [{ id: 'ch-geral', server_id: serverId, name: 'Geral', created_at: new Date().toISOString() }];
   }
 
@@ -2769,7 +2976,11 @@ export async function fetchServerChannels(serverId: string): Promise<DbChannel[]
       .eq('server_id', actualServerId)
       .order('created_at', { ascending: true });
 
-    if (error || !data || data.length === 0) {
+    if (error) {
+      if (isMissingTableError(error)) markSupabaseTableUnavailable('server_channels');
+      return [{ id: 'ch-geral', server_id: serverId, name: 'Geral', created_at: new Date().toISOString() }];
+    }
+    if (!data || data.length === 0) {
       return [{ id: 'ch-geral', server_id: serverId, name: 'Geral', created_at: new Date().toISOString() }];
     }
 
@@ -2984,7 +3195,7 @@ export async function registerServerMember(
     avatar_url: localAvatar,
   });
 
-  if (!supabaseUrl || !supabaseAnonKey) return;
+  if (!supabaseUrl || !supabaseAnonKey || isSupabaseTableUnavailable('server_members')) return;
 
   try {
     let actualServerId = serverId;
@@ -3020,7 +3231,7 @@ export async function registerServerMember(
     }
 
     if (uid) {
-      await supabase
+      const { error: upErr } = await supabase
         .from('server_members')
         .upsert({
           server_id: actualServerId,
@@ -3029,17 +3240,25 @@ export async function registerServerMember(
           role,
           joined_at: new Date().toISOString(),
         }, { onConflict: 'server_id,user_id' });
+      if (upErr && isMissingTableError(upErr)) {
+        markSupabaseTableUnavailable('server_members');
+      }
     } else {
       // Para visitante/anônimo sem id de perfil
-      const { data: existing } = await supabase
+      const { data: existing, error: selErr } = await supabase
         .from('server_members')
         .select('id')
         .eq('server_id', actualServerId)
         .ilike('username', username)
         .maybeSingle();
 
+      if (selErr && isMissingTableError(selErr)) {
+        markSupabaseTableUnavailable('server_members');
+        return;
+      }
+
       if (!existing) {
-        await supabase
+        const { error: insErr } = await supabase
           .from('server_members')
           .insert({
             server_id: actualServerId,
@@ -3047,6 +3266,9 @@ export async function registerServerMember(
             role,
             joined_at: new Date().toISOString(),
           });
+        if (insErr && isMissingTableError(insErr)) {
+          markSupabaseTableUnavailable('server_members');
+        }
       }
     }
   } catch {
@@ -3123,22 +3345,19 @@ export async function leaveServerFromSupabase(
       } catch {}
     }
 
-    // 3. Deletar registro do membro em server_members e user_servers por user_id
-    if (uid) {
+    // 3. Deletar registro do membro em server_members por user_id
+    if (uid && !isSupabaseTableUnavailable('server_members')) {
       for (const sId of targetServerIds) {
         try {
-          await supabase
+          const { error: delErr } = await supabase
             .from('server_members')
             .delete()
             .eq('server_id', sId)
             .eq('user_id', uid);
-        } catch {}
-        try {
-          await supabase
-            .from('user_servers')
-            .delete()
-            .eq('server_id', sId)
-            .eq('user_id', uid);
+          if (delErr && isMissingTableError(delErr)) {
+            markSupabaseTableUnavailable('server_members');
+            break;
+          }
         } catch {}
       }
     }
@@ -3215,43 +3434,49 @@ export async function fetchServerMembers(serverId: string, serverCode?: string):
     }
 
     let remoteMembers: DbMember[] = [];
-    const { data, error } = await supabase
-      .from('server_members')
-      .select('*, profiles(avatar_url)')
-      .eq('server_id', actualServerId)
-      .order('joined_at', { ascending: true });
-
-    if (!error && data && data.length > 0) {
-      remoteMembers = data.map((m: any) => ({
-        ...m,
-        avatar_url: m.profiles?.avatar_url || m.avatar_url || null,
-      })) as DbMember[];
-    } else {
-      // Fallback resiliente: busca membros sem join relacional caso o foreign key profiles não esteja configurado
-      const { data: fallbackData } = await supabase
+    if (!isSupabaseTableUnavailable('server_members')) {
+      const { data, error } = await supabase
         .from('server_members')
-        .select('*')
+        .select('*, profiles(avatar_url)')
         .eq('server_id', actualServerId)
         .order('joined_at', { ascending: true });
 
-      if (fallbackData && fallbackData.length > 0) {
-        const uids = fallbackData.map((m: any) => m.user_id).filter(Boolean);
-        const profMap = new Map<string, string>();
-        if (uids.length > 0) {
-          try {
-            const { data: profs } = await supabase
-              .from('profiles')
-              .select('id, avatar_url')
-              .in('id', uids);
-            (profs || []).forEach((p: any) => {
-              if (p.avatar_url) profMap.set(p.id, p.avatar_url);
-            });
-          } catch {}
-        }
-        remoteMembers = fallbackData.map((m: any) => ({
+      if (error && isMissingTableError(error)) {
+        markSupabaseTableUnavailable('server_members');
+      } else if (!error && data && data.length > 0) {
+        remoteMembers = data.map((m: any) => ({
           ...m,
-          avatar_url: (m.user_id && profMap.get(m.user_id)) || m.avatar_url || null,
+          avatar_url: m.profiles?.avatar_url || m.avatar_url || null,
         })) as DbMember[];
+      } else {
+        // Fallback resiliente: busca membros sem join relacional caso o foreign key profiles não esteja configurado
+        const { data: fallbackData, error: fbErr } = await supabase
+          .from('server_members')
+          .select('*')
+          .eq('server_id', actualServerId)
+          .order('joined_at', { ascending: true });
+
+        if (fbErr && isMissingTableError(fbErr)) {
+          markSupabaseTableUnavailable('server_members');
+        } else if (fallbackData && fallbackData.length > 0) {
+          const uids = fallbackData.map((m: any) => m.user_id).filter(Boolean);
+          const profMap = new Map<string, string>();
+          if (uids.length > 0) {
+            try {
+              const { data: profs } = await supabase
+                .from('profiles')
+                .select('id, avatar_url')
+                .in('id', uids);
+              (profs || []).forEach((p: any) => {
+                if (p.avatar_url) profMap.set(p.id, p.avatar_url);
+              });
+            } catch {}
+          }
+          remoteMembers = fallbackData.map((m: any) => ({
+            ...m,
+            avatar_url: (m.user_id && profMap.get(m.user_id)) || m.avatar_url || null,
+          })) as DbMember[];
+        }
       }
     }
 
@@ -3259,12 +3484,20 @@ export async function fetchServerMembers(serverId: string, serverCode?: string):
     // carregar os perfis registrados da comunidade como membros do servidor (modo fallback resiliente)
     if (remoteMembers.length === 0) {
       try {
-        const { data: profs } = await supabase
-          .from('profiles')
-          .select('id, username, display_name, avatar_url')
-          .limit(50);
+        const res = isSupabaseColumnUnavailable('profiles', 'display_name')
+          ? await supabase.from('profiles').select('id, username, avatar_url').limit(50)
+          : await supabase.from('profiles').select('id, username, display_name, avatar_url').limit(50);
+        let profs: any[] | null = res.data as any[] | null;
+        if (res.error && isMissingColumnError(res.error)) {
+          detectAndMarkMissingColumns('profiles', res.error, ['display_name']);
+          const fbRes = await supabase
+            .from('profiles')
+            .select('id, username, avatar_url')
+            .limit(50);
+          profs = fbRes.data as any[] | null;
+        }
         if (profs && profs.length > 0) {
-          for (const p of profs) {
+          for (const p of profs as any[]) {
             const name = (p.display_name || p.username || '').trim();
             if (!name) continue;
             const key = name.toLowerCase();
@@ -3341,18 +3574,30 @@ export async function fetchChannelMessages(roomId: string, channelId?: string | 
       return cached;
     }
 
-    let query = supabase
-      .from('messages')
-      .select('*')
-      .in('room_id', roomIdsToMatch);
+    const buildMessageQuery = (filterByChannel: boolean) => {
+      let q = supabase
+        .from('messages')
+        .select('*')
+        .in('room_id', roomIdsToMatch);
+      if (filterByChannel) {
+        if (channelId && isUuid(channelId)) {
+          q = q.eq('channel_id', channelId);
+        } else {
+          q = q.is('channel_id', null);
+        }
+      }
+      return q.order('created_at', { ascending: true }).limit(300);
+    };
 
-    if (channelId && isUuid(channelId)) {
-      query = query.eq('channel_id', channelId);
-    } else {
-      query = query.is('channel_id', null);
+    const shouldFilterChannel = !isSupabaseColumnUnavailable('messages', 'channel_id');
+    let { data, error } = await buildMessageQuery(shouldFilterChannel);
+
+    if (error && shouldFilterChannel && isMissingColumnError(error, 'channel_id')) {
+      markSupabaseColumnUnavailable('messages', 'channel_id');
+      const retry = await buildMessageQuery(false);
+      data = retry.data;
+      error = retry.error;
     }
-
-    const { data, error } = await query.order('created_at', { ascending: true }).limit(300);
 
     if (error || !data || data.length === 0) {
       return cached;
@@ -3417,20 +3662,45 @@ export async function saveMessageToSupabase(
   try {
     const { data: { user } } = await supabase.auth.getUser();
 
-    const { data, error } = await supabase
-      .from('messages')
-      .insert({
+    const optionalMessageCols = ['channel_id', 'msg_type', 'file_url', 'file_name'] as const;
+    const buildInsertPayload = () => {
+      const payload: Record<string, any> = {
         room_id: canonicalRoomId,
-        channel_id: (channelId && isUuid(channelId)) ? channelId : null,
         user_id: user?.id || null,
         sender_name: senderName,
         content,
-        msg_type: msgType,
-        file_url: fileUrl || null,
-        file_name: fileName || null,
-      })
+      };
+      if (!isSupabaseColumnUnavailable('messages', 'channel_id')) {
+        payload.channel_id = (channelId && isUuid(channelId)) ? channelId : null;
+      }
+      if (!isSupabaseColumnUnavailable('messages', 'msg_type')) {
+        payload.msg_type = msgType;
+      }
+      if (!isSupabaseColumnUnavailable('messages', 'file_url')) {
+        payload.file_url = fileUrl || null;
+      }
+      if (!isSupabaseColumnUnavailable('messages', 'file_name')) {
+        payload.file_name = fileName || null;
+      }
+      return payload;
+    };
+
+    let { data, error } = await supabase
+      .from('messages')
+      .insert(buildInsertPayload())
       .select()
       .maybeSingle();
+
+    if (error && isMissingColumnError(error)) {
+      detectAndMarkMissingColumns('messages', error, [...optionalMessageCols]);
+      const retry = await supabase
+        .from('messages')
+        .insert(buildInsertPayload())
+        .select()
+        .maybeSingle();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       console.warn('[Supabase] Erro ao salvar mensagem no DB:', error.message);

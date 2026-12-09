@@ -130,8 +130,14 @@ export const HomeHub: React.FC = () => {
 
   useEffect(() => {
     loadSocialData();
-    const interval = setInterval(loadSocialData, 15000);
-    const handleFriendsUpdated = () => {
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadSocialData();
+      }
+    }, 15000);
+    const handleFriendsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.skipFetch) return;
       loadSocialData();
     };
     window.addEventListener('concord:friends-updated', handleFriendsUpdated);
