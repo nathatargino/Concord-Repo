@@ -85,8 +85,8 @@ jobs:
           [xml]$doc = $xmlText
           $dn = $doc.Package.Properties.DisplayName
           Write-Host "Decoded DisplayName: '$dn'"
-          if ($dn -ne 'Concord - Voz & Chat') {
-            throw "Unexpected MSIX DisplayName: '$dn' (expected 'Concord - Voz & Chat')"
+          if ($dn -ne 'Concord - Voice & Chat') {
+            throw "Unexpected MSIX DisplayName: '$dn' (expected 'Concord - Voice & Chat')"
           }
 
       - name: Create GitHub Release (sem assets)
