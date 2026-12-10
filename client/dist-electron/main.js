@@ -51,9 +51,25 @@ const electron_updater_1 = require("electron-updater");
 const path = require('path');
 electron_1.app.name = 'Concord';
 const isDev = !electron_1.app.isPackaged;
-const isWindowsStore = Boolean(process.windowsStore ||
-    process.execPath.toLowerCase().includes('windowsapps') ||
-    process.env.STORE_APP === 'true');
+function detectWindowsStore() {
+    if (process.windowsStore)
+        return true;
+    const execLower = (process.execPath || '').toLowerCase();
+    if (execLower.includes('windowsapps'))
+        return true;
+    if (process.env.STORE_APP === 'true')
+        return true;
+    try {
+        const exeDir = path.dirname(process.execPath);
+        if (fs.existsSync(path.join(exeDir, 'AppxManifest.xml')) ||
+            fs.existsSync(path.join(exeDir, '..', 'AppxManifest.xml'))) {
+            return true;
+        }
+    }
+    catch { }
+    return false;
+}
+const isWindowsStore = detectWindowsStore();
 // No Windows normal (NSIS/exe), definimos o AUMID registrado no atalho para agrupar na barra de tarefas.
 // No Windows Store (AppX/MSIX), o Windows gerencia o AUMID a partir do AppxManifest.xml automaticamente;
 // sobrescrever o AUMID desassocia o processo do pacote da Store e reverte o ícone da barra de tarefas para o padrão.
@@ -282,14 +298,14 @@ function createTray() {
                     showMainWindow();
                 }
             },
-            {
-                label: 'Verificar atualizações',
-                click: () => {
-                    if (!isDev) {
-                        electron_updater_1.autoUpdater.checkForUpdates().catch(() => { });
+            ...(!isWindowsStore ? [{
+                    label: 'Verificar atualizações',
+                    click: () => {
+                        if (!isDev && !isWindowsStore) {
+                            electron_updater_1.autoUpdater.checkForUpdates().catch(() => { });
+                        }
                     }
-                }
-            },
+                }] : []),
             { type: 'separator' },
             {
                 label: 'Sair do Concord',
@@ -391,6 +407,10 @@ function startLocalServer() {
                     mime = 'image/svg+xml';
                 else if (ext === '.png')
                     mime = 'image/png';
+                else if (ext === '.jpg' || ext === '.jpeg')
+                    mime = 'image/jpeg';
+                else if (ext === '.webp')
+                    mime = 'image/webp';
                 else if (ext === '.json')
                     mime = 'application/json';
                 else if (ext === '.ico')
@@ -427,7 +447,8 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
             nodeIntegration: false,
             contextIsolation: true,
             webSecurity: false,
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         },
         frame: false,
         titleBarStyle: 'hidden',
@@ -555,64 +576,96 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
         mainWindow = null;
     });
 }
+let currentUpdateStatus = {
+    status: isDev || isWindowsStore ? 'disabled' : 'idle',
+};
+let autoUpdaterListenersAttached = false;
+function publishUpdateStatus(next, targetWindow = mainWindow) {
+    currentUpdateStatus = next;
+    if (targetWindow && !targetWindow.isDestroyed()) {
+        targetWindow.webContents.send('update-status', next);
+        if (next.message) {
+            targetWindow.webContents.send('update-message', next.message);
+        }
+    }
+}
 function initAutoUpdater(window) {
-    if (isDev)
+    if (isDev) {
+        publishUpdateStatus({ status: 'disabled', message: 'Atualizações desabilitadas no modo de desenvolvimento.' }, window);
         return;
+    }
     if (isWindowsStore) {
         fs.appendFileSync(logFile, 'Running under Microsoft Store / WindowsApps. autoUpdater disabled.\n');
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', 'Atualizações gerenciadas automaticamente pela Microsoft Store.');
-        }
+        publishUpdateStatus({ status: 'disabled', message: 'Atualizações gerenciadas automaticamente pela Microsoft Store.' }, window);
         return;
     }
     electron_updater_1.autoUpdater.autoDownload = true;
     electron_updater_1.autoUpdater.autoInstallOnAppQuit = true;
-    electron_updater_1.autoUpdater.on('checking-for-update', () => {
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', 'Verificando atualizações...');
-        }
-    });
-    electron_updater_1.autoUpdater.on('update-available', (info) => {
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', `Atualização v${info.version || ''} encontrada! Baixando...`);
-        }
-    });
-    electron_updater_1.autoUpdater.on('update-not-available', (info) => {
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', 'O aplicativo está atualizado.');
-        }
-    });
-    electron_updater_1.autoUpdater.on('error', (err) => {
-        fs.appendFileSync(logFile, `autoUpdater error: ${err}\n`);
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', 'Erro ao verificar atualizações: ' + (err?.message || err));
-        }
-    });
-    electron_updater_1.autoUpdater.on('download-progress', (progressObj) => {
-        const percent = Math.round(progressObj.percent || 0);
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-message', `Baixando atualização: ${percent}%`);
-        }
-    });
-    electron_updater_1.autoUpdater.on('update-downloaded', (info) => {
-        if (window && !window.isDestroyed()) {
-            window.webContents.send('update-downloaded', info.version || '');
-            window.webContents.send('update-message', `Versão ${info.version || ''} baixada! Clique em "Reiniciar para Atualizar".`);
-        }
-        try {
-            new electron_1.Notification({
-                title: 'Nova atualização pronta para instalar',
-                body: `A versão ${info.version || ''} do Concord foi baixada e está pronta para ser instalada.`
-            }).show();
-        }
-        catch { }
-    });
-    electron_updater_1.autoUpdater.checkForUpdates().catch(err => {
-        fs.appendFileSync(logFile, `Initial autoUpdater.checkForUpdates error: ${err}\n`);
-    });
+    if (!autoUpdaterListenersAttached) {
+        autoUpdaterListenersAttached = true;
+        electron_updater_1.autoUpdater.on('checking-for-update', () => {
+            publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' });
+        });
+        electron_updater_1.autoUpdater.on('update-available', (info) => {
+            const version = info.version || '';
+            publishUpdateStatus({
+                status: 'available',
+                version,
+                percent: 0,
+                message: `Atualização v${version} encontrada! Baixando...`,
+            });
+        });
+        electron_updater_1.autoUpdater.on('update-not-available', () => {
+            publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' });
+        });
+        electron_updater_1.autoUpdater.on('error', (err) => {
+            fs.appendFileSync(logFile, `autoUpdater error: ${err}\n`);
+            publishUpdateStatus({
+                status: 'error',
+                message: 'Erro ao verificar atualizações: ' + (err?.message || err),
+            });
+        });
+        electron_updater_1.autoUpdater.on('download-progress', (progressObj) => {
+            const percent = Math.round(progressObj.percent || 0);
+            publishUpdateStatus({
+                status: 'downloading',
+                version: currentUpdateStatus.version,
+                percent,
+                message: `Baixando atualização: ${percent}%`,
+            });
+        });
+        electron_updater_1.autoUpdater.on('update-downloaded', (info) => {
+            const version = info.version || '';
+            publishUpdateStatus({
+                status: 'downloaded',
+                version,
+                percent: 100,
+                message: `Versão ${version} baixada! Clique em "Reiniciar para Atualizar".`,
+            });
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('update-downloaded', version);
+            }
+            try {
+                new electron_1.Notification({
+                    title: 'Nova atualização pronta para instalar',
+                    body: `A versão ${version} do Concord foi baixada e está pronta para ser instalada.`
+                }).show();
+            }
+            catch { }
+        });
+    }
+    if (currentUpdateStatus.status !== 'downloading' && currentUpdateStatus.status !== 'downloaded') {
+        publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' }, window);
+        electron_updater_1.autoUpdater.checkForUpdates().catch(err => {
+            fs.appendFileSync(logFile, `Initial autoUpdater.checkForUpdates error: ${err}\n`);
+            publishUpdateStatus({ status: 'error', message: 'Erro ao verificar atualizações: ' + (err?.message || err) }, window);
+        });
+    }
     // Verificar atualizações a cada 1 hora em segundo plano
     setInterval(() => {
-        electron_updater_1.autoUpdater.checkForUpdates().catch(() => { });
+        if (currentUpdateStatus.status !== 'downloading' && currentUpdateStatus.status !== 'downloaded') {
+            electron_updater_1.autoUpdater.checkForUpdates().catch(() => { });
+        }
     }, 60 * 60 * 1000);
     fs.appendFileSync(logFile, 'initAutoUpdater Finished!\n');
 }
@@ -1007,7 +1060,6 @@ electron_1.app.whenReady().then(async () => {
             }
             // Always override UA to Chrome for YouTube requests to avoid Electron blocks
             details.requestHeaders['User-Agent'] = CHROME_UA;
-            fs.appendFileSync(logFile, `[YT-req] [${details.resourceType}] ${details.url.substring(0, 80)}\n`);
         }
         else if (isGiphy) {
             details.requestHeaders['Origin'] = 'https://concord-repo.pages.dev';
@@ -1040,7 +1092,12 @@ electron_1.app.whenReady().then(async () => {
                 const origin = details.referrer && details.referrer.includes('youtube-nocookie.com')
                     ? 'https://www.youtube-nocookie.com'
                     : 'https://www.youtube.com';
-                if (!headers['access-control-allow-origin'] || headers['access-control-allow-origin'].includes('*')) {
+                const acaoKey = Object.keys(headers).find((k) => k.toLowerCase() === 'access-control-allow-origin');
+                const acaoVals = acaoKey ? headers[acaoKey] : undefined;
+                if (!acaoVals || acaoVals.includes('*')) {
+                    if (acaoKey && acaoKey !== 'access-control-allow-origin') {
+                        delete headers[acaoKey];
+                    }
                     headers['access-control-allow-origin'] = [origin];
                     headers['access-control-allow-credentials'] = ['true'];
                 }
@@ -1342,7 +1399,8 @@ function openStreamingPiPWindow(service, customTitle) {
             contextIsolation: true,
             webSecurity: false,
             preload: path.join(__dirname, 'preload.js'),
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         }
     });
     if (appIcon && fs.existsSync(appIcon)) {
@@ -1467,7 +1525,8 @@ electron_1.ipcMain.on('open-pip-window', (event, initialState) => {
             contextIsolation: true,
             webSecurity: false,
             preload: path.join(__dirname, 'preload.js'),
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         }
     });
     if (appIcon && fs.existsSync(appIcon)) {
@@ -1512,26 +1571,30 @@ electron_1.ipcMain.on('pip-move', (_event, { deltaX, deltaY }) => {
     }
 });
 electron_1.ipcMain.handle('is-windows-store', () => isWindowsStore);
+electron_1.ipcMain.handle('get-update-status', () => currentUpdateStatus);
 electron_1.ipcMain.on('check-for-updates', () => {
     if (isDev) {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('update-message', 'Atualizações desabilitadas no modo de desenvolvimento.');
-        }
+        publishUpdateStatus({ status: 'disabled', message: 'Atualizações desabilitadas no modo de desenvolvimento.' });
         return;
     }
     if (isWindowsStore) {
+        publishUpdateStatus({ status: 'disabled', message: 'Atualizações gerenciadas automaticamente pela Microsoft Store.' });
+        return;
+    }
+    if (currentUpdateStatus.status === 'downloaded') {
+        publishUpdateStatus(currentUpdateStatus);
         if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('update-message', 'Atualizações gerenciadas automaticamente pela Microsoft Store.');
+            mainWindow.webContents.send('update-downloaded', currentUpdateStatus.version || '');
         }
         return;
     }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('update-message', 'Verificando atualizações...');
+    if (currentUpdateStatus.status === 'checking' || currentUpdateStatus.status === 'downloading') {
+        publishUpdateStatus(currentUpdateStatus);
+        return;
     }
+    publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' });
     electron_updater_1.autoUpdater.checkForUpdates().catch((err) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('update-message', 'Erro ao verificar atualizações: ' + (err?.message || err));
-        }
+        publishUpdateStatus({ status: 'error', message: 'Erro ao verificar atualizações: ' + (err?.message || err) });
     });
 });
 electron_1.ipcMain.on('install-update', () => {
@@ -1539,6 +1602,25 @@ electron_1.ipcMain.on('install-update', () => {
         return;
     fs.appendFileSync(logFile, 'install-update called. Performing silent background update via quitAndInstall(true, true).\n');
     isQuitting = true;
+    try {
+        if (pipWindow && !pipWindow.isDestroyed())
+            pipWindow.close();
+    }
+    catch { }
+    try {
+        if (tray) {
+            tray.destroy();
+            tray = null;
+        }
+    }
+    catch { }
+    try {
+        if (authLoopbackServer) {
+            authLoopbackServer.close();
+            authLoopbackServer = null;
+        }
+    }
+    catch { }
     // true, true: Instalação silenciosa sem tela nativa do NSIS e reinicia o aplicativo automaticamente com tema do Concord
     try {
         electron_updater_1.autoUpdater.quitAndInstall(true, true);
@@ -2019,7 +2101,7 @@ electron_1.ipcMain.handle('yt-set-quality', async (_event, quality) => {
 
         // 1. Direct movie_player methods
         try {
-          if (typeof mp.setPlaybackQualityRange === 'function') {
+          if (!${isDefault} && typeof mp.setPlaybackQualityRange === 'function') {
             mp.setPlaybackQualityRange(targetQRange, targetQRange);
             applied.push('sqr');
           }
@@ -2045,7 +2127,7 @@ electron_1.ipcMain.handle('yt-set-quality', async (_event, quality) => {
           applied.push('so_err:' + (e && e.message));
         }
 
-        // 2. Walk internal properties to find adaptive quality controller
+        // 2. Walk internal properties only when forcing a specific manual quality
         function walkObj(obj, depth) {
           if (!obj || depth > 2) return;
           var keys = Object.keys(obj);
@@ -2062,7 +2144,9 @@ electron_1.ipcMain.handle('yt-set-quality', async (_event, quality) => {
             } catch(e2) {}
           }
         }
-        walkObj(mp, 0);
+        if (!${isDefault}) {
+          walkObj(mp, 0);
+        }
 
         var curQ = typeof mp.getPlaybackQuality === 'function' ? mp.getPlaybackQuality() : 'unknown';
         var avail = typeof mp.getAvailableQualityLevels === 'function' ? mp.getAvailableQualityLevels() : [];

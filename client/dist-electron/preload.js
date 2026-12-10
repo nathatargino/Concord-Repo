@@ -33,6 +33,14 @@ const electronBridge = {
     getAppVersion: () => electron_1.ipcRenderer.invoke('get-app-version'),
     isWindowsStore: () => electron_1.ipcRenderer.invoke('is-windows-store'),
     checkForUpdates: () => electron_1.ipcRenderer.send('check-for-updates'),
+    getUpdateStatus: () => electron_1.ipcRenderer.invoke('get-update-status'),
+    onUpdateStatus: (callback) => {
+        const subscription = (_event, status) => callback(status);
+        electron_1.ipcRenderer.on('update-status', subscription);
+        return () => {
+            electron_1.ipcRenderer.removeListener('update-status', subscription);
+        };
+    },
     installUpdate: () => electron_1.ipcRenderer.send('install-update'),
     onUpdateDownloaded: (callback) => {
         const subscription = (_event, version) => callback(version);
