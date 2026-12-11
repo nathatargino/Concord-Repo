@@ -250,7 +250,7 @@ export interface ServerToClientEvents {
   // Admin events
   server_muted: () => void;
   server_unmuted: () => void;
-  kicked_from_voice: () => void;
+  kicked_from_voice: (byName?: string) => void;
   kicked_from_room: () => void;
 }
 
