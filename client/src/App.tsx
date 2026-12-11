@@ -310,6 +310,7 @@ export default function App() {
       }
       store.setMusicStartTime(Date.now() - (time * 1000));
     },
+    onCheckMusicStillPlaying: (token) => yt.isActivelyPlayingTrack(token),
     onRoomJoined: (roomInfo) => {
       store.setRoom(roomInfo);
       if (roomInfo.isServer) {
@@ -782,8 +783,9 @@ export default function App() {
       }
       rawMicStreamRef.current = stream;
       const processedStream = await audio.processMicStream(stream);
-      await rtc.joinVoice(store.myId, processedStream);
+      // Marcar inVoice=true ANTES de emitir join_voice para não descartar o play_youtube enviado imediatamente pelo servidor
       store.setInVoice(true);
+      await rtc.joinVoice(store.myId, processedStream);
       const callRoomId = store.room?.id || roomId || 'concord';
       const callRoomName = store.room?.name || store.serverName || 'Chamada Concord';
       const callRoomCode = store.room?.code || '';
@@ -808,15 +810,19 @@ export default function App() {
       socket.emit('update_media_state', useAudioStore.getState().micMuted, useAudioStore.getState().callMuted);
       monitorSpeaking(processedStream, store.myId);
 
-      // Se houver música/vídeo tocando na sala, sincronizar e iniciar reprodução para quem acabou de entrar na call
-      const appState = useAppStore.getState();
-      if (appState.currentVideoId && appState.isPlaying) {
-        const startSecs = appState.musicStartTime
-          ? Math.max(0, Math.floor((Date.now() - appState.musicStartTime) / 1000))
-          : 0;
-        yt.playYouTube(appState.currentVideoId, startSecs, 0);
-      }
+      // Fallback de segurança: o servidor já envia play_youtube ao processar join_voice com tempo exato e token.
+      // Caso por algum motivo o evento não tenha iniciado o player em 900ms, dispara localmente no tempo sincronizado.
+      setTimeout(() => {
+        const appState = useAppStore.getState();
+        if (appState.inVoice && appState.currentVideoId && appState.isPlaying && !yt.isPlayerHealthyForVideo(appState.currentVideoId)) {
+          const startSecs = appState.musicStartTime
+            ? Math.max(0, Math.floor((Date.now() - appState.musicStartTime) / 1000))
+            : 0;
+          yt.playYouTube(appState.currentVideoId, startSecs, 0, true);
+        }
+      }, 900);
     } catch (err) {
+      store.setInVoice(false);
       console.error('Voice join error', err);
       alert('Erro ao entrar na chamada de voz. Verifique suas conexões e permissões.');
     }
@@ -834,15 +840,8 @@ export default function App() {
     if (store.amSharing) {
       screenShare.stopScreenShare();
     }
-    // Ao sair da call, pausar e silenciar o YouTube localmente
-    yt.pauseYouTube();
-    if (yt.stopYouTube) {
-      yt.stopYouTube();
-    }
-    if (store.isPiPActive) {
-      (window as any).electron?.closePipWindow?.();
-      store.setPiPActive(false);
-    }
+    // Ao sair da call, encerrar e recriar/limpar apenas o player local (sem apagar a música ativa da sala no store)
+    yt.leaveVoiceLocally();
     stopSpeaking(store.myId);
 
     // Ensure the raw microphone stream is also stopped

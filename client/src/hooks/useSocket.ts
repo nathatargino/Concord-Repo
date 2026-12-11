@@ -39,6 +39,7 @@ interface ServerToClientEvents {
   stop_youtube: (token: number) => void;
   music_pause: () => void;
   music_resume: () => void;
+  music_ended_check: (token: number) => void;
   existing_voice_users: (userIds: string[]) => void;
   user_joined_voice: (userId: string) => void;
   user_left_voice: (userId: string) => void;
@@ -111,6 +112,7 @@ interface ClientToServerEvents {
   remove_from_queue: (token: number) => void;
   reorder_queue: (oldIndex: number, newIndex: number) => void;
   music_ended: (token: number) => void;
+  music_still_playing: (token: number) => void;
   join_voice: () => void;
   leave_voice: () => void;
   send_offer: (targetId: string, offer: RTCSessionDescriptionInit) => void;
@@ -165,6 +167,7 @@ export interface SocketCallbacks {
   onPauseYouTube: () => void;
   onResumeYouTube: () => void;
   onMusicSeek: (time: number) => void;
+  onCheckMusicStillPlaying?: (token: number) => boolean;
   onRoomJoined?: (room: RoomInfo) => void;
   onRoomError?: (msg: string) => void;
   onKickedFromVoice?: () => void;
@@ -604,6 +607,7 @@ export function useSocket(callbacks: SocketCallbacks) {
       }
 
       store.setCurrentVideoId(videoId);
+      store.setMusicStartTime(Date.now() - (Math.max(0, startSeconds) * 1000));
       store.setIsPlaying(true);
       store.setActiveMediaTab('youtube');
       const electron = (window as any).electron;
@@ -618,6 +622,7 @@ export function useSocket(callbacks: SocketCallbacks) {
 
     socket.on('pause_youtube', (videoId, atSeconds, token) => {
       store.setCurrentVideoId(videoId);
+      store.setMusicStartTime(Date.now() - (Math.max(0, atSeconds) * 1000));
       store.setIsPlaying(false);
       callbacksRef.current.onPauseYouTubeFromHub?.(videoId, atSeconds, token);
     });
@@ -649,6 +654,12 @@ export function useSocket(callbacks: SocketCallbacks) {
     socket.on('music_seek' as any, (time: number) => {
       if (useAppStore.getState().inVoice) {
         callbacksRef.current.onMusicSeek?.(time);
+      }
+    });
+
+    socket.on('music_ended_check', (token: number) => {
+      if (useAppStore.getState().inVoice && callbacksRef.current.onCheckMusicStillPlaying?.(token)) {
+        socket.emit('music_still_playing', token);
       }
     });
 
