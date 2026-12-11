@@ -53,6 +53,10 @@ export interface RoomState {
   currentMusicStartTime: number | null;
   currentMusicTitle: string | null;
   currentMusicRequestedBy: string | null;
+  currentMusicPaused: boolean;
+  currentMusicPausedPosition: number | null;
+  currentMusicEndedVoters: Set<string>;
+  musicEndedTimer?: NodeJS.Timeout | null;
   watchSession: WatchSession | null;
   messageHistory: StoredMessage[];
   knownMembers?: Map<string, any>;
@@ -136,6 +140,10 @@ export function createRoom(
     currentMusicStartTime: null,
     currentMusicTitle: null,
     currentMusicRequestedBy: null,
+    currentMusicPaused: false,
+    currentMusicPausedPosition: null,
+    currentMusicEndedVoters: new Set(),
+    musicEndedTimer: null,
     watchSession: null,
     messageHistory: [],
     knownMembers: new Map(),
@@ -210,6 +218,10 @@ export function destroyRoom(roomId: string) {
   if (!room) return;
   // Permanent servers should NEVER be destroyed automatically
   if (room.isServer) return;
+  if (room.musicEndedTimer) {
+    clearTimeout(room.musicEndedTimer);
+    room.musicEndedTimer = null;
+  }
   codeToRoomId.delete(room.code);
   rooms.delete(roomId);
   console.log(`[Room] Destroyed room ${roomId}`);
@@ -316,14 +328,58 @@ function broadcastQueueUpdate(io: IoServer, room: RoomState) {
   io.to(room.id).emit('music_queue_update', [...room.musicQueue]);
 }
 
+function clearMusicEndedVote(room: RoomState) {
+  if (room.musicEndedTimer) {
+    clearTimeout(room.musicEndedTimer);
+    room.musicEndedTimer = null;
+  }
+  room.currentMusicEndedVoters.clear();
+}
+
+function clearCurrentMusicState(room: RoomState) {
+  clearMusicEndedVote(room);
+  room.currentMusicToken = null;
+  room.currentMusicVideoId = null;
+  room.currentMusicStartTime = null;
+  room.currentMusicTitle = null;
+  room.currentMusicRequestedBy = null;
+  room.currentMusicPaused = false;
+  room.currentMusicPausedPosition = null;
+}
+
+function getCurrentMusicElapsed(room: RoomState): number {
+  if (room.currentMusicPaused && room.currentMusicPausedPosition !== null) {
+    return Math.max(0, Math.floor(room.currentMusicPausedPosition));
+  }
+  if (room.currentMusicStartTime !== null) {
+    return Math.max(0, Math.floor((Date.now() - room.currentMusicStartTime) / 1000));
+  }
+  return 0;
+}
+
+function emitCurrentMusicToSocket(targetSocket: IoSocket, room: RoomState) {
+  if (!room.currentMusicVideoId || room.currentMusicToken === null) return;
+  const elapsed = getCurrentMusicElapsed(room);
+  if (room.currentMusicPaused) {
+    targetSocket.emit('pause_youtube', room.currentMusicVideoId, elapsed, room.currentMusicToken);
+  } else {
+    targetSocket.emit(
+      'play_youtube',
+      room.currentMusicVideoId,
+      elapsed,
+      room.currentMusicToken,
+      room.currentMusicRequestedBy || undefined,
+      room.currentMusicTitle || undefined
+    );
+  }
+}
+
 function playNextInQueue(io: IoServer, room: RoomState) {
+  clearMusicEndedVote(room);
   if (room.musicQueue.length === 0) {
-    io.to(room.id).emit('stop_youtube', room.currentMusicToken ?? 0);
-    room.currentMusicToken = null;
-    room.currentMusicVideoId = null;
-    room.currentMusicStartTime = null;
-    room.currentMusicTitle = null;
-    room.currentMusicRequestedBy = null;
+    const prevToken = room.currentMusicToken ?? 0;
+    clearCurrentMusicState(room);
+    io.to(room.id).emit('stop_youtube', prevToken);
     return;
   }
   const next = room.musicQueue.shift()!;
@@ -332,6 +388,8 @@ function playNextInQueue(io: IoServer, room: RoomState) {
   room.currentMusicStartTime = Date.now();
   room.currentMusicTitle = next.title || next.videoId;
   room.currentMusicRequestedBy = next.requestedBy || null;
+  room.currentMusicPaused = false;
+  room.currentMusicPausedPosition = null;
   io.to(room.id).emit('play_youtube', next.videoId, 0, next.token, next.requestedBy, next.title);
   if (room.code) {
     io.to(room.code).emit('play_youtube', next.videoId, 0, next.token, next.requestedBy, next.title);
@@ -528,6 +586,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
                 currentMusicStartTime: null,
                 currentMusicTitle: null,
                 currentMusicRequestedBy: null,
+                currentMusicPaused: false,
+                currentMusicPausedPosition: null,
+                currentMusicEndedVoters: new Set(),
+                musicEndedTimer: null,
                 watchSession: null,
                 messageHistory: [],
                 knownMembers: restoredKnownMembers,
@@ -781,10 +843,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       }
 
       socket.emit('music_queue_update', [...room.musicQueue]);
-      if (room.currentMusicVideoId && room.currentMusicStartTime !== null && room.currentMusicToken !== null) {
-        const elapsed = Math.max(0, Math.floor((Date.now() - room.currentMusicStartTime) / 1000));
-        socket.emit('play_youtube', room.currentMusicVideoId, elapsed, room.currentMusicToken, room.currentMusicRequestedBy || undefined, room.currentMusicTitle || undefined);
-      }
+      emitCurrentMusicToSocket(socket, room);
       if (room.watchSession) {
         socket.emit('watch_session_sync', room.watchSession);
       }
@@ -1517,11 +1576,14 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       const item: MusicItem = { videoId, token, requestedBy: requester, title };
 
       if (playNow || room.currentMusicToken === null || !room.currentMusicVideoId) {
+        clearMusicEndedVote(room);
         room.currentMusicToken = token;
         room.currentMusicVideoId = videoId;
         room.currentMusicStartTime = Date.now();
         room.currentMusicTitle = title;
         room.currentMusicRequestedBy = requester;
+        room.currentMusicPaused = false;
+        room.currentMusicPausedPosition = null;
         io.to(room.id).emit('play_youtube', videoId, 0, token, requester, title);
         if (room.code) {
           io.to(room.code).emit('play_youtube', videoId, 0, token, requester, title);
@@ -1539,8 +1601,67 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('music_ended', (token: number) => {
       const room = getCurrentRoom();
       if (!room || token !== room.currentMusicToken) return;
-      room.currentMusicToken = null;
-      playNextInQueue(io, room);
+      // Somente participantes na chamada de voz e com a música ativa podem encerrar a faixa
+      if (!room.voiceUsers.has(socket.id) || room.currentMusicPaused) return;
+
+      // Se houver apenas 1 pessoa na call, avança imediatamente
+      if (room.voiceUsers.size <= 1) {
+        room.currentMusicToken = null;
+        playNextInQueue(io, room);
+        return;
+      }
+
+      // Com 2+ pessoas na call, exige confirmação para evitar que erro/glitch local de 1 pessoa pare a música de todos
+      room.currentMusicEndedVoters.add(socket.id);
+      if (room.currentMusicEndedVoters.size >= 2) {
+        clearMusicEndedVote(room);
+        room.currentMusicToken = null;
+        playNextInQueue(io, room);
+        return;
+      }
+
+      // Primeiro voto: pergunta aos outros participantes da call se a música ainda está tocando
+      for (const voiceSocketId of room.voiceUsers) {
+        if (voiceSocketId !== socket.id) {
+          io.to(voiceSocketId).emit('music_ended_check', token);
+        }
+      }
+
+      if (!room.musicEndedTimer) {
+        const expectedToken = token;
+        room.musicEndedTimer = setTimeout(() => {
+          room.musicEndedTimer = null;
+          if (room.currentMusicToken === expectedToken && !room.currentMusicPaused && room.currentMusicEndedVoters.size > 0) {
+            room.currentMusicToken = null;
+            playNextInQueue(io, room);
+          }
+        }, 3500);
+      }
+    });
+
+    // ─── MUSIC STILL PLAYING (VETO CONTRA PARADA PREMATURA) ────────
+    socket.on('music_still_playing', (token: number) => {
+      const room = getCurrentRoom();
+      if (!room || token !== room.currentMusicToken) return;
+      if (!room.voiceUsers.has(socket.id) || room.currentMusicPaused) return;
+
+      const falseReporters = Array.from(room.currentMusicEndedVoters).filter((id) => id !== socket.id);
+      clearMusicEndedVote(room);
+
+      // Re-sincroniza automaticamente o participante que teve erro/parada local
+      const elapsed = getCurrentMusicElapsed(room);
+      for (const reporterId of falseReporters) {
+        if (room.voiceUsers.has(reporterId) && room.currentMusicVideoId && room.currentMusicToken !== null) {
+          io.to(reporterId).emit(
+            'play_youtube',
+            room.currentMusicVideoId,
+            elapsed,
+            room.currentMusicToken,
+            room.currentMusicRequestedBy || undefined,
+            room.currentMusicTitle || undefined
+          );
+        }
+      }
     });
 
     // ─── MUSIC ACTION ──────────────────────────────────────────────
@@ -1549,23 +1670,27 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       if (!room) return;
 
       if (action === 'skip') {
-        room.currentMusicToken = null;
-        room.currentMusicVideoId = null;
-        room.currentMusicStartTime = null;
-        room.currentMusicTitle = null;
-        room.currentMusicRequestedBy = null;
+        clearCurrentMusicState(room);
         playNextInQueue(io, room);
       } else if (action === 'pause') {
+        if (!room.currentMusicPaused) {
+          room.currentMusicPausedPosition = getCurrentMusicElapsed(room);
+          room.currentMusicPaused = true;
+        }
+        clearMusicEndedVote(room);
         io.to(room.id).emit('music_pause');
       } else if (action === 'play') {
+        if (room.currentMusicPaused) {
+          const pausedPos = room.currentMusicPausedPosition ?? 0;
+          room.currentMusicStartTime = Date.now() - Math.floor(pausedPos * 1000);
+          room.currentMusicPaused = false;
+          room.currentMusicPausedPosition = null;
+        }
+        clearMusicEndedVote(room);
         io.to(room.id).emit('music_resume');
       } else if (action === 'clear') {
         room.musicQueue = [];
-        room.currentMusicToken = null;
-        room.currentMusicVideoId = null;
-        room.currentMusicStartTime = null;
-        room.currentMusicTitle = null;
-        room.currentMusicRequestedBy = null;
+        clearCurrentMusicState(room);
         io.to(room.id).emit('stop_youtube', 0);
         broadcastQueueUpdate(io, room);
       }
@@ -1577,6 +1702,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       if (!room) return;
       const validTime = Math.max(0, Number(time) || 0);
       room.currentMusicStartTime = Date.now() - Math.floor(validTime * 1000);
+      if (room.currentMusicPaused) {
+        room.currentMusicPausedPosition = validTime;
+      }
+      clearMusicEndedVote(room);
       io.to(room.id).emit('music_seek', validTime);
     });
 
@@ -1782,10 +1911,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       }
       broadcastUserList(io, room);
 
-      if (room.currentMusicVideoId && room.currentMusicStartTime !== null && room.currentMusicToken !== null) {
-        const elapsed = Math.floor((Date.now() - room.currentMusicStartTime) / 1000);
-        socket.emit('play_youtube', room.currentMusicVideoId, elapsed, room.currentMusicToken, room.currentMusicRequestedBy || undefined, room.currentMusicTitle || undefined);
-      }
+      emitCurrentMusicToSocket(socket, room);
       if (room.watchSession) {
         socket.emit('watch_session_sync', room.watchSession);
       }
@@ -2118,16 +2244,14 @@ function handleLeaveVoice(
   }
 
   io.to(room.id).emit('user_left_voice', socketId);
+  room.currentMusicEndedVoters.delete(socketId);
   broadcastUserList(io, room);
 
   if (room.voiceUsers.size === 0) {
     if (room.currentMusicToken !== null) {
-      io.to(room.id).emit('stop_youtube', room.currentMusicToken);
-      room.currentMusicToken = null;
-      room.currentMusicVideoId = null;
-      room.currentMusicStartTime = null;
-      room.currentMusicTitle = null;
-      room.currentMusicRequestedBy = null;
+      const prevToken = room.currentMusicToken;
+      clearCurrentMusicState(room);
+      io.to(room.id).emit('stop_youtube', prevToken);
     }
     if (room.watchSession) {
       room.watchSession = null;

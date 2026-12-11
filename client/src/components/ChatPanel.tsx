@@ -3561,10 +3561,10 @@ export function ChatPanel({
                 {(() => {
                   const videoPlayerContent = (
                     <div ref={videoContainerRef} className={`${styles.videoSlotWrapper} ${!currentVideoId ? styles.hiddenSlot : ''}`}>
-                      {/* Global YT Host - keep visibility active while playing in voice so Chromium doesn't throttle/pause audio */}
+                      {/* Global YT Host - never use display:none on voice toggle so Chromium doesn't break the YouTube iframe pipeline */}
                       <div
                         style={{
-                          display: (isPiPActive || !inVoice) ? 'none' : 'block',
+                          display: isPiPActive ? 'none' : 'block',
                           visibility: (inVoice && !isPiPActive && currentVideoId) ? 'visible' : 'hidden',
                           opacity: (inVoice && showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 1 : 0,
                           pointerEvents: (inVoice && showVideoPlayer && currentVideoId && activeMediaTab === 'youtube') ? 'auto' : 'none',

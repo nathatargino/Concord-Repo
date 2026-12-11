@@ -89,6 +89,7 @@ export interface ClientToServerEvents {
   stop_watching_screen: (broadcasterId: string) => void;
   request_music: (url: string, title?: string, playNow?: boolean, clientRequestedBy?: string) => void;
   music_ended: (token: number) => void;
+  music_still_playing: (token: number) => void;
   join_voice: () => void;
   leave_voice: () => void;
   send_offer: (targetId: string, offer: RTCSessionDescriptionInit) => void;
@@ -230,6 +231,7 @@ export interface ServerToClientEvents {
   music_pause: () => void;
   music_resume: () => void;
   music_seek: (time: number) => void;
+  music_ended_check: (token: number) => void;
   existing_voice_users: (userIds: string[]) => void;
   user_joined_voice: (userId: string) => void;
   user_left_voice: (userId: string) => void;
