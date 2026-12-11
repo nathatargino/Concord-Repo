@@ -761,6 +761,7 @@ export const Sidebar: React.FC<Props> = ({
     Boolean(room?.subOwnerIds?.includes(contextMenu?.targetId || ''));
 
   const isTargetOffline = Boolean(contextMenu?.isOffline || (!targetUserInContextMenu && targetMemberEntry));
+  const isTargetInVoice = Boolean(!isTargetOffline && targetUserInContextMenu?.inVoice);
   const canModerateTarget = isOwner ? !isTargetOwner : (isSubOwner && !isTargetOwner && !isTargetSubOwner);
   const isHomeView = activeRailContext === 'home' && (
     !room?.id ||
@@ -1229,6 +1230,7 @@ export const Sidebar: React.FC<Props> = ({
                       isSubOwner={isUserSubOwner}
                       customRole={userCustomRole}
                       onScreenShareClick={onScreenShareClick}
+                      onDisconnectFromCall={!isCurrentUser ? (uid) => onAdminAction('kick_voice', uid) : undefined}
                       onContextMenu={(e, id, name, isOffline) => handleContextMenu(e, id, name, isOffline)}
                     />
                   );
@@ -1984,6 +1986,23 @@ export const Sidebar: React.FC<Props> = ({
             {localMutedUsers.includes(contextMenu.targetId) ? 'Desmutar para mim' : 'Silenciar para mim'}
           </button>
 
+          {/* Desconectar da Call (disponível para todos os usuários quando o alvo estiver na chamada) */}
+          {isTargetInVoice && (
+            <>
+              <div className={styles.contextMenuDivider} />
+              <button
+                className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
+                onClick={() => {
+                  onAdminAction('kick_voice', targetUserInContextMenu?.id || contextMenu.targetId);
+                  setContextMenu(null);
+                }}
+              >
+                <i className="fa-solid fa-phone-slash" style={{ width: 14 }} />
+                Desconectar da Call
+              </button>
+            </>
+          )}
+
           {/* Promoção / rebaixamento (só Dono) */}
           {isOwner && !isTargetOwner && (
             <>
@@ -2071,20 +2090,6 @@ export const Sidebar: React.FC<Props> = ({
                 Desmutar no Servidor
               </button>
               <div className={styles.contextMenuDivider} />
-              <button 
-                className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
-                onClick={() => {
-                  if (isTargetOffline) {
-                    notifyInChat(`${targetDisplayName} não está conectado a nenhuma chamada.`);
-                  } else {
-                    onAdminAction('kick_voice', contextMenu.targetId);
-                  }
-                  setContextMenu(null);
-                }}
-              >
-                <i className="fa-solid fa-phone-slash" style={{ width: 14 }} />
-                Desconectar da Call
-              </button>
               <button 
                 className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
                 onClick={() => {
@@ -2251,6 +2256,7 @@ interface UserCardProps {
   isSubOwner: boolean;
   customRole?: CustomRole | null;
   onScreenShareClick: (userId: string) => void;
+  onDisconnectFromCall?: (userId: string) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name?: string, isOffline?: boolean) => void;
   onAvatarClick?: (id: string, name: string, avatarUrl: string | null, isOwner: boolean, isSubOwner: boolean, isMe: boolean) => void;
 }
@@ -2268,6 +2274,7 @@ const UserCard: React.FC<UserCardProps> = ({
   isSubOwner,
   customRole,
   onScreenShareClick,
+  onDisconnectFromCall,
   onContextMenu,
   onAvatarClick,
 }) => {
@@ -2359,6 +2366,20 @@ const UserCard: React.FC<UserCardProps> = ({
             <i className="fa-solid fa-microphone" style={{ color: '#10b981', fontSize: '13px' }} />
           </span>
         ) : null}
+        {inVoice && !isMe && onDisconnectFromCall && (
+          <button
+            type="button"
+            className={styles.disconnectVoiceBtn}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDisconnectFromCall(id);
+            }}
+            title={`Desconectar ${name} da call`}
+            aria-label={`Desconectar ${name} da call`}
+          >
+            <i className="fa-solid fa-phone-slash" style={{ fontSize: '11px' }} />
+          </button>
+        )}
       </div>
     </div>
   );

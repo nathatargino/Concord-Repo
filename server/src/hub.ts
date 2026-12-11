@@ -1871,8 +1871,27 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
     socket.on('admin_kick_voice', (targetId: string) => {
       const room = getCurrentRoom();
-      if (!room || !room.adminIds.includes(socket.id)) return;
-      io.to(targetId).emit('kicked_from_voice');
+      if (!room || !targetId || targetId === socket.id) return;
+
+      // Qualquer usuário conectado na sala pode desconectar outro participante da chamada de voz
+      // (apenas remove da call, sem expulsar da sala ou do servidor)
+      const resolvedSocket = io.sockets.sockets.get(targetId) || findTargetSocket(io, targetId, socket.id);
+      const resolvedId = resolvedSocket?.id || targetId;
+      if (resolvedId === socket.id) return;
+
+      const targetUser = room.users.get(resolvedId);
+      if (!targetUser || (!targetUser.inVoice && !room.voiceUsers.has(resolvedId))) return;
+
+      const actorName = user.name || 'Alguém';
+      const targetName = targetUser.name || 'Usuário';
+
+      handleLeaveVoice(resolvedSocket || resolvedId, io, targetUser, room);
+      if (resolvedSocket && resolvedSocket.data.voiceRoomId === room.id) {
+        resolvedSocket.data.voiceRoomId = undefined;
+      }
+
+      io.to(resolvedId).emit('kicked_from_voice', actorName);
+      io.to(room.id).except(resolvedId).emit('toast_notification', `${targetName} foi desconectado da call por ${actorName}.`, 'info');
     });
 
     socket.on('admin_kick_room', (targetId: string) => {

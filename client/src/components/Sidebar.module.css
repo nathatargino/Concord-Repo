@@ -579,6 +579,30 @@
   color: var(--accent-contrast);
 }
 
+.disconnectVoiceBtn {
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #f43f5e;
+  border-radius: 6px;
+  padding: 3px 6px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.userCard:hover .disconnectVoiceBtn,
+.disconnectVoiceBtn:focus-visible {
+  display: flex;
+}
+
+.disconnectVoiceBtn:hover {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
 .statusIcon {
   display: flex;
   align-items: center;

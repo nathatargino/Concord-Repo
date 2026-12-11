@@ -429,7 +429,8 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
             nodeIntegration: false,
             contextIsolation: true,
             webSecurity: false,
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         },
         frame: false,
         titleBarStyle: 'hidden',
@@ -1098,7 +1099,6 @@ app.whenReady().then(async () => {
                 
                 // Always override UA to Chrome for YouTube requests to avoid Electron blocks
                 details.requestHeaders['User-Agent'] = CHROME_UA;
-                fs.appendFileSync(logFile, `[YT-req] [${details.resourceType}] ${details.url.substring(0, 80)}\n`);
             } else if (isGiphy) {
                 details.requestHeaders['Origin'] = 'https://concord-repo.pages.dev';
                 details.requestHeaders['Referer'] = 'https://concord-repo.pages.dev/';
@@ -1138,7 +1138,12 @@ app.whenReady().then(async () => {
                     const origin = details.referrer && details.referrer.includes('youtube-nocookie.com')
                         ? 'https://www.youtube-nocookie.com'
                         : 'https://www.youtube.com';
-                    if (!headers['access-control-allow-origin'] || headers['access-control-allow-origin'].includes('*')) {
+                    const acaoKey = Object.keys(headers).find((k) => k.toLowerCase() === 'access-control-allow-origin');
+                    const acaoVals = acaoKey ? headers[acaoKey] : undefined;
+                    if (!acaoVals || acaoVals.includes('*')) {
+                        if (acaoKey && acaoKey !== 'access-control-allow-origin') {
+                            delete headers[acaoKey];
+                        }
                         headers['access-control-allow-origin'] = [origin];
                         headers['access-control-allow-credentials'] = ['true'];
                     }
@@ -1443,7 +1448,8 @@ function openStreamingPiPWindow(service: StreamingService, customTitle?: string)
             contextIsolation: true,
             webSecurity: false,
             preload: path.join(__dirname, 'preload.js'),
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         }
     });
 
@@ -1571,7 +1577,8 @@ ipcMain.on('open-pip-window', (event, initialState) => {
             contextIsolation: true,
             webSecurity: false,
             preload: path.join(__dirname, 'preload.js'),
-            autoplayPolicy: 'no-user-gesture-required'
+            autoplayPolicy: 'no-user-gesture-required',
+            backgroundThrottling: false
         }
     });
 
@@ -2133,7 +2140,7 @@ ipcMain.handle('yt-set-quality', async (_event, quality: string) => {
 
         // 1. Direct movie_player methods
         try {
-          if (typeof mp.setPlaybackQualityRange === 'function') {
+          if (!${isDefault} && typeof mp.setPlaybackQualityRange === 'function') {
             mp.setPlaybackQualityRange(targetQRange, targetQRange);
             applied.push('sqr');
           }
@@ -2159,7 +2166,7 @@ ipcMain.handle('yt-set-quality', async (_event, quality: string) => {
           applied.push('so_err:' + (e && e.message));
         }
 
-        // 2. Walk internal properties to find adaptive quality controller
+        // 2. Walk internal properties only when forcing a specific manual quality
         function walkObj(obj, depth) {
           if (!obj || depth > 2) return;
           var keys = Object.keys(obj);
@@ -2176,7 +2183,9 @@ ipcMain.handle('yt-set-quality', async (_event, quality: string) => {
             } catch(e2) {}
           }
         }
-        walkObj(mp, 0);
+        if (!${isDefault}) {
+          walkObj(mp, 0);
+        }
 
         var curQ = typeof mp.getPlaybackQuality === 'function' ? mp.getPlaybackQuality() : 'unknown';
         var avail = typeof mp.getAvailableQualityLevels === 'function' ? mp.getAvailableQualityLevels() : [];

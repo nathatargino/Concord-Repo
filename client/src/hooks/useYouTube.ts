@@ -101,8 +101,17 @@ export function useYouTube(
   const inVoice = useAppStore(state => state.inVoice);
   const playerRef = useRef<YT.Player | null>(null);
   const currentTokenRef = useRef<number | null>(null);
+  const loadedVideoIdRef = useRef<string | null>(null);
   const pendingSeekSecondsRef = useRef<number | null>(null);
   const suppressEndedRef = useRef(false);
+  const intentionalPauseRef = useRef(false);
+  const loadingTrackRef = useRef(false);
+  const loadingTrackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pauseRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorRetryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stabilityResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const errorRetryCountRef = useRef(0);
+  const autoResumeWindowRef = useRef<{ windowStart: number; count: number }>({ windowStart: 0, count: 0 });
   const unlockedRef = useRef(false);
   const volumeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isCCEnabledRef = useRef<boolean>(false);
@@ -110,26 +119,47 @@ export function useYouTube(
   const availableQualitiesRef = useRef<string[]>(['auto']);
   const playerInitPromiseRef = useRef<Promise<YT.Player> | null>(null);
 
-  // Limpar intervalo de volume ao desmontar o hook
+  const clearPlaybackTimers = useCallback(() => {
+    if (volumeIntervalRef.current) {
+      clearInterval(volumeIntervalRef.current);
+      volumeIntervalRef.current = null;
+    }
+    if (loadingTrackTimerRef.current) {
+      clearTimeout(loadingTrackTimerRef.current);
+      loadingTrackTimerRef.current = null;
+    }
+    if (pauseRecoveryTimerRef.current) {
+      clearTimeout(pauseRecoveryTimerRef.current);
+      pauseRecoveryTimerRef.current = null;
+    }
+    if (errorRetryTimerRef.current) {
+      clearTimeout(errorRetryTimerRef.current);
+      errorRetryTimerRef.current = null;
+    }
+    if (stabilityResetTimerRef.current) {
+      clearTimeout(stabilityResetTimerRef.current);
+      stabilityResetTimerRef.current = null;
+    }
+  }, []);
+
+  // Limpar intervalos e timers ao desmontar o hook
   useEffect(() => {
     return () => {
-      if (volumeIntervalRef.current) {
-        clearInterval(volumeIntervalRef.current);
-        volumeIntervalRef.current = null;
-      }
+      clearPlaybackTimers();
     };
-  }, []);
+  }, [clearPlaybackTimers]);
 
   // Se o usuário sair da call de voz, pausar e silenciar o YouTube imediatamente
   useEffect(() => {
     if (!inVoice && playerRef.current) {
       try {
-        if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+        intentionalPauseRef.current = true;
+        clearPlaybackTimers();
         playerRef.current.pauseVideo?.();
         playerRef.current.mute?.();
       } catch {}
     }
-  }, [inVoice]);
+  }, [inVoice, clearPlaybackTimers]);
 
   const postYTCommand = useCallback((func: string, args: any[] = []) => {
     try {
@@ -280,14 +310,16 @@ export function useYouTube(
 
     // 2. IFrame API instance methods (works when YouTube honours the API)
     try {
-      if (typeof p.setPlaybackQualityRange === 'function') p.setPlaybackQualityRange(ytQuality, ytQuality);
+      if (!isDefault && typeof p.setPlaybackQualityRange === 'function') p.setPlaybackQualityRange(ytQuality, ytQuality);
       if (typeof p.setPlaybackQuality === 'function') p.setPlaybackQuality(isDefault ? 'default' : ytQuality);
       if (typeof p.setOption === 'function') p.setOption('playbackQuality', isDefault ? 'default' : ytQuality);
     } catch {}
 
     // 3. postMessage commands to the iframe
     postYTCommand('setPlaybackQuality', [isDefault ? 'default' : ytQuality]);
-    postYTCommand('setPlaybackQualityRange', [ytQuality, ytQuality]);
+    if (!isDefault) {
+      postYTCommand('setPlaybackQualityRange', [ytQuality, ytQuality]);
+    }
     postYTCommand('setOption', ['playbackQuality', isDefault ? 'default' : ytQuality]);
 
     // 4. Direct movie_player access (works in Electron with --disable-web-security)
@@ -298,7 +330,7 @@ export function useYouTube(
         const mp = win.document?.getElementById('movie_player') ||
                    win.document?.querySelector('.html5-video-player');
         if (mp) {
-          if (typeof mp.setPlaybackQualityRange === 'function') mp.setPlaybackQualityRange(ytQuality, ytQuality);
+          if (!isDefault && typeof mp.setPlaybackQualityRange === 'function') mp.setPlaybackQualityRange(ytQuality, ytQuality);
           if (typeof mp.setPlaybackQuality === 'function') mp.setPlaybackQuality(isDefault ? 'default' : ytQuality);
           if (typeof mp.setOption === 'function') mp.setOption('playbackQuality', isDefault ? 'default' : ytQuality);
         }
@@ -328,10 +360,14 @@ export function useYouTube(
   }, [postYTCommand]);
 
   const setQuality = useCallback((quality: string) => {
+    const prevQuality = targetQualityRef.current;
     targetQualityRef.current = quality;
     if (!playerRef.current) return;
 
     const isAuto = quality === 'auto' || quality === 'default';
+    const wasAuto = prevQuality === 'auto' || prevQuality === 'default';
+    if (isAuto && wasAuto) return;
+
     const q = isAuto ? 'default' : quality;
     console.log('[YT] setQuality called with:', quality, '→ normalized:', q);
 
@@ -543,6 +579,44 @@ export function useYouTube(
           onError: (event: any) => {
             console.error('[YT] Player error:', event.data);
             const code = event.data;
+            const { inVoice: curInVoice, isPlaying: curIsPlaying, currentVideoId: curVid } = useAppStore.getState();
+
+            // Tentar recuperar automaticamente erros transitórios do player HTML5 (código 5)
+            // antes de pular a música para toda a call.
+            if (code === 5 && curInVoice && curIsPlaying && curVid && !intentionalPauseRef.current && errorRetryCountRef.current < 2) {
+              errorRetryCountRef.current += 1;
+              let resumeAt = 0;
+              try {
+                resumeAt = Math.max(0, Math.floor(playerRef.current?.getCurrentTime?.() || 0));
+              } catch {}
+              console.warn(`[YT] Erro HTML5 transitório (código 5). Tentando recuperar em ${resumeAt}s (tentativa ${errorRetryCountRef.current}/2)...`);
+              loadingTrackRef.current = true;
+              if (loadingTrackTimerRef.current) clearTimeout(loadingTrackTimerRef.current);
+              loadingTrackTimerRef.current = setTimeout(() => {
+                loadingTrackRef.current = false;
+              }, 4000);
+
+              if (errorRetryTimerRef.current) clearTimeout(errorRetryTimerRef.current);
+              errorRetryTimerRef.current = setTimeout(() => {
+                const st = useAppStore.getState();
+                if (!st.inVoice || !st.isPlaying || st.currentVideoId !== curVid || !playerRef.current) return;
+                try {
+                  (playerRef.current as any).loadVideoById({
+                    videoId: curVid,
+                    startSeconds: resumeAt,
+                    suggestedQuality: 'default'
+                  });
+                  playerRef.current.playVideo?.();
+                } catch {
+                  try {
+                    playerRef.current.loadVideoById(curVid, resumeAt);
+                    playerRef.current.playVideo?.();
+                  } catch {}
+                }
+              }, 400);
+              return;
+            }
+
             let msg = `Erro ao reproduzir vídeo do YouTube (código ${code}).`;
             if (code === 150 || code === 101) {
               msg = 'Este vídeo não permite reprodução incorporada fora do YouTube.';
@@ -576,6 +650,20 @@ export function useYouTube(
             }
 
             if (event.data === window.YT.PlayerState.PLAYING) {
+              loadingTrackRef.current = false;
+              if (loadingTrackTimerRef.current) {
+                clearTimeout(loadingTrackTimerRef.current);
+                loadingTrackTimerRef.current = null;
+              }
+              if (pauseRecoveryTimerRef.current) {
+                clearTimeout(pauseRecoveryTimerRef.current);
+                pauseRecoveryTimerRef.current = null;
+              }
+              if (stabilityResetTimerRef.current) clearTimeout(stabilityResetTimerRef.current);
+              stabilityResetTimerRef.current = setTimeout(() => {
+                errorRetryCountRef.current = 0;
+              }, 8000);
+
               // Sincronização automática para novos participantes que entram na call
               if (pendingSeekSecondsRef.current !== null && pendingSeekSecondsRef.current > 0) {
                 const target = pendingSeekSecondsRef.current;
@@ -628,7 +716,8 @@ export function useYouTube(
             }
             
             if (event.data === window.YT.PlayerState.ENDED) {
-              if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+              loadingTrackRef.current = false;
+              clearPlaybackTimers();
               if (!suppressEndedRef.current && currentTokenRef.current !== null) {
                 // When PiP is active, the PiP window handles queue advancement via
                 // sendAction('skip') on its own ENDED event — suppress here to avoid double-skip
@@ -640,7 +729,55 @@ export function useYouTube(
               useAppStore.getState().setIsPlaying(false);
             }
             if (event.data === window.YT.PlayerState.PAUSED) {
-               if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+              if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+              if (stabilityResetTimerRef.current) {
+                clearTimeout(stabilityResetTimerRef.current);
+                stabilityResetTimerRef.current = null;
+              }
+
+              // Watchdog: o iframe do YouTube em Chromium/Electron pode pausar sozinho
+              // por throttling/foco/buffer mesmo com a música ainda tocando na call.
+              if (!intentionalPauseRef.current && !loadingTrackRef.current) {
+                if (pauseRecoveryTimerRef.current) clearTimeout(pauseRecoveryTimerRef.current);
+                pauseRecoveryTimerRef.current = setTimeout(() => {
+                  const st = useAppStore.getState();
+                  if (
+                    !st.inVoice ||
+                    !st.isPlaying ||
+                    st.isPiPActive ||
+                    !st.currentVideoId ||
+                    intentionalPauseRef.current ||
+                    loadingTrackRef.current
+                  ) {
+                    return;
+                  }
+                  try {
+                    const ytState = playerRef.current?.getPlayerState?.();
+                    if (ytState === window.YT.PlayerState.PAUSED) {
+                      const now = Date.now();
+                      if (now - autoResumeWindowRef.current.windowStart > 30000) {
+                        autoResumeWindowRef.current = { windowStart: now, count: 0 };
+                      }
+                      if (autoResumeWindowRef.current.count >= 5) {
+                        console.warn('[YT] Limite de auto-retomada atingido em 30s; aguardando ação manual.');
+                        return;
+                      }
+                      autoResumeWindowRef.current.count += 1;
+                      console.warn('[YT] Pausa inesperada detectada (state=2). Retomando reprodução automaticamente...');
+                      if (typeof (window as any).electron?.forceUnmute === 'function') {
+                        (window as any).electron.forceUnmute();
+                      }
+                      playerRef.current?.playVideo?.();
+                      const { ytVol, callMuted } = useAudioStore.getState();
+                      const targetVol = callMuted ? 0 : ytVol;
+                      if (targetVol > 0) {
+                        playerRef.current?.unMute?.();
+                        playerRef.current?.setVolume?.(targetVol);
+                      }
+                    }
+                  } catch {}
+                }, 400);
+              }
             }
           },
         },
@@ -649,7 +786,7 @@ export function useYouTube(
 
     playerInitPromiseRef.current = promise;
     return promise;
-  }, [onMusicEnded, applyCCState]);
+  }, [onMusicEnded, applyCCState, clearPlaybackTimers]);
 
   const playYouTube = useCallback(
     async (videoId: string, startSeconds: number, token: number) => {
@@ -658,8 +795,38 @@ export function useYouTube(
         console.log('[YT] playYouTube bloqueado: usuário fora da call de voz');
         return;
       }
+
+      // Evitar recarregar o mesmo vídeo/token em reconexões de socket quando o player já está ativo
+      if (
+        token !== 0 &&
+        currentTokenRef.current === token &&
+        loadedVideoIdRef.current === videoId &&
+        playerRef.current
+      ) {
+        try {
+          const iframe = (playerRef.current as any).getIframe?.();
+          if (iframe && iframe.isConnected) {
+            intentionalPauseRef.current = false;
+            const currentPos = playerRef.current.getCurrentTime?.() || 0;
+            if (startSeconds > 0 && Math.abs(currentPos - startSeconds) > 5) {
+              playerRef.current.seekTo?.(startSeconds, true);
+            }
+            playerRef.current.playVideo?.();
+            return;
+          }
+        } catch {}
+      }
+
       currentTokenRef.current = token;
+      loadedVideoIdRef.current = videoId;
       suppressEndedRef.current = false;
+      intentionalPauseRef.current = false;
+      errorRetryCountRef.current = 0;
+      clearPlaybackTimers();
+      loadingTrackRef.current = true;
+      loadingTrackTimerRef.current = setTimeout(() => {
+        loadingTrackRef.current = false;
+      }, 4000);
 
       // Sempre que um novo vídeo for reproduzido, pré-selecionar qualidade automática
       targetQualityRef.current = 'auto';
@@ -710,11 +877,6 @@ export function useYouTube(
       }
       applyCCState(isCCEnabledRef.current);
 
-      // Pré-selecionar qualidade automática no stream recém-carregado
-      setTimeout(() => {
-        forceQualityOnPlayer('default');
-      }, 500);
-
       const { ytVol, callMuted } = useAudioStore.getState();
       const { isPiPActive, inVoice: currentInVoice } = useAppStore.getState();
       const targetVol = (callMuted || isPiPActive || !currentInVoice) ? 0 : ytVol;
@@ -722,13 +884,17 @@ export function useYouTube(
       if (targetVol > 0) player.unMute();
       else player.mute();
     },
-    [ensurePlayer, applyCCState, forceQualityOnPlayer]
+    [ensurePlayer, applyCCState, clearPlaybackTimers]
   );
 
   const stopYouTube = useCallback(async () => {
     suppressEndedRef.current = true;
+    intentionalPauseRef.current = true;
+    loadingTrackRef.current = false;
+    loadedVideoIdRef.current = null;
+    currentTokenRef.current = null;
     targetQualityRef.current = 'auto';
-    if (volumeIntervalRef.current) clearInterval(volumeIntervalRef.current);
+    clearPlaybackTimers();
     try {
       if (playerRef.current) {
         playerRef.current.pauseVideo?.();
@@ -748,15 +914,21 @@ export function useYouTube(
       (window as any).electron?.closePipWindow?.();
       store.setPiPActive(false);
     }
-  }, []);
+  }, [clearPlaybackTimers]);
 
   const pauseYouTube = useCallback(() => {
+    intentionalPauseRef.current = true;
+    if (pauseRecoveryTimerRef.current) {
+      clearTimeout(pauseRecoveryTimerRef.current);
+      pauseRecoveryTimerRef.current = null;
+    }
     playerRef.current?.pauseVideo();
     useAppStore.getState().setIsPlaying(false);
   }, []);
 
   const resumeYouTube = useCallback(() => {
     if (!useAppStore.getState().inVoice) return;
+    intentionalPauseRef.current = false;
     playerRef.current?.playVideo();
     useAppStore.getState().setIsPlaying(true);
   }, []);
@@ -800,7 +972,9 @@ export function useYouTube(
         player.mute();
         player.playVideo();
         setTimeout(() => {
-          if (useAppStore.getState().isPlaying) return;
+          const st = useAppStore.getState();
+          if (st.isPlaying || st.currentVideoId) return;
+          intentionalPauseRef.current = true;
           if (typeof player.stopVideo === 'function') player.stopVideo();
           const targetVol = useAudioStore.getState().callMuted ? 0 : useAudioStore.getState().ytVol;
           if (targetVol > 0 && typeof player.unMute === 'function') {

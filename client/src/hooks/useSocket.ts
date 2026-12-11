@@ -57,7 +57,7 @@ interface ServerToClientEvents {
   room_info: (room: RoomInfo) => void;
   server_muted: () => void;
   server_unmuted: () => void;
-  kicked_from_voice: () => void;
+  kicked_from_voice: (byName?: string) => void;
   kicked_from_room: () => void;
   channel_created: (channel: ServerChannel) => void;
   channel_updated: (channel: ServerChannel) => void;
@@ -854,8 +854,11 @@ export function useSocket(callbacks: SocketCallbacks) {
       store.addSystemMessage('Você foi desmutado por um administrador.');
     });
 
-    socket.on('kicked_from_voice', () => {
-      store.addSystemMessage('Você foi desconectado da chamada por um administrador.');
+    socket.on('kicked_from_voice', (byName?: string) => {
+      const msg = byName
+        ? `Você foi desconectado da chamada por ${byName}.`
+        : 'Você foi desconectado da chamada.';
+      store.addSystemMessage(msg);
       callbacksRef.current.onKickedFromVoice?.();
     });
 
