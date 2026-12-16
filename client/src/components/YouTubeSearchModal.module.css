@@ -348,6 +348,36 @@
   border-color: var(--accent-primary);
 }
 
+.playlistBanner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+}
+
+.playlistAddAllBtn {
+  background: var(--accent-primary);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-contrast, #ffffff);
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.playlistAddAllBtn:hover {
+  background: var(--accent-hover);
+}
+
 /* Empty / Loading states */
 .stateMessage {
   display: flex;

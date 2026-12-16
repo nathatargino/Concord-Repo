@@ -1005,6 +1005,10 @@ export default function App() {
                 const reqName = requesterName || store.myName || undefined;
                 socket.emit('request_music', url, title, playNow, reqName);
               }}
+              onRequestPlaylist={(payload) => {
+                const reqName = payload.clientRequestedBy || store.myName || undefined;
+                socket.emit('request_music_playlist', { ...payload, clientRequestedBy: reqName });
+              }}
               onMusicAction={(action) => {
                 socket.emit('music_action', action);
               }}
@@ -1077,6 +1081,14 @@ export default function App() {
                     }
                     const reqName = requesterName || store.myName || undefined;
                     socket.emit('request_music', url, title, playNow, reqName);
+                  }}
+                  onRequestPlaylist={(payload) => {
+                    if (!store.inVoice) {
+                      notifyInChat('Você precisa estar em uma call de voz para adicionar playlists.');
+                      return;
+                    }
+                    const reqName = payload.clientRequestedBy || store.myName || undefined;
+                    socket.emit('request_music_playlist', { ...payload, clientRequestedBy: reqName });
                   }}
                   onRemoveFromQueue={(token) => socket.emit('remove_from_queue', token)}
                   onReorderQueue={(oldIndex, newIndex) => socket.emit('reorder_queue', oldIndex, newIndex)}

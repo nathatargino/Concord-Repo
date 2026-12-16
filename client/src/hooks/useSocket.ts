@@ -109,6 +109,14 @@ interface ClientToServerEvents {
   update_server: (serverId: string, newName?: string, newIconUrl?: string) => void;
   set_user_role: (targetId: string, role: 'owner' | 'sub_owner' | 'member') => void;
   request_music: (url: string, title?: string, playNow?: boolean, requester?: string) => void;
+  request_music_playlist: (payload: {
+    urlOrPlaylistId?: string;
+    tracks?: Array<{ videoId: string; title?: string }>;
+    playlistTitle?: string;
+    playNow?: boolean;
+    shuffle?: boolean;
+    clientRequestedBy?: string;
+  }) => void;
   music_action: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
   music_seek: (time: number) => void;
   remove_from_queue: (token: number) => void;

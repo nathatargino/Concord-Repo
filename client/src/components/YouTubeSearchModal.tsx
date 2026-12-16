@@ -1,12 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { searchYouTube, type YouTubeSearchResult } from '../services/youtubeSearch';
+import {
+  searchYouTube,
+  fetchYouTubePlaylist,
+  extractPlaylistId,
+  type YouTubeSearchResult,
+  type YouTubePlaylistResult,
+} from '../services/youtubeSearch';
 import styles from './YouTubeSearchModal.module.css';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSelectVideo: (videoId: string, title?: string) => void;
+  onSelectPlaylist?: (playlist: YouTubePlaylistResult) => void;
   isCurrentlyPlaying: boolean;
 }
 
@@ -14,10 +21,14 @@ export const YouTubeSearchModal: React.FC<Props> = ({
   isOpen,
   onClose,
   onSelectVideo,
+  onSelectPlaylist,
   isCurrentlyPlaying
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<YouTubeSearchResult[]>([]);
+  const [resolvedPlaylist, setResolvedPlaylist] = useState<YouTubePlaylistResult | null>(null);
+  const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [playlistAdded, setPlaylistAdded] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
@@ -36,6 +47,9 @@ export const YouTubeSearchModal: React.FC<Props> = ({
       (window as any).electron?.setModalActive?.(false);
       setQuery('');
       setResults([]);
+      setResolvedPlaylist(null);
+      setPlaylistError(null);
+      setPlaylistAdded(false);
       setHasSearched(false);
       setAddedIds(new Set());
     }
@@ -62,6 +76,9 @@ export const YouTubeSearchModal: React.FC<Props> = ({
     if (!q) {
       if (abortControllerRef.current) abortControllerRef.current.abort();
       setResults([]);
+      setResolvedPlaylist(null);
+      setPlaylistError(null);
+      setPlaylistAdded(false);
       setIsLoading(false);
       setHasSearched(false);
       return;
@@ -75,13 +92,29 @@ export const YouTubeSearchModal: React.FC<Props> = ({
 
     setIsLoading(true);
     setHasSearched(true);
+    setPlaylistError(null);
+    setPlaylistAdded(false);
     try {
+      if (extractPlaylistId(q)) {
+        setResults([]);
+        const pl = await fetchYouTubePlaylist(q, controller.signal);
+        setResolvedPlaylist(pl);
+        return;
+      }
+      setResolvedPlaylist(null);
       const items = await searchYouTube(q, undefined, controller.signal);
       setResults(items);
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
         console.error('[YouTube Search Modal] Search error:', err);
-        setResults([]);
+        if (extractPlaylistId(q)) {
+          setResolvedPlaylist(null);
+          setPlaylistError(
+            err?.message || 'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.'
+          );
+        } else {
+          setResults([]);
+        }
       }
     } finally {
       if (abortControllerRef.current === controller) {
@@ -100,6 +133,9 @@ export const YouTubeSearchModal: React.FC<Props> = ({
 
     if (!val.trim()) {
       setResults([]);
+      setResolvedPlaylist(null);
+      setPlaylistError(null);
+      setPlaylistAdded(false);
       setIsLoading(false);
       setHasSearched(false);
       return;
@@ -108,7 +144,7 @@ export const YouTubeSearchModal: React.FC<Props> = ({
     // Debounce search by 450ms to provide smooth typing without lagging
     searchTimeoutRef.current = setTimeout(() => {
       executeSearch(val);
-    }, 450);
+    }, extractPlaylistId(val) ? 180 : 450);
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -164,7 +200,7 @@ export const YouTubeSearchModal: React.FC<Props> = ({
               ref={inputRef}
               type="text"
               className={styles.searchInput}
-              placeholder="Digite o nome da música, artista ou cole o link..."
+              placeholder="Digite o nome da música, artista ou cole link de vídeo/playlist..."
               value={query}
               onChange={handleInputChange}
             />
@@ -175,6 +211,9 @@ export const YouTubeSearchModal: React.FC<Props> = ({
                 onClick={() => {
                   setQuery('');
                   setResults([]);
+                  setResolvedPlaylist(null);
+                  setPlaylistError(null);
+                  setPlaylistAdded(false);
                   setHasSearched(false);
                   inputRef.current?.focus();
                 }}
@@ -191,8 +230,97 @@ export const YouTubeSearchModal: React.FC<Props> = ({
           {isLoading ? (
             <div className={styles.stateMessage}>
               <div className={styles.spinner} />
-              <span className={styles.stateText}>Pesquisando no YouTube...</span>
+              <span className={styles.stateText}>
+                {extractPlaylistId(query) ? 'Carregando playlist do YouTube...' : 'Pesquisando no YouTube...'}
+              </span>
             </div>
+          ) : playlistError ? (
+            <div className={styles.stateMessage}>
+              <span className={styles.stateIcon} style={{ color: '#f59e0b' }}>
+                <i className="fa-solid fa-triangle-exclamation" />
+              </span>
+              <span className={styles.stateText}>{playlistError}</span>
+            </div>
+          ) : resolvedPlaylist ? (
+            <>
+              <div className={styles.playlistBanner}>
+                <div className={styles.thumbWrapper}>
+                  <img
+                    src={resolvedPlaylist.thumbnailUrl}
+                    alt={resolvedPlaylist.title}
+                    className={styles.thumbnail}
+                  />
+                  <span className={styles.durationBadge}>{resolvedPlaylist.tracks.length} faixas</span>
+                </div>
+                <div className={styles.videoDetails}>
+                  <span className={styles.videoTitle}>{resolvedPlaylist.title}</span>
+                  <div className={styles.videoMetaRow}>
+                    <span className={styles.channelName}>{resolvedPlaylist.author}</span>
+                    <span className={styles.metaDot}>•</span>
+                    <span className={styles.metaText}>Playlist do YouTube</span>
+                  </div>
+                </div>
+                {onSelectPlaylist && (
+                  <button
+                    type="button"
+                    className={styles.playlistAddAllBtn}
+                    onClick={() => {
+                      onSelectPlaylist(resolvedPlaylist);
+                      setPlaylistAdded(true);
+                    }}
+                  >
+                    {playlistAdded ? (
+                      <>
+                        <i className="fa-solid fa-check" />
+                        <span>Adicionada</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="fa-solid fa-plus" />
+                        <span>Adicionar Todas</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              {resolvedPlaylist.tracks.map((item) => (
+                <div
+                  key={item.videoId}
+                  className={styles.resultCard}
+                  onClick={() => handlePickResult(item)}
+                  title={isCurrentlyPlaying ? 'Adicionar à fila' : 'Tocar agora'}
+                >
+                  <div className={styles.thumbWrapper}>
+                    <img
+                      src={item.thumbnailUrl}
+                      alt={item.title}
+                      className={styles.thumbnail}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.src = `https://img.youtube.com/vi/${item.videoId}/hqdefault.jpg`;
+                      }}
+                    />
+                    {item.duration && <span className={styles.durationBadge}>{item.duration}</span>}
+                  </div>
+                  <div className={styles.videoDetails}>
+                    <span className={styles.videoTitle}>{item.title}</span>
+                    <div className={styles.videoMetaRow}>
+                      <span className={styles.channelName}>{item.channelTitle}</span>
+                    </div>
+                  </div>
+                  <div className={styles.playActionBtn}>
+                    {addedIds.has(item.videoId) ? (
+                      <span style={{ color: '#22c55e', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                        <span>Adicionado</span>
+                      </span>
+                    ) : (
+                      <span>{isCurrentlyPlaying ? 'Fila' : 'Tocar'}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </>
           ) : results.length > 0 ? (
             results.map((item) => (
               <div
