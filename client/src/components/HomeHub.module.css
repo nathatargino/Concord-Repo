@@ -151,7 +151,7 @@
 /* Featured 1-Click Action Bar */
 .actionsBar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 14px;
   position: relative;
   z-index: 2;
@@ -186,6 +186,16 @@
   background: var(--surface-card-hover, var(--bg-card-hover));
 }
 
+.actionCardMusic {
+  border-color: rgba(192, 132, 252, 0.35);
+  background: var(--surface-card, var(--bg-card));
+}
+
+.actionCardMusic:hover {
+  border-color: #c084fc;
+  background: var(--surface-card-hover, var(--bg-card-hover));
+}
+
 .actionCardContent {
   display: flex;
   align-items: center;
@@ -210,6 +220,42 @@
   background: var(--success-soft);
   border: 1px solid var(--success-border);
   color: var(--success-color);
+}
+
+.actionIconWrapperMusic {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.2), rgba(219, 39, 119, 0.18));
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  color: #e879f9;
+}
+
+.musicRoomCard {
+  border-color: rgba(192, 132, 252, 0.3) !important;
+}
+
+.musicRoomBadge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(192, 132, 252, 0.34);
+  color: #e879f9;
+}
+
+.modalIconMusic {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.22), rgba(219, 39, 119, 0.2)) !important;
+  border-color: rgba(192, 132, 252, 0.4) !important;
+  color: #e879f9 !important;
+}
+
+.confirmBtnMusic {
+  background: linear-gradient(135deg, #9333ea, #db2777) !important;
+}
+
+.confirmBtnMusic:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
 .actionInfo {
@@ -319,9 +365,24 @@
 
 .roomCardTop {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.roomCardMetaRow {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.roomCardTags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 
 .roomCardInfo {
@@ -334,6 +395,7 @@
 .roomName {
   font-weight: 700;
   font-size: 14.5px;
+  line-height: 1.35;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -348,17 +410,18 @@
 }
 
 .timeBadge {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 6px;
   background: var(--warning-soft);
   color: var(--warning-text);
   border: 1px solid var(--warning-border);
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .roomCardFooter {

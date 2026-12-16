@@ -1,0 +1,446 @@
+/* ==========================================================================
+   MINECRAFT — LAUNCHER & BEDROCK EDITION UI
+   - Base Deepslate (#141714 / #1E221E / #2A2F2A) com backdrop-filter blur(8px)
+     e opacidade 86-94% para profundidade e leitura nítida.
+   - Blocos 3D táteis SOMENTE em containers externos (painéis, cards, modais,
+     botões e inputs) — NUNCA em títulos, subtítulos ou wrappers de texto.
+   - Hierarquia de minérios:
+       • Esmeralda / Grama (#3C8527 / #52A535) → Ações primárias & ativo
+       • Diamante (#4AEDD9) → Interativos, foco, sliders/progresso & badges
+       • Ouro / XP (#E8C547) → Timers, preços & alertas
+       • Redstone (#D9383A) → Ações destrutivas, mutar & encerrar
+   - Tipografia seletiva: Silkscreen apenas em títulos, nomes de sala/servidor,
+     botões principais e badges, com line-height generoso para acentos.
+   ========================================================================== */
+
+/* Faixa superior discreta estilo Bloco de Grama + Terra */
+html[data-theme-preset="minecraft"] body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    #3C8527 0 14px,
+    #52A535 14px 28px,
+    #337020 28px 42px
+  );
+  border-bottom: 2px solid #2A1E14;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+/* Camada escurecida sobre o wallpaper para contraste nítido */
+html[data-theme-preset="minecraft"] [class*="_appContainer_"] {
+  background-image:
+    linear-gradient(rgba(20, 23, 20, 0.72), rgba(20, 23, 20, 0.80)),
+    var(--bg-image, var(--theme-wallpaper, none)) !important;
+}
+
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_appContainer_"] {
+  background-image:
+    linear-gradient(rgba(218, 224, 216, 0.78), rgba(218, 224, 216, 0.84)),
+    var(--bg-image, var(--theme-wallpaper, none)) !important;
+}
+
+/* ── GEOMETRIA BLOCO / BEDROCK (CANTOS RETOS) ── */
+html[data-theme-preset="minecraft"] *,
+html[data-theme-preset="minecraft"] *::before,
+html[data-theme-preset="minecraft"] *::after {
+  border-radius: 0px !important;
+}
+
+/* ── TIPOGRAFIA: SANS-SERIF LIMPA NO CORPO, PIXELADA NOS DESTAQUES ── */
+html[data-theme-preset="minecraft"] body,
+html[data-theme-preset="minecraft"] p,
+html[data-theme-preset="minecraft"] input,
+html[data-theme-preset="minecraft"] textarea,
+html[data-theme-preset="minecraft"] li,
+html[data-theme-preset="minecraft"] [class*="_actionSub_"],
+html[data-theme-preset="minecraft"] [class*="_heroSub_"],
+html[data-theme-preset="minecraft"] [class*="_modalSubtitle_"],
+html[data-theme-preset="minecraft"] [class*="_modalDesc_"],
+html[data-theme-preset="minecraft"] [class*="_description_"],
+html[data-theme-preset="minecraft"] [class*="_musicInfoDesc_"] {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* Títulos e nomes com Silkscreen + line-height generoso para não cortar acentos (Á, Ú, Õ, Ç) */
+html[data-theme-preset="minecraft"] h1,
+html[data-theme-preset="minecraft"] h2,
+html[data-theme-preset="minecraft"] h3,
+html[data-theme-preset="minecraft"] [class*="_heroGreeting_"],
+html[data-theme-preset="minecraft"] [class*="_sectionTitle_"],
+html[data-theme-preset="minecraft"] [class*="_roomTitle_"],
+html[data-theme-preset="minecraft"] [class*="_serverTitle_"],
+html[data-theme-preset="minecraft"] [class*="_modalTitle_"],
+html[data-theme-preset="minecraft"] [class*="_nowPlayingTitle_"],
+html[data-theme-preset="minecraft"] [class*="_emptyStageTitle_"] {
+  font-family: 'Silkscreen', 'Space Grotesk', monospace !important;
+  line-height: 1.4 !important;
+  letter-spacing: -0.3px;
+  padding-top: 2px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Evita corte vertical de acentos em títulos dentro de cabeçalhos */
+html[data-theme-preset="minecraft"] [class*="_modalTitle_"],
+html[data-theme-preset="minecraft"] [class*="_heroGreeting_"],
+html[data-theme-preset="minecraft"] [class*="_sectionTitle_"] {
+  overflow: visible !important;
+}
+
+/* Títulos dos cards de ação (1 linha limpa sem quebrar apertado) */
+html[data-theme-preset="minecraft"] [class*="_actionTitle_"] {
+  font-family: 'Silkscreen', 'Space Grotesk', monospace !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  letter-spacing: -0.4px;
+  padding-top: 1px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Badges e etiquetas compactas em fonte pixelada */
+html[data-theme-preset="minecraft"] [class*="_eyebrow_"],
+html[data-theme-preset="minecraft"] [class*="_meTag_"],
+html[data-theme-preset="minecraft"] [class*="_timerChip_"],
+html[data-theme-preset="minecraft"] [class*="_timeBadge_"],
+html[data-theme-preset="minecraft"] [class*="_musicRoomBadge_"],
+html[data-theme-preset="minecraft"] [class*="_badge_"] {
+  font-family: 'Silkscreen', 'Space Grotesk', monospace !important;
+  font-size: 9.5px !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.2px;
+}
+
+/* Sombra pixelada sutil nos títulos grandes no modo escuro */
+html[data-theme-preset="minecraft"][data-theme="dark"] h1,
+html[data-theme-preset="minecraft"][data-theme="dark"] h2,
+html[data-theme-preset="minecraft"][data-theme="dark"] [class*="_heroGreeting_"],
+html[data-theme-preset="minecraft"][data-theme="dark"] [class*="_modalTitle_"] {
+  text-shadow: 2px 2px 0px rgba(0, 0, 0, 0.72);
+}
+
+/* Garantia absoluta: nunca aplicar moldura 3D em textos/subtítulos/wrappers internos */
+html[data-theme-preset="minecraft"] [class*="_modalHeader_"],
+html[data-theme-preset="minecraft"] [class*="_modalHeaderLeft_"],
+html[data-theme-preset="minecraft"] [class*="_modalHeaderTitles_"],
+html[data-theme-preset="minecraft"] [class*="_modalSubtitle_"],
+html[data-theme-preset="minecraft"] [class*="_modalDesc_"],
+html[data-theme-preset="minecraft"] [class*="_modalActions_"],
+html[data-theme-preset="minecraft"] [class*="_modalBody_"],
+html[data-theme-preset="minecraft"] [class*="_actionCardContent_"],
+html[data-theme-preset="minecraft"] [class*="_actionInfo_"],
+html[data-theme-preset="minecraft"] [class*="_roomCardTop_"],
+html[data-theme-preset="minecraft"] [class*="_roomCardInfo_"],
+html[data-theme-preset="minecraft"] [class*="_roomCardFooter_"] {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ── SUPERFÍCIES PRINCIPAIS EM DEEPSLATE + GLASSMORPHISM BLUR(8px) ── */
+html[data-theme-preset="minecraft"] aside,
+html[data-theme-preset="minecraft"] [class*="_homeSection_"],
+html[data-theme-preset="minecraft"] [class*="_chatSection_"],
+html[data-theme-preset="minecraft"] [class*="_panel_"],
+html[data-theme-preset="minecraft"] [class*="_modal_"],
+html[data-theme-preset="minecraft"] [class*="_modalContent_"],
+html[data-theme-preset="minecraft"] [class*="_pixModal_"] {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid #0B0D0B;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.10),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.52),
+    0 4px 12px rgba(0, 0, 0, 0.38);
+}
+
+html[data-theme-preset="minecraft"][data-theme="light"] aside,
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_homeSection_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_chatSection_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_panel_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_modal_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_modalContent_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_pixModal_"] {
+  border-color: #6B756A;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.85),
+    inset -2px -3px 0 rgba(68, 78, 66, 0.34),
+    0 4px 10px rgba(24, 30, 24, 0.16);
+}
+
+/* ── CARDS DEEPSLATE COM RELEVO 3D TÁTIL (APENAS CONTAINER EXTERNO) ── */
+html[data-theme-preset="minecraft"] [class*="_actionCard_"],
+html[data-theme-preset="minecraft"] [class*="_roomCard_"],
+html[data-theme-preset="minecraft"] [class*="_serverCard_"],
+html[data-theme-preset="minecraft"] [class*="_product_"],
+html[data-theme-preset="minecraft"] [class*="_musicInfoCard_"] {
+  background: #1E221E !important;
+  border: 2px solid #0D100D !important;
+  border-bottom: 4px solid #090B09 !important;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.11),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45) !important;
+  transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_actionCard_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_roomCard_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_serverCard_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_product_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_musicInfoCard_"] {
+  background: #EFF3EE !important;
+  border-color: #7E8A7C !important;
+  border-bottom: 4px solid #5D685B !important;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.92),
+    inset -2px -2px 0 rgba(70, 82, 68, 0.28) !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_actionCard_"]:hover,
+html[data-theme-preset="minecraft"] [class*="_roomCard_"]:hover,
+html[data-theme-preset="minecraft"] [class*="_serverCard_"]:hover,
+html[data-theme-preset="minecraft"] [class*="_product_"]:hover {
+  background: #2A2F2A !important;
+  border-color: #4AEDD9 !important;
+  border-bottom-color: #1D7C72 !important;
+  transform: translateY(-2px);
+}
+
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_actionCard_"]:hover,
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_roomCard_"]:hover,
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_serverCard_"]:hover,
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_product_"]:hover {
+  background: #FFFFFF !important;
+  border-color: #0E9AA7 !important;
+  border-bottom-color: #0A6C75 !important;
+}
+
+/* ── BOTÕES PRIMÁRIOS CLÁSSICOS DO MINECRAFT LAUNCHER (VERDE GRAMA + BEVEL 4px) ── */
+html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_primaryButton_"],
+html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_joinBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_musicCopyBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_emptyStageCta_"],
+html[data-theme-preset="minecraft"] button[class*="_searchActionBtnPrimary_"],
+html[data-theme-preset="minecraft"] button[class*="_playPauseBtn_"] {
+  font-family: 'Silkscreen', 'Space Grotesk', monospace !important;
+  font-size: 11px;
+  line-height: 1.35;
+  background: #3C8527 !important;
+  border: 2px solid #0E1F09 !important;
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 2px 0 #6BCB4B,
+    inset 2px 0 0 rgba(255, 255, 255, 0.22),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22),
+    inset 0 -4px 0 #215114 !important;
+  transition: transform 0.06s ease, background-color 0.12s ease, box-shadow 0.06s ease;
+}
+
+html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_primaryButton_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_joinBtn_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_musicCopyBtn_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_emptyStageCta_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_searchActionBtnPrimary_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_playPauseBtn_"]:hover:not(:disabled) {
+  background: #52A535 !important;
+  box-shadow:
+    inset 0 2px 0 #84DF66,
+    inset 2px 0 0 rgba(255, 255, 255, 0.28),
+    inset -2px 0 0 rgba(0, 0, 0, 0.22),
+    inset 0 -4px 0 #2B691A !important;
+}
+
+/* Efeito físico de "afundar" ao clicar */
+html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_primaryButton_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_joinBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_musicCopyBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_emptyStageCta_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_searchActionBtnPrimary_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_playPauseBtn_"]:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0 #215114 !important;
+}
+
+/* Botões secundários com bevel 3D tátil em ardósia */
+html[data-theme-preset="minecraft"] button[class*="_previewButton_"],
+html[data-theme-preset="minecraft"] button[class*="_cancelBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_musicLeaveBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_emptyQueueBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_transportBtn_"],
+html[data-theme-preset="minecraft"] button[class*="_iconBtn_"] {
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.14),
+    inset -2px -3px 0 rgba(0, 0, 0, 0.45);
+  transition: transform 0.06s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+
+html[data-theme-preset="minecraft"] button[class*="_previewButton_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_cancelBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_musicLeaveBtn_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_transportBtn_"]:not(:disabled):active {
+  transform: translateY(2px);
+}
+
+/* ── ITENS ATIVOS NA SIDEBAR E ABAS (VERDE ESMERALDA SUTIL) ── */
+html[data-theme-preset="minecraft"] [class*="_channelActive_"],
+html[data-theme-preset="minecraft"] [class*="_rightTabBtnActive_"],
+html[data-theme-preset="minecraft"] [class*="_modeToggleBtnActive_"] {
+  background: rgba(60, 133, 39, 0.28) !important;
+  border-color: #52A535 !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 3px 0 0 #52A535 !important;
+}
+
+/* ── MINÉRIO 1: VERDE ESMERALDA / GRAMA (STATUS ONLINE & AÇÃO) ── */
+html[data-theme-preset="minecraft"] [class*="_heroName_"] {
+  color: #52A535 !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_actionIconWrapperSuccess_"] {
+  background: rgba(60, 133, 39, 0.22) !important;
+  border: 2px solid #52A535 !important;
+  color: #7EE05E !important;
+}
+
+/* ── MINÉRIO 2: AZUL DIAMANTE (#4AEDD9) — INTERATIVOS, SLIDERS, FOCO & BADGES ESPECIAIS ── */
+html[data-theme-preset="minecraft"] [class*="_listenersPill_"] i,
+html[data-theme-preset="minecraft"] [class*="_actionIconWrapperMusic_"],
+html[data-theme-preset="minecraft"] [class*="_musicInfoHeader_"],
+html[data-theme-preset="minecraft"] [class*="_musicRoomBadge_"],
+html[data-theme-preset="minecraft"] [class*="_musicListenerSubtitle_"],
+html[data-theme-preset="minecraft"] [class*="_eyebrow_"] {
+  color: var(--mc-diamond, #4AEDD9) !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_actionIconWrapperMusic_"],
+html[data-theme-preset="minecraft"] [class*="_musicRoomBadge_"] {
+  background: rgba(74, 237, 217, 0.14) !important;
+  border: 2px solid rgba(74, 237, 217, 0.48) !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_seekFill_"] {
+  background: linear-gradient(90deg, #2BB8A8, #4AEDD9) !important;
+  box-shadow: 0 0 8px rgba(74, 237, 217, 0.42);
+}
+
+html[data-theme-preset="minecraft"] input[type="range"]::-webkit-slider-thumb {
+  border-radius: 0px !important;
+  background: var(--mc-diamond, #4AEDD9) !important;
+  border: 2px solid #0C3B36 !important;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+html[data-theme-preset="minecraft"] input[type="range"]::-moz-range-thumb {
+  border-radius: 0px !important;
+  background: var(--mc-diamond, #4AEDD9) !important;
+  border: 2px solid #0C3B36 !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_searchForm_"]:focus-within,
+html[data-theme-preset="minecraft"] [class*="_searchBar_"]:focus-within,
+html[data-theme-preset="minecraft"] [class*="_quickConnectBox_"]:focus-within {
+  border-color: var(--mc-diamond, #4AEDD9) !important;
+  box-shadow: 0 0 0 2px rgba(74, 237, 217, 0.24) !important;
+}
+
+html[data-theme-preset="minecraft"] input[type="text"]:not([class*="_searchInput_"]):not([class*="_quickConnectInput_"]),
+html[data-theme-preset="minecraft"] input[type="url"],
+html[data-theme-preset="minecraft"] input[type="email"],
+html[data-theme-preset="minecraft"] input[type="password"],
+html[data-theme-preset="minecraft"] textarea {
+  border-width: 2px;
+  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme-preset="minecraft"] input:not([class*="_searchInput_"]):not([class*="_quickConnectInput_"]):focus,
+html[data-theme-preset="minecraft"] textarea:focus {
+  border-color: var(--mc-diamond, #4AEDD9) !important;
+  box-shadow:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.48),
+    0 0 0 2px rgba(74, 237, 217, 0.26) !important;
+}
+
+/* ── MINÉRIO 3: DOURADO / XP (#E8C547) — TIMERS, PREÇOS & ALERTAS ── */
+html[data-theme-preset="minecraft"] [class*="_timerChip_"],
+html[data-theme-preset="minecraft"] [class*="_timeBadge_"],
+html[data-theme-preset="minecraft"] [class*="_product_"] [class*="_badge_"] {
+  background: rgba(232, 197, 71, 0.16) !important;
+  border: 2px solid rgba(232, 197, 71, 0.52) !important;
+  color: var(--mc-gold, #E8C547) !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_previewClock_"] strong {
+  color: var(--mc-gold, #E8C547) !important;
+}
+
+/* ── MINÉRIO 4: VERMELHO REDSTONE (#D9383A) — AÇÕES DESTRUTIVAS, MUTAR & SAIR ── */
+html[data-theme-preset="minecraft"] [class*="_deleteBtn_"],
+html[data-theme-preset="minecraft"] [class*="_toggleBtnMuted_"],
+html[data-theme-preset="minecraft"] [class*="_hangupBtn_"],
+html[data-theme-preset="minecraft"] [class*="_musicLeaveBtn_"]:hover {
+  border-color: var(--mc-redstone, #D9383A) !important;
+  color: #FF8284 !important;
+  background: rgba(217, 56, 58, 0.18) !important;
+}
+
+html[data-theme-preset="minecraft"] [class*="_controlBtnDanger_"] {
+  background: #D9383A !important;
+  border-color: #6B1416 !important;
+  color: #FFFFFF !important;
+}
+
+/* ── AVATARES & ÍCONES QUADRADOS DEEPSLATE ── */
+html[data-theme-preset="minecraft"] [class*="_avatarWrapper_"],
+html[data-theme-preset="minecraft"] [class*="_serverAvatar_"],
+html[data-theme-preset="minecraft"] [class*="_iconWrapper_"] {
+  border: 2px solid #3E463E;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.18),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+/* ── SELEÇÃO & SCROLLBARS DEEPSLATE ── */
+html[data-theme-preset="minecraft"] ::selection {
+  background: rgba(74, 237, 217, 0.34);
+  color: #FFFFFF;
+}
+
+html[data-theme-preset="minecraft"] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html[data-theme-preset="minecraft"] ::-webkit-scrollbar-track {
+  background: #121512;
+  border-left: 1px solid #262B26;
+}
+
+html[data-theme-preset="minecraft"] ::-webkit-scrollbar-thumb {
+  background: #3E463E;
+  border: 2px solid #121512;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme-preset="minecraft"] ::-webkit-scrollbar-thumb:hover {
+  background: #52A535;
+}

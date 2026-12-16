@@ -1,0 +1,951 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useAppStore } from '../stores/useAppStore';
+import { useAudioStore } from '../stores/useAudioStore';
+import { searchYouTube, type YouTubeSearchResult } from '../services/youtubeSearch';
+import { formatRoomTimeRemaining } from '../lib/supabase';
+import styles from './MusicRoomView.module.css';
+
+interface MusicRoomViewProps {
+  onRequestMusic: (url: string, title?: string, playNow?: boolean, requesterName?: string) => void;
+  onMusicAction: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
+  onMusicSeek: (time: number) => void;
+  onRemoveFromQueue: (token: number) => void;
+  onReorderQueue: (oldIndex: number, newIndex: number) => void;
+  getYtCurrentTime: () => number;
+  getYtDuration: () => number;
+  onSetQuality: (quality: string) => void;
+  getYtAvailableQualities: () => string[];
+  getYtQuality: () => string;
+  onUnlockAudio: () => void;
+}
+
+function extractVideoId(input: string): string | null {
+  const trimmed = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const patterns = [
+    /(?:v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:embed\/)([a-zA-Z0-9_-]{11})/,
+    /(?:shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:live\/)([a-zA-Z0-9_-]{11})/,
+    /(?:v\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const match = trimmed.match(p);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+function formatTime(secs: number): string {
+  if (!Number.isFinite(secs) || secs < 0) return '0:00';
+  const total = Math.floor(secs);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) {
+    return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+  }
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+const QUALITY_LABELS: Record<string, string> = {
+  auto: 'Automático',
+  highres: '4K+',
+  hd2880: '2880p',
+  hd2160: '2160p (4K)',
+  hd1440: '1440p',
+  hd1080: '1080p HD',
+  hd720: '720p HD',
+  large: '480p',
+  medium: '360p',
+  small: '240p',
+  tiny: '144p',
+};
+
+export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
+  onRequestMusic,
+  onMusicAction,
+  onMusicSeek,
+  onRemoveFromQueue,
+  onReorderQueue,
+  getYtCurrentTime,
+  getYtDuration,
+  onSetQuality,
+  getYtAvailableQualities,
+  getYtQuality,
+  onUnlockAudio,
+}) => {
+  const {
+    room,
+    users,
+    myName,
+    musicQueue,
+    currentVideoId,
+    currentTrackTitle,
+    currentRequestedBy,
+    trackMetaCache,
+    cacheTrackMeta,
+    isPlaying,
+    isBuffering,
+    musicStartTime,
+    ytAvailableQualities,
+  } = useAppStore();
+
+  const { ytVol, setYtVol } = useAudioStore();
+
+  const [viewMode, setViewMode] = useState<'cover' | 'video'>('cover');
+  const [rightTab, setRightTab] = useState<'queue' | 'search'>('queue');
+
+  // Search panel state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<YouTubeSearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [addedFeedbackIds, setAddedFeedbackIds] = useState<Set<string>>(new Set());
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+
+  // Playback progress & volume
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isDraggingSeek, setIsDraggingSeek] = useState(false);
+  const [seekValue, setSeekValue] = useState(0);
+  const seekLockRef = useRef<number>(0);
+  const lastNonZeroVolRef = useRef<number>(ytVol > 0 ? ytVol : 75);
+
+  // Drag & drop queue reorder
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Quality selector & Fullscreen
+  const [showQualityMenu, setShowQualityMenu] = useState(false);
+  const [selectedQuality, setSelectedQuality] = useState<string>(() => getYtQuality() || 'auto');
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  // Resolved track title fallback (keyed by videoId to avoid synchronous state reset)
+  const [fetchedTitleEntry, setFetchedTitleEntry] = useState<{ videoId: string; title: string } | null>(null);
+
+  // Live 14h countdown timestamp
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (ytVol > 0) {
+      lastNonZeroVolRef.current = ytVol;
+    }
+  }, [ytVol]);
+
+  // Fetch title from noembed if missing
+  useEffect(() => {
+    if (!currentVideoId) return;
+    const cached = trackMetaCache[currentVideoId]?.title;
+    if (currentTrackTitle || cached) return;
+    let cancelled = false;
+    fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${currentVideoId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d?.title) {
+          setFetchedTitleEntry({ videoId: currentVideoId, title: d.title });
+          cacheTrackMeta(currentVideoId, { title: d.title });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentVideoId, currentTrackTitle, trackMetaCache, cacheTrackMeta]);
+
+  // Sync current time / duration from YouTube player
+  useEffect(() => {
+    if (!currentVideoId) return;
+    const interval = setInterval(() => {
+      if (isDraggingSeek || Date.now() < seekLockRef.current) return;
+      const ytCur = getYtCurrentTime();
+      const ytDur = getYtDuration();
+      if (ytDur > 0) {
+        setDuration(ytDur);
+      }
+      if (ytCur > 0) {
+        setCurrentTime(ytCur);
+      } else if (isPlaying && musicStartTime) {
+        const estimated = Math.max(0, (Date.now() - musicStartTime) / 1000);
+        setCurrentTime(ytDur > 0 ? Math.min(estimated, ytDur) : estimated);
+      }
+    }, 300);
+    return () => clearInterval(interval);
+  }, [currentVideoId, isPlaying, musicStartTime, isDraggingSeek, getYtCurrentTime, getYtDuration]);
+
+  // Cleanup search timers on unmount
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
+
+  const executeSearch = useCallback(async (text: string) => {
+    const q = text.trim();
+    if (!q) {
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+      setSearchResults([]);
+      setIsSearching(false);
+      setHasSearched(false);
+      return;
+    }
+
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+
+    setIsSearching(true);
+    setHasSearched(true);
+    try {
+      const items = await searchYouTube(q, undefined, controller.signal);
+      setSearchResults(items);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('[MusicRoom] YouTube search error:', err);
+        setSearchResults([]);
+      }
+    } finally {
+      if (searchAbortRef.current === controller) {
+        setIsSearching(false);
+      }
+    }
+  }, []);
+
+  const handleSearchInputChange = (val: string) => {
+    setSearchQuery(val);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (!val.trim()) {
+      setSearchResults([]);
+      setIsSearching(false);
+      setHasSearched(false);
+      return;
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      executeSearch(val);
+    }, 420);
+  };
+
+  const handleAddTrack = useCallback(
+    (urlOrId: string, title?: string, playNow = false) => {
+      onUnlockAudio();
+      const vId = extractVideoId(urlOrId);
+      const requester = myName || 'Ouvinte';
+      if (vId) {
+        cacheTrackMeta(vId, { title, requestedBy: requester });
+        if (playNow || !currentVideoId || !isPlaying) {
+          useAppStore.getState().setCurrentRequestedBy(requester);
+          if (title) useAppStore.getState().setCurrentTrackTitle(title);
+        }
+        setAddedFeedbackIds((prev) => {
+          const next = new Set(prev);
+          next.add(vId);
+          return next;
+        });
+        setTimeout(() => {
+          setAddedFeedbackIds((prev) => {
+            const next = new Set(prev);
+            next.delete(vId);
+            return next;
+          });
+        }, 2000);
+      }
+      const normalizedUrl = vId ? `https://www.youtube.com/watch?v=${vId}` : urlOrId.trim();
+      onRequestMusic(normalizedUrl, title, playNow, requester);
+    },
+    [onUnlockAudio, myName, cacheTrackMeta, currentVideoId, isPlaying, onRequestMusic]
+  );
+
+  // Atalho de teclado Ctrl+K / Cmd+K para abrir e focar a busca de músicas rapidamente
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setRightTab('search');
+        setTimeout(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }, 40);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleToggleMute = () => {
+    onUnlockAudio();
+    if (ytVol > 0) {
+      lastNonZeroVolRef.current = ytVol;
+      setYtVol(0);
+    } else {
+      setYtVol(lastNonZeroVolRef.current > 0 ? lastNonZeroVolRef.current : 75);
+    }
+  };
+
+  const handleToggleFullscreen = () => {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      el.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  const openSearchTabAndFocus = () => {
+    setRightTab('search');
+    setTimeout(() => searchInputRef.current?.focus(), 60);
+  };
+
+  const cachedMeta = currentVideoId ? trackMetaCache[currentVideoId] : null;
+  const fetchedTitle =
+    currentVideoId && fetchedTitleEntry?.videoId === currentVideoId
+      ? fetchedTitleEntry.title
+      : null;
+  const activeTitle =
+    currentTrackTitle ||
+    fetchedTitle ||
+    cachedMeta?.title ||
+    (currentVideoId ? 'Música do YouTube' : null);
+  const activeRequestedBy = currentRequestedBy || cachedMeta?.requestedBy || null;
+  const expiresAt =
+    room?.expiresAt && Number.isFinite(room.expiresAt)
+      ? room.expiresAt
+      : (room?.createdAt || nowMs) + 14 * 60 * 60 * 1000;
+  const remainingLabel = formatRoomTimeRemaining(expiresAt).replace(/\s*restantes$/i, '');
+
+  const qualities = ytAvailableQualities.length > 0 ? ytAvailableQualities : getYtAvailableQualities();
+  const effectiveDuration = currentVideoId ? duration : 0;
+  const effectiveCurrentTime = currentVideoId ? currentTime : 0;
+  const displayTime = isDraggingSeek ? seekValue : effectiveCurrentTime;
+  const progressPct = effectiveDuration > 0 ? Math.min(100, Math.max(0, (displayTime / effectiveDuration) * 100)) : 0;
+
+  return (
+    <div className={styles.container} onPointerDown={onUnlockAudio}>
+      {/* ── TOP BAR ── */}
+      <header className={styles.topBar}>
+        <div className={styles.topBarLeft}>
+          <h1 className={styles.roomTitle} title={room?.name || 'Sala de Música'}>
+            {room?.name || 'Sala de Música'}
+          </h1>
+          <span className={styles.timerChip} title="Duração temporária de 14 horas">
+            <i className="fa-regular fa-hourglass-half" />
+            <span>{remainingLabel}</span>
+          </span>
+        </div>
+
+        <div className={styles.topBarRight}>
+          <span className={styles.listenersPill} title="Pessoas ouvindo sincronizadas nesta sala">
+            <i className="fa-solid fa-headphones" />
+            <span>
+              {Math.max(1, users.length)} {Math.max(1, users.length) === 1 ? 'ouvinte' : 'ouvintes'}
+            </span>
+          </span>
+        </div>
+      </header>
+
+      {/* ── MAIN WORKSPACE ── */}
+      <div className={styles.workspace}>
+        {/* LEFT COLUMN: STAGE + PLAYER DOCK */}
+        <section className={styles.stageColumn}>
+          <div ref={stageRef} className={styles.stageArea}>
+            {/* Dynamic blurred backdrop */}
+            {currentVideoId && (
+              <>
+                <img
+                  src={`https://i.ytimg.com/vi/${currentVideoId}/hqdefault.jpg`}
+                  alt=""
+                  className={styles.backdropImg}
+                />
+                <div className={styles.backdropVignette} />
+              </>
+            )}
+
+            {/* Floating Mode Controls */}
+            {currentVideoId && (
+              <div className={styles.stageControlsBar}>
+                <div className={styles.stageControlsGroup}>
+                  <div className={styles.modeToggleGroup} role="tablist" aria-label="Modo de visualização">
+                    <button
+                      type="button"
+                      className={`${styles.modeToggleBtn} ${viewMode === 'cover' ? styles.modeToggleBtnActive : ''}`}
+                      onClick={() => setViewMode('cover')}
+                    >
+                      <i className="fa-solid fa-compact-disc" />
+                      <span>Capa</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.modeToggleBtn} ${viewMode === 'video' ? styles.modeToggleBtnActive : ''}`}
+                      onClick={() => setViewMode('video')}
+                    >
+                      <i className="fa-brands fa-youtube" />
+                      <span>Vídeo</span>
+                    </button>
+                  </div>
+                </div>
+
+                {viewMode === 'video' && (
+                  <div className={styles.stageControlsGroup}>
+                    <div className={styles.qualityWrapper}>
+                      <button
+                        type="button"
+                        className={styles.stageIconBtn}
+                        onClick={() => setShowQualityMenu((v) => !v)}
+                        title="Qualidade do vídeo"
+                      >
+                        <i className="fa-solid fa-sliders" />
+                        <span>{QUALITY_LABELS[selectedQuality] || selectedQuality}</span>
+                      </button>
+                      {showQualityMenu && (
+                        <div className={styles.qualityMenu}>
+                          {qualities.map((q) => (
+                            <button
+                              key={q}
+                              type="button"
+                              className={`${styles.qualityItem} ${selectedQuality === q ? styles.qualityItemActive : ''}`}
+                              onClick={() => {
+                                setSelectedQuality(q);
+                                onSetQuality(q);
+                                setShowQualityMenu(false);
+                              }}
+                            >
+                              <span>{QUALITY_LABELS[q] || q}</span>
+                              {selectedQuality === q && <i className="fa-solid fa-check" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.stageIconBtn}
+                      onClick={handleToggleFullscreen}
+                      title="Alternar tela cheia"
+                    >
+                      <i className="fa-solid fa-expand" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Global YouTube IFrame Host — ALWAYS mounted without display:none */}
+            <div
+              className={styles.ytHostLayer}
+              style={{
+                opacity: currentVideoId && viewMode === 'video' ? 1 : 0,
+                pointerEvents: currentVideoId && viewMode === 'video' ? 'auto' : 'none',
+                zIndex: currentVideoId && viewMode === 'video' ? 4 : 0,
+              }}
+            >
+              <div id="yt-host" className={styles.ytHostInner} />
+            </div>
+
+            {/* Cover / Music Showcase Mode */}
+            {currentVideoId && viewMode === 'cover' && (
+              <div className={styles.artworkShowcase}>
+                <div className={styles.vinylStage}>
+                  <div
+                    className={`${styles.vinylDisc} ${isPlaying && !isBuffering ? styles.vinylDiscSpinning : ''}`}
+                  />
+                  <div className={styles.coverFrame}>
+                    <img
+                      src={`https://i.ytimg.com/vi/${currentVideoId}/hqdefault.jpg`}
+                      alt={activeTitle || 'Capa da música'}
+                      className={styles.coverImg}
+                    />
+                  </div>
+                </div>
+
+                <div className={styles.statusPill}>
+                  <div className={styles.equalizer}>
+                    <span className={`${styles.eqBar} ${isPlaying && !isBuffering ? styles.eqBarActive : ''}`} />
+                    <span className={`${styles.eqBar} ${isPlaying && !isBuffering ? styles.eqBarActive : ''}`} />
+                    <span className={`${styles.eqBar} ${isPlaying && !isBuffering ? styles.eqBarActive : ''}`} />
+                    <span className={`${styles.eqBar} ${isPlaying && !isBuffering ? styles.eqBarActive : ''}`} />
+                  </div>
+                  <span>
+                    {isBuffering ? 'Carregando...' : isPlaying ? 'Tocando Agora' : 'Pausada'}
+                  </span>
+                </div>
+
+                <h2 className={styles.nowPlayingTitle}>{activeTitle}</h2>
+
+                {activeRequestedBy && (
+                  <div className={styles.nowPlayingMeta}>
+                    <i className="fa-solid fa-user-music" />
+                    <span>
+                      Adicionada por <strong>{activeRequestedBy}</strong>
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Empty State when no track is playing */}
+            {!currentVideoId && (
+              <div className={styles.emptyStage}>
+                <div className={styles.emptyStageIcon}>
+                  <i className="fa-solid fa-record-vinyl" />
+                </div>
+                <h2 className={styles.emptyStageTitle}>A pista está pronta para tocar</h2>
+                <p className={styles.emptyStageDesc}>
+                  Pesquise músicas no YouTube ao lado (ou pressione Ctrl+K) para ouvir em sincronia com todos na sala, sem distrações de call ou chat.
+                </p>
+                <button
+                  type="button"
+                  className={styles.emptyStageCta}
+                  onClick={openSearchTabAndFocus}
+                >
+                  <i className="fa-brands fa-youtube" />
+                  <span>Buscar Músicas no YouTube</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* BOTTOM PLAYER DOCK */}
+          <div className={styles.playerDock}>
+            {/* Progress / Seek Bar */}
+            <div className={styles.progressRow}>
+              <span className={styles.timeLabel}>{formatTime(displayTime)}</span>
+              <div className={styles.seekWrapper}>
+                <div className={styles.seekTrack}>
+                  <div className={styles.seekFill} style={{ width: `${progressPct}%` }} />
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={effectiveDuration > 0 ? effectiveDuration : 100}
+                  step={0.5}
+                  value={Math.min(displayTime, effectiveDuration > 0 ? effectiveDuration : 100)}
+                  disabled={!currentVideoId}
+                  className={styles.seekInput}
+                  onMouseDown={() => {
+                    setIsDraggingSeek(true);
+                    setSeekValue(effectiveCurrentTime);
+                  }}
+                  onTouchStart={() => {
+                    setIsDraggingSeek(true);
+                    setSeekValue(effectiveCurrentTime);
+                  }}
+                  onChange={(e) => setSeekValue(parseFloat(e.target.value))}
+                  onMouseUp={(e) => {
+                    setIsDraggingSeek(false);
+                    const target = parseFloat((e.target as HTMLInputElement).value);
+                    seekLockRef.current = Date.now() + 900;
+                    setCurrentTime(target);
+                    onMusicSeek(target);
+                  }}
+                  onTouchEnd={(e) => {
+                    setIsDraggingSeek(false);
+                    const target = parseFloat((e.target as HTMLInputElement).value);
+                    seekLockRef.current = Date.now() + 900;
+                    setCurrentTime(target);
+                    onMusicSeek(target);
+                  }}
+                />
+              </div>
+              <span className={styles.timeLabel}>{formatTime(effectiveDuration)}</span>
+            </div>
+
+            {/* Controls Row */}
+            <div className={styles.controlsRow}>
+              <div className={styles.dockTrackMini}>
+                {currentVideoId ? (
+                  <>
+                    <img
+                      src={`https://i.ytimg.com/vi/${currentVideoId}/default.jpg`}
+                      alt=""
+                      className={styles.dockMiniThumb}
+                    />
+                    <div className={styles.dockMiniInfo}>
+                      <span className={styles.dockMiniTitle} title={activeTitle || undefined}>
+                        {activeTitle}
+                      </span>
+                      <span className={styles.dockMiniSub}>
+                        {activeRequestedBy ? `por ${activeRequestedBy}` : 'YouTube Sincronizado'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.dockMiniInfo}>
+                    <span className={styles.dockMiniTitle}>Nenhuma música ativa</span>
+                    <span className={styles.dockMiniSub}>Aguardando faixa do YouTube</span>
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.transportButtons}>
+                <button
+                  type="button"
+                  className={styles.transportBtn}
+                  onClick={() => {
+                    seekLockRef.current = Date.now() + 900;
+                    setCurrentTime(0);
+                    onMusicSeek(0);
+                  }}
+                  disabled={!currentVideoId}
+                  title="Reiniciar música"
+                >
+                  <i className="fa-solid fa-backward-step" />
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.playPauseBtn}
+                  onClick={() => {
+                    onUnlockAudio();
+                    onMusicAction(isPlaying ? 'pause' : 'play');
+                  }}
+                  disabled={!currentVideoId}
+                  title={isPlaying ? 'Pausar para todos' : 'Retomar para todos'}
+                >
+                  <i className={`fa-solid ${isPlaying ? 'fa-pause' : 'fa-play'}`} />
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.transportBtn}
+                  onClick={() => onMusicAction('skip')}
+                  disabled={!currentVideoId}
+                  title={
+                    musicQueue[0]?.title
+                      ? `Pular para: ${musicQueue[0].title}`
+                      : 'Pular faixa atual'
+                  }
+                >
+                  <i className="fa-solid fa-forward-step" />
+                </button>
+
+                <button
+                  type="button"
+                  className={`${styles.transportBtn} ${styles.transportBtnDanger}`}
+                  onClick={() => onMusicAction('clear')}
+                  disabled={!currentVideoId && musicQueue.length === 0}
+                  title="Parar reprodução e limpar fila"
+                >
+                  <i className="fa-solid fa-stop" />
+                </button>
+              </div>
+
+              <div className={styles.volumeSection}>
+                <button
+                  type="button"
+                  className={styles.volumeMuteBtn}
+                  onClick={handleToggleMute}
+                  title={ytVol === 0 ? 'Ativar som da música' : 'Silenciar música localmente'}
+                >
+                  <i
+                    className={`fa-solid ${
+                      ytVol === 0
+                        ? 'fa-volume-xmark'
+                        : ytVol < 50
+                        ? 'fa-volume-low'
+                        : 'fa-volume-high'
+                    }`}
+                  />
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={ytVol}
+                  onChange={(e) => setYtVol(Number(e.target.value))}
+                  className={styles.volumeSlider}
+                  aria-label="Volume da música"
+                />
+                <span className={styles.volumeValue}>{ytVol}%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN: QUEUE & YOUTUBE SEARCH */}
+        <aside className={styles.rightColumn}>
+          <div className={styles.rightTabs} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightTab === 'queue'}
+              className={`${styles.rightTabBtn} ${rightTab === 'queue' ? styles.rightTabBtnActive : ''}`}
+              onClick={() => setRightTab('queue')}
+            >
+              <i className="fa-solid fa-list-ol" />
+              <span>Fila</span>
+              {musicQueue.length > 0 && <span className={styles.tabBadge}>{musicQueue.length}</span>}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightTab === 'search'}
+              className={`${styles.rightTabBtn} ${rightTab === 'search' ? styles.rightTabBtnActive : ''}`}
+              onClick={openSearchTabAndFocus}
+              title="Buscar músicas no YouTube (Ctrl+K)"
+            >
+              <i className="fa-brands fa-youtube" style={{ color: '#ef4444' }} />
+              <span>Buscar</span>
+              <kbd className={styles.shortcutHint}>Ctrl+K</kbd>
+            </button>
+          </div>
+
+          <div className={styles.rightPanelBody}>
+            {rightTab === 'queue' ? (
+              <div className={styles.queueScroll}>
+                {currentVideoId && (
+                  <>
+                    <div className={styles.sectionHeadingRow}>
+                      <span>Tocando Agora</span>
+                    </div>
+                    <div className={styles.nowPlayingCard}>
+                      <img
+                        src={`https://i.ytimg.com/vi/${currentVideoId}/mqdefault.jpg`}
+                        alt=""
+                        className={styles.nowPlayingCardThumb}
+                      />
+                      <div className={styles.queueInfo}>
+                        <span className={styles.queueTitle} title={activeTitle || undefined}>
+                          {activeTitle}
+                        </span>
+                        {activeRequestedBy && (
+                          <span className={styles.queueBy}>por {activeRequestedBy}</span>
+                        )}
+                      </div>
+                      <div className={styles.equalizer}>
+                        <span className={`${styles.eqBar} ${isPlaying ? styles.eqBarActive : ''}`} />
+                        <span className={`${styles.eqBar} ${isPlaying ? styles.eqBarActive : ''}`} />
+                        <span className={`${styles.eqBar} ${isPlaying ? styles.eqBarActive : ''}`} />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div className={styles.sectionHeadingRow}>
+                  <span>A Seguir ({musicQueue.length})</span>
+                  {musicQueue.length > 0 && (
+                    <button
+                      type="button"
+                      className={styles.clearQueueBtn}
+                      onClick={() => onMusicAction('clear')}
+                      title="Limpar todas as músicas"
+                    >
+                      Limpar tudo
+                    </button>
+                  )}
+                </div>
+
+                {musicQueue.length === 0 ? (
+                  <div className={styles.emptyQueueBox}>
+                    <i className="fa-solid fa-music" />
+                    <span>
+                      {currentVideoId
+                        ? 'Nenhuma música na fila a seguir.'
+                        : 'A fila está vazia. Adicione músicas do YouTube para começar!'}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.emptyQueueBtn}
+                      onClick={openSearchTabAndFocus}
+                    >
+                      <i className="fa-solid fa-plus" />
+                      <span>Adicionar Músicas</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className={styles.queueList}>
+                    {musicQueue.map((item, idx) => (
+                      <div
+                        key={item.token}
+                        className={`${styles.queueItem} ${
+                          draggedIndex === idx ? styles.queueItemDragging : ''
+                        } ${
+                          dragOverIndex === idx && draggedIndex !== idx ? styles.queueItemDragOver : ''
+                        }`}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedIndex(idx);
+                          e.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          if (idx !== dragOverIndex) setDragOverIndex(idx);
+                        }}
+                        onDragLeave={() => setDragOverIndex(null)}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (draggedIndex !== null && draggedIndex !== idx) {
+                            onReorderQueue(draggedIndex, idx);
+                          }
+                          setDraggedIndex(null);
+                          setDragOverIndex(null);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedIndex(null);
+                          setDragOverIndex(null);
+                        }}
+                      >
+                        <span className={styles.dragHandle} title="Arraste para reordenar">
+                          ⋮⋮
+                        </span>
+                        <img
+                          src={`https://i.ytimg.com/vi/${item.videoId}/default.jpg`}
+                          alt=""
+                          className={styles.queueThumb}
+                        />
+                        <div className={styles.queueInfo}>
+                          <span className={styles.queueTitle} title={item.title || item.videoId}>
+                            {item.title || item.videoId}
+                          </span>
+                          {item.requestedBy && (
+                            <span className={styles.queueBy}>por {item.requestedBy}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className={styles.removeBtn}
+                          onClick={() => onRemoveFromQueue(item.token)}
+                          title="Remover da fila"
+                          aria-label="Remover da fila"
+                        >
+                          <i className="fa-solid fa-xmark" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className={styles.searchPane}>
+                <div className={styles.searchInputBox}>
+                  <form
+                    className={styles.searchForm}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                      executeSearch(searchQuery);
+                    }}
+                  >
+                    <i className="fa-solid fa-magnifying-glass" style={{ color: 'var(--text-muted)', fontSize: '12px' }} />
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      className={styles.searchInput}
+                      placeholder="Música, artista ou URL do YouTube..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearchInputChange(e.target.value)}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className={styles.searchClearBtn}
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSearchResults([]);
+                          setHasSearched(false);
+                          searchInputRef.current?.focus();
+                        }}
+                        title="Limpar busca"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </form>
+                </div>
+
+                <div className={styles.searchResults}>
+                  {isSearching ? (
+                    <div className={styles.searchState}>
+                      <div className={styles.spinner} />
+                      <span>Buscando no YouTube...</span>
+                    </div>
+                  ) : searchResults.length > 0 ? (
+                    searchResults.map((item) => {
+                      const wasAdded = addedFeedbackIds.has(item.videoId);
+                      return (
+                        <div key={item.videoId} className={styles.searchCard}>
+                          <div className={styles.searchCardTop}>
+                            <div className={styles.searchThumbWrap}>
+                              <img
+                                src={item.thumbnailUrl}
+                                alt={item.title}
+                                className={styles.searchThumb}
+                                loading="lazy"
+                                onError={(e) => {
+                                  e.currentTarget.src = `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
+                                }}
+                              />
+                              {item.duration && (
+                                <span className={styles.durationTag}>{item.duration}</span>
+                              )}
+                            </div>
+                            <div className={styles.searchCardDetails}>
+                              <span className={styles.searchCardTitle} title={item.title}>
+                                {item.title}
+                              </span>
+                              <span className={styles.searchCardChannel}>
+                                {item.channelTitle}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className={styles.searchCardActions}>
+                            <button
+                              type="button"
+                              className={styles.searchActionBtn}
+                              onClick={() => handleAddTrack(item.videoId, item.title, false)}
+                            >
+                              {wasAdded ? (
+                                <>
+                                  <i className="fa-solid fa-check" style={{ color: '#22c55e' }} />
+                                  <span>Adicionada</span>
+                                </>
+                              ) : (
+                                <>
+                                  <i className="fa-solid fa-plus" />
+                                  <span>Na Fila</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.searchActionBtn} ${styles.searchActionBtnPrimary}`}
+                              onClick={() => handleAddTrack(item.videoId, item.title, true)}
+                            >
+                              <i className="fa-solid fa-play" />
+                              <span>Tocar Agora</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  ) : hasSearched ? (
+                    <div className={styles.searchState}>
+                      <i className="fa-solid fa-magnifying-glass" style={{ fontSize: '22px' }} />
+                      <span>Nenhum resultado para &quot;{searchQuery}&quot;.</span>
+                    </div>
+                  ) : (
+                    <div className={styles.searchState}>
+                      <i className="fa-brands fa-youtube" style={{ fontSize: '28px', color: '#ef4444' }} />
+                      <span>
+                        Pesquise qualquer música, álbum ou playlist do YouTube ou cole um link para ouvir junto com a sala.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};

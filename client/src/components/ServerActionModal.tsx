@@ -24,6 +24,7 @@ export const ServerActionModal: React.FC = () => {
     closeActionModal, 
     setActiveRailContext,
     setIsServer,
+    setIsMusicRoom,
     setServerName,
     refreshRecentRooms,
     refreshServers,
@@ -31,11 +32,12 @@ export const ServerActionModal: React.FC = () => {
     myName
   } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'create-server' | 'join-server' | 'create-room'>(actionModalTab);
+  const [activeTab, setActiveTab] = useState<'create-server' | 'join-server' | 'create-room' | 'create-music-room'>(actionModalTab);
   const [serverNameInput, setServerNameInput] = useState('');
   const [serverLogoUrl, setServerLogoUrl] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [roomNameInput, setRoomNameInput] = useState('');
+  const [musicRoomNameInput, setMusicRoomNameInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -202,7 +204,12 @@ export const ServerActionModal: React.FC = () => {
 
       const roomId = supabaseRoom.id;
       const roomCode = supabaseRoom.code;
-      const isServerRoom = Boolean(supabaseRoom.is_server || roomCode.startsWith('SRV-') || activeTab === 'join-server');
+      const isMusicRoom = Boolean(
+        supabaseRoom.is_music_room ||
+        roomCode.toUpperCase().startsWith('MUS-') ||
+        /[?&]music=1/i.test(raw)
+      );
+      const isServerRoom = !isMusicRoom && Boolean(supabaseRoom.is_server || roomCode.startsWith('SRV-') || activeTab === 'join-server');
 
       if (isServerRoom) {
         await joinServerInSupabase(roomId);
@@ -216,15 +223,26 @@ export const ServerActionModal: React.FC = () => {
         saveMyServer(joinedServerData);
         recordRecentServer(joinedServerData);
         await refreshServers();
+      } else {
+        saveRecentRoom({
+          id: roomId,
+          code: roomCode,
+          name: supabaseRoom.name,
+          createdAt: supabaseRoom.created_at ? new Date(supabaseRoom.created_at).getTime() : Date.now(),
+          isMusicRoom,
+        });
+        refreshRecentRooms();
       }
 
       useAppStore.getState().setServerMembers([]);
       useAppStore.getState().setUsers([]);
       setIsServer(isServerRoom);
+      setIsMusicRoom(isMusicRoom);
       if (supabaseRoom.name) setServerName(supabaseRoom.name);
       setActiveRailContext(roomId);
       closeActionModal();
-      navigate(`/room/${roomId}?code=${roomCode}${isServerRoom ? '&server=1' : ''}`);
+      const modeQuery = isServerRoom ? '&server=1' : isMusicRoom ? '&music=1' : '';
+      navigate(`/room/${roomId}?code=${roomCode}${modeQuery}`);
     } catch {
       setError('Código de convite inválido ou expirado.');
     } finally {
@@ -286,11 +304,78 @@ export const ServerActionModal: React.FC = () => {
       useAppStore.getState().setServerMembers([]);
       useAppStore.getState().setUsers([]);
       setIsServer(false);
+      setIsMusicRoom(false);
       setActiveRailContext(roomId);
       closeActionModal();
       navigate(`/room/${roomId}?code=${generatedCode}`);
     } catch {
       setError('Erro ao criar sala rápida. Tente novamente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ─── 4. CRIAR SALA DE MÚSICA (14 Horas) ───────────────────────────
+  const handleCreateMusicRoom = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const persistentId = getOrCreatePersistentId();
+      const generatedCode = 'MUS-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const roomId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15);
+      const targetRoomName = musicRoomNameInput.trim() || `Sala de Música de ${myName || 'Concord'}`;
+
+      await Promise.allSettled([
+        fetch(`${SERVER_URL}/api/rooms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            persistentId,
+            code: generatedCode,
+            id: roomId,
+            isServer: false,
+            isMusicRoom: true,
+            name: targetRoomName,
+          }),
+        }),
+        createRoomInSupabase(targetRoomName, generatedCode, roomId),
+      ]);
+
+      saveRecentRoom({
+        id: roomId,
+        code: generatedCode,
+        name: targetRoomName,
+        createdAt: Date.now(),
+        isMusicRoom: true,
+      });
+      refreshRecentRooms();
+
+      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
+      const inviteUrl = `${baseUrl}/#/room/${roomId}?code=${generatedCode}&music=1`;
+      const inviteMessage = `Venha ouvir música comigo na Sala de Música ${targetRoomName} no Concord (válida por 14h)! Acesse:\n${inviteUrl}`;
+
+      try {
+        if ((window as any).electron?.copyToClipboard) {
+          (window as any).electron.copyToClipboard(inviteMessage);
+        } else {
+          await navigator.clipboard.writeText(inviteMessage);
+        }
+        toast.success('Sala de Música criada e link copiado!');
+      } catch {
+        toast.success('Sala de Música criada!');
+      }
+
+      useAppStore.getState().setServerMembers([]);
+      useAppStore.getState().setUsers([]);
+      setIsServer(false);
+      setIsMusicRoom(true);
+      setActiveRailContext(roomId);
+      closeActionModal();
+      navigate(`/room/${roomId}?code=${generatedCode}&music=1`);
+    } catch {
+      setError('Erro ao criar Sala de Música. Tente novamente.');
     } finally {
       setLoading(false);
     }
@@ -332,6 +417,13 @@ export const ServerActionModal: React.FC = () => {
           >
             <i className="fa-solid fa-bolt" />
             <span>Sala Rápida (14h)</span>
+          </button>
+          <button
+            className={`${styles.tabBtn} ${activeTab === 'create-music-room' ? styles.active : ''}`}
+            onClick={() => { setActiveTab('create-music-room'); setError(''); }}
+          >
+            <i className="fa-solid fa-music" />
+            <span>Sala de Música</span>
           </button>
         </div>
 
@@ -465,6 +557,48 @@ export const ServerActionModal: React.FC = () => {
               >
                 {loading ? <i className="fa-solid fa-spinner fa-spin" /> : <i className="fa-solid fa-plus" />}
                 <span>{loading ? 'Gerando Sala...' : 'Criar Sala Rápida (14h)'}</span>
+              </button>
+            </form>
+          )}
+
+          {/* TAB 4: CRIAR SALA DE MÚSICA (14h) */}
+          {activeTab === 'create-music-room' && (
+            <form onSubmit={handleCreateMusicRoom} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className={`${styles.tempRoomCard} ${styles.musicRoomCard}`}>
+                <div className={`${styles.tempRoomTitle} ${styles.musicRoomTitle}`}>
+                  <i className="fa-solid fa-music" />
+                  <span>Sala de Música Temporária (14 Horas)</span>
+                </div>
+                <p className={styles.description} style={{ margin: 0 }}>
+                  Espaço dedicado exclusivamente para ouvir músicas do YouTube em sincronia com seus amigos, sem distrações de voz, chat ou vídeos de streaming.
+                </p>
+                <ul className={styles.tempRoomFeatures}>
+                  <li><i className="fa-solid fa-check" /> Reprodução e fila sincronizada via YouTube</li>
+                  <li><i className="fa-solid fa-check" /> Layout musical dedicado com modo Capa e Vídeo</li>
+                  <li><i className="fa-solid fa-check" /> Sem chamada de voz, chat ou streaming externo</li>
+                  <li><i className="fa-solid fa-check" /> Expira automaticamente após 14 horas</li>
+                </ul>
+              </div>
+
+              <div className={styles.formGroup}>
+                <label className={styles.label}>Nome da Sala de Música</label>
+                <input
+                  type="text"
+                  className={styles.input}
+                  placeholder={`Sala de Música de ${myName || 'Concord'}`}
+                  value={musicRoomNameInput}
+                  onChange={(e) => setMusicRoomNameInput(e.target.value)}
+                  maxLength={40}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className={`${styles.primaryBtn} ${styles.musicBtn}`}
+                disabled={loading}
+              >
+                {loading ? <i className="fa-solid fa-spinner fa-spin" /> : <i className="fa-solid fa-music" />}
+                <span>{loading ? 'Gerando Sala...' : 'Criar Sala de Música (14h)'}</span>
               </button>
             </form>
           )}

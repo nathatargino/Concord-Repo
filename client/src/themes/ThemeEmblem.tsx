@@ -97,8 +97,56 @@ export function ViceCityArt({ className, monogram = false, radius = 14 }: ArtPro
   );
 }
 
+export function MinecraftArt({ className, radius = 0 }: ArtProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 64 64"
+      role="img"
+      aria-label="Minecraft"
+      xmlns="http://www.w3.org/2000/svg"
+      shapeRendering="crispEdges"
+    >
+      {/* Fundo bloco de terra */}
+      <rect width="64" height="64" rx={radius} fill="#6b4628" />
+      {/* Textura pixelada da terra */}
+      <rect x="8" y="24" width="8" height="8" fill="#59381f" />
+      <rect x="24" y="32" width="8" height="8" fill="#59381f" />
+      <rect x="48" y="24" width="8" height="8" fill="#59381f" />
+      <rect x="16" y="48" width="8" height="8" fill="#59381f" />
+      <rect x="40" y="48" width="8" height="8" fill="#59381f" />
+      <rect x="32" y="24" width="8" height="8" fill="#7c5332" />
+      <rect x="8" y="40" width="8" height="8" fill="#7c5332" />
+      <rect x="48" y="40" width="8" height="8" fill="#7c5332" />
+      <rect x="32" y="56" width="8" height="8" fill="#4b2f19" />
+      <rect x="56" y="56" width="8" height="8" fill="#4b2f19" />
+      <rect x="0" y="56" width="8" height="8" fill="#4b2f19" />
+      {/* Camada superior de grama pixelada */}
+      <rect x="0" y="0" width="64" height="16" fill="#5ea832" />
+      <rect x="0" y="0" width="16" height="8" fill="#70c73c" />
+      <rect x="24" y="0" width="16" height="8" fill="#70c73c" />
+      <rect x="48" y="0" width="8" height="8" fill="#80ff20" />
+      <rect x="8" y="8" width="8" height="8" fill="#4d8f27" />
+      <rect x="32" y="8" width="8" height="8" fill="#4d8f27" />
+      {/* Borda dentada da grama sobre a terra */}
+      <rect x="0" y="16" width="8" height="8" fill="#5ea832" />
+      <rect x="16" y="16" width="8" height="12" fill="#4d8f27" />
+      <rect x="24" y="16" width="8" height="8" fill="#5ea832" />
+      <rect x="40" y="16" width="8" height="12" fill="#4d8f27" />
+      <rect x="56" y="16" width="8" height="8" fill="#5ea832" />
+      {/* Brilho sutil de minério de diamante no canto inferior */}
+      <rect x="24" y="44" width="6" height="6" fill="#38e2d8" />
+      <rect x="30" y="40" width="4" height="4" fill="#7ef7ef" />
+      {/* Bevel pixelado */}
+      <rect x="0" y="0" width="64" height="3" fill="rgba(255,255,255,0.28)" />
+      <rect x="0" y="61" width="64" height="3" fill="rgba(0,0,0,0.38)" />
+    </svg>
+  );
+}
+
 const ART_BY_KIND: Record<ThemeEmblemKind, { label: string; Art: typeof ViceCityArt }> = {
   'vice-city': { label: 'Vice City', Art: ViceCityArt },
+  minecraft: { label: 'Minecraft', Art: MinecraftArt },
 };
 
 interface ThemeEmblemProps {

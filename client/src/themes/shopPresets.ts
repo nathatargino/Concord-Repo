@@ -6,6 +6,7 @@ import winxTheme from './shopAssets/winx.json';
 import valorantNeonTheme from './shopAssets/valorant-neon.json';
 import viperValorantTheme from './shopAssets/viper-valorant.json';
 import panteraNegraNeonTheme from './shopAssets/pantera-negra-neon.json';
+import minecraftTheme from './shopAssets/minecraft.json';
 
 export type ShopProduct = {
   id: string;
@@ -38,6 +39,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
   { id: valorantNeonTheme.id, name: valorantNeonTheme.name, description: valorantNeonTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 58%,#ff2e93)', wallpaper: valorantNeonTheme.backgroundImage, colors: { ...valorantNeonTheme.preview.dark, elevated: 'rgba(28, 18, 52, .84)' }, preset: valorantNeonTheme as ThemePreset },
   { id: viperValorantTheme.id, name: viperValorantTheme.name, description: viperValorantTheme.description, price: 15, free: false, preview: 'linear-gradient(135deg,#07140d,#059669 58%,#34d399)', wallpaper: viperValorantTheme.backgroundImage, colors: { ...viperValorantTheme.preview.dark, elevated: 'rgba(12, 34, 22, .86)' }, preset: viperValorantTheme as ThemePreset },
   { id: panteraNegraNeonTheme.id, name: panteraNegraNeonTheme.name, description: panteraNegraNeonTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#0b0718,#6b21a8 58%,#d946ef)', wallpaper: panteraNegraNeonTheme.backgroundImage, colors: { ...panteraNegraNeonTheme.preview.dark, elevated: 'rgba(22, 14, 42, .86)' }, preset: panteraNegraNeonTheme as ThemePreset },
+  { id: minecraftTheme.id, name: minecraftTheme.name, description: minecraftTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#141714,#1E221E 52%,#3C8527)', wallpaper: minecraftTheme.backgroundImage, colors: { ...minecraftTheme.preview.dark, elevated: '#2A2F2A' }, preset: minecraftTheme as ThemePreset },
 ];
 
 export function themeForShopProduct(product: ShopProduct): ThemePreset {

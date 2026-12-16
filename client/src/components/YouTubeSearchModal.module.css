@@ -163,9 +163,9 @@
 .searchBar {
   display: flex;
   align-items: center;
-  background: var(--bg-input);
+  background: var(--surface-input, var(--bg-input));
   border: 1px solid var(--border-default);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   padding: 0 12px;
   gap: 8px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -186,11 +186,20 @@
 .searchInput {
   flex: 1;
   background: transparent;
-  border: none;
-  outline: none;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
   color: var(--text-primary);
   font-size: 13.5px;
   padding: 10px 0;
+}
+
+.searchInput:focus,
+.searchInput:focus-visible {
+  border: none !important;
+  outline: none !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
 }
 
 .searchInput::placeholder {

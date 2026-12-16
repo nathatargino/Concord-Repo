@@ -237,8 +237,8 @@ app.get('/health', (_req, res) => {
 // ─── ROOM REST ENDPOINTS ──────────────────────────────────────────
 // POST /api/rooms — Create a new room (returns room info)
 app.post('/api/rooms', async (req, res) => {
-  const { persistentId, code, id, isServer, name } = req.body;
-  const room = createRoom(persistentId, code, id, isServer, name);
+  const { persistentId, code, id, isServer, name, isMusicRoom } = req.body;
+  const room = createRoom(persistentId, code, id, isServer, name, isMusicRoom);
   const info = toRoomInfo(room);
 
   // Asynchronously persist room to Supabase DB if server environment variables are set
@@ -261,8 +261,12 @@ app.get('/api/rooms/:idOrCode', (req, res) => {
 
 // ─── ROOM REDIRECT (For Desktop Invite Links) ─────────────────────
 app.get('/room/:roomId', (req, res) => {
-  const code = req.query.code;
-  const redirectUrl = `${CLIENT_URL}/room/${req.params.roomId}${code ? `?code=${code}` : ''}`;
+  const params = new URLSearchParams();
+  if (typeof req.query.code === 'string' && req.query.code) params.set('code', req.query.code);
+  if (req.query.server === '1') params.set('server', '1');
+  if (req.query.music === '1') params.set('music', '1');
+  const qs = params.toString();
+  const redirectUrl = `${CLIENT_URL}/room/${req.params.roomId}${qs ? `?${qs}` : ''}`;
   res.redirect(redirectUrl);
 });
 

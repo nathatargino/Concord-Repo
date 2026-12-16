@@ -16,6 +16,7 @@ const products: ShopProduct[] = [
   { id: 'valorant-neon', name: 'Valorant Hush', description: 'Energia neon rosa e violeta sobre a arte oficial futurista de Valorant com vidro fosco.', price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 55%,#ff2e93)', filePath: 'tema-valorant-neon.json' },
   { id: 'viper-valorant', name: 'Viper Valorant', description: 'Névoa tóxica verde esmeralda, detalhes dourados e vidro escuro fosco inspirado na Viper.', price: 15, free: false, preview: 'linear-gradient(135deg,#07140d,#059669 55%,#34d399)', filePath: 'tema-viper-valorant.json' },
   { id: 'pantera-negra-neon', name: 'Pantera Negra', description: 'Vibranium roxo neon, grafite escuro de Wakanda e superfícies translúcidas com modais nítidos.', price: 20, free: false, preview: 'linear-gradient(135deg,#0b0718,#6b21a8 55%,#d946ef)', filePath: 'tema-pantera-negra-neon.json' },
+  { id: 'minecraft', name: 'Minecraft', description: 'UI inspirada no Minecraft Launcher & Bedrock: ardósia Deepslate, botões 3D em relevo, diamante, XP dourado e redstone.', price: 20, free: false, preview: 'linear-gradient(135deg,#141714,#1E221E 52%,#3C8527)', filePath: 'tema-minecraft.json' },
 ];
 
 const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';

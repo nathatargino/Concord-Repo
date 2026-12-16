@@ -51,6 +51,7 @@ export interface RoomInfo {
   name?: string;
   iconUrl?: string;
   isServer?: boolean;
+  isMusicRoom?: boolean;
   createdAt: number;
   expiresAt: number;
   userCount: number;
@@ -64,14 +65,17 @@ export interface RoomInfo {
 export interface ClientToServerEvents {
   set_username: (name: string, avatarUrl?: string | null, tag?: string, persistentId?: string, userId?: string) => void;
   update_avatar: (avatarUrl: string | null) => void;
-  create_room: (persistentId: string, isServer?: boolean, serverName?: string) => void;
+  create_room: (persistentId: string, isServer?: boolean, serverName?: string, isMusicRoom?: boolean) => void;
   join_room: (
     roomIdOrCode: string,
     persistentId: string,
     fallbackCode?: string,
     isServer?: boolean,
-    serverName?: string
+    serverName?: string,
+    initialAvatarUrl?: string | null,
+    isMusicRoom?: boolean
   ) => void;
+  leave_room: () => void;
   send_message: (
     message: string,
     type?: 'text' | 'image' | 'giphy' | 'file',

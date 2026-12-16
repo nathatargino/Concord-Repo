@@ -37,6 +37,7 @@ export interface RoomState {
   name?: string;
   iconUrl?: string;
   isServer?: boolean;
+  isMusicRoom?: boolean;
   channels: ServerChannel[];
   createdAt: number;
   expiresAt: number;
@@ -108,7 +109,8 @@ export function createRoom(
   customCode?: string,
   customId?: string,
   isServer?: boolean,
-  serverName?: string
+  serverName?: string,
+  isMusicRoom?: boolean
 ): RoomState {
   const id = customId || generateId();
   let code = customCode ? customCode.toUpperCase() : generateCode();
@@ -118,16 +120,19 @@ export function createRoom(
       code = generateCode();
     }
   }
+  const effectiveIsServer = Boolean(isServer && !isMusicRoom && !code.startsWith('MUS-'));
+  const effectiveIsMusicRoom = Boolean(!effectiveIsServer && (isMusicRoom || code.startsWith('MUS-')));
   const now = Date.now();
   const defaultChannel: ServerChannel = { id: 'ch-geral', name: 'Geral', serverId: id };
   const room: RoomState = {
     id,
     code,
-    name: serverName || (isServer ? 'Servidor Concord' : `Sala ${code}`),
-    isServer: !!isServer,
-    channels: isServer ? [defaultChannel] : [],
+    name: serverName || (effectiveIsServer ? 'Servidor Concord' : effectiveIsMusicRoom ? `Sala de Música ${code}` : `Sala ${code}`),
+    isServer: effectiveIsServer,
+    isMusicRoom: effectiveIsMusicRoom,
+    channels: effectiveIsServer ? [defaultChannel] : [],
     createdAt: now,
-    expiresAt: isServer ? Infinity : now + ROOM_DURATION_MS,
+    expiresAt: effectiveIsServer ? Infinity : now + ROOM_DURATION_MS,
     adminIds: [],
     adminPersistentIds: persistentId ? [persistentId] : [],
     subOwnerIds: [],
@@ -150,7 +155,7 @@ export function createRoom(
   };
   rooms.set(id, room);
   codeToRoomId.set(code, id);
-  console.log(`[Room] Created ${isServer ? 'server' : 'room'} ${id} (code: ${code})`);
+  console.log(`[Room] Created ${effectiveIsServer ? 'server' : effectiveIsMusicRoom ? 'music room' : 'room'} ${id} (code: ${code})`);
   return room;
 }
 
@@ -261,6 +266,7 @@ export function toRoomInfo(room: RoomState): RoomInfo {
     name: room.name,
     iconUrl: room.iconUrl,
     isServer: room.isServer,
+    isMusicRoom: Boolean(room.isMusicRoom),
     channels: room.channels,
     createdAt: room.createdAt,
     expiresAt: room.expiresAt,
@@ -433,19 +439,49 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     }
 
     // ─── CREATE ROOM / SERVER ──────────────────────────────────────
-    socket.on('create_room', (persistentId?: string, isServer?: boolean, serverName?: string) => {
-      const room = createRoom(persistentId, undefined, undefined, isServer, serverName);
+    socket.on('create_room', (persistentId?: string, isServer?: boolean, serverName?: string, isMusicRoom?: boolean) => {
+      const room = createRoom(persistentId, undefined, undefined, isServer, serverName, isMusicRoom);
       room.adminIds = [socket.id];
       socket.data.roomId = room.id;
       socket.join(room.id);
       user = { id: socket.id, persistentId, name: '', avatarUrl: user.avatarUrl || null, inVoice: false, screenSharing: false, micMuted: false, callMuted: false };
       room.users.set(socket.id, user);
       socket.emit('room_joined', toRoomInfo(room));
-      console.log(`[Room] ${socket.id} created and joined ${room.isServer ? 'server' : 'room'} ${room.id}`);
+      console.log(`[Room] ${socket.id} created and joined ${room.isServer ? 'server' : room.isMusicRoom ? 'music room' : 'room'} ${room.id}`);
+    });
+
+    // ─── LEAVE ROOM (Saída limpa para Home) ────────────────────────
+    socket.on('leave_room', () => {
+      const prevRoomId = socket.data.roomId;
+      if (!prevRoomId) return;
+      const prevRoom = rooms.get(prevRoomId);
+      socket.data.roomId = undefined;
+      socket.leave(prevRoomId);
+      if (!prevRoom) return;
+
+      handleLeaveVoice(socket, io, user, prevRoom);
+      prevRoom.users.delete(socket.id);
+      prevRoom.currentMusicEndedVoters.delete(socket.id);
+
+      if (prevRoom.users.size === 0 && !prevRoom.isServer) {
+        if (!emptyRoomCleanupTimers.has(prevRoom.id)) {
+          const timer = setTimeout(() => {
+            emptyRoomCleanupTimers.delete(prevRoom.id);
+            const r = rooms.get(prevRoom.id);
+            if (r && r.users.size === 0 && !r.isServer) {
+              destroyRoom(prevRoom.id);
+            }
+          }, 60000);
+          emptyRoomCleanupTimers.set(prevRoom.id, timer);
+        }
+      } else {
+        handleAdminReassignment(socket.id, io, prevRoom);
+        broadcastUserList(io, prevRoom);
+      }
     });
 
     // ─── JOIN ROOM / SERVER ────────────────────────────────────────
-    socket.on('join_room', async (roomIdOrCode: string, persistentId?: string, fallbackCode?: string, isServerHint?: boolean, serverNameHint?: string, initialAvatarUrl?: string) => {
+    socket.on('join_room', async (roomIdOrCode: string, persistentId?: string, fallbackCode?: string, isServerHint?: boolean, serverNameHint?: string, initialAvatarUrl?: string | null, isMusicRoomHint?: boolean) => {
       const cleanIdOrCode = (roomIdOrCode || '').trim();
       let room = getRoom(cleanIdOrCode);
       if (!room && fallbackCode) {
@@ -454,7 +490,12 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
       // Auto-restore or create room state in memory so socket is never disconnected/orphaned
       if (!room) {
-        let isServer = Boolean(
+        let isMusicRoom = Boolean(
+          isMusicRoomHint ||
+          cleanIdOrCode.toUpperCase().startsWith('MUS-') ||
+          (fallbackCode && fallbackCode.toUpperCase().startsWith('MUS-'))
+        );
+        let isServer = !isMusicRoom && Boolean(
           isServerHint || 
           cleanIdOrCode.toUpperCase().startsWith('SRV-') || 
           (fallbackCode && fallbackCode.toUpperCase().startsWith('SRV-'))
@@ -504,9 +545,15 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
             }
 
             if (dbRoom) {
-              const isServerRoom = Boolean(dbRoom.is_server);
+              const isMusicRoomRestored = Boolean(
+                isMusicRoom ||
+                dbRoom.is_music_room ||
+                (Boolean(dbRoom.code) && dbRoom.code.toUpperCase().startsWith('MUS-'))
+              );
+              const isServerRoom = !isMusicRoomRestored && Boolean(dbRoom.is_server);
               isServer = isServerRoom;
-              console.log(`[Room] Restaurando ${isServerRoom ? 'servidor' : 'sala temporária'} "${dbRoom.name}" (${dbRoom.id}) do Supabase`);
+              isMusicRoom = isMusicRoomRestored;
+              console.log(`[Room] Restaurando ${isServerRoom ? 'servidor' : isMusicRoomRestored ? 'sala de música' : 'sala temporária'} "${dbRoom.name}" (${dbRoom.id}) do Supabase`);
 
               // Buscar canais se for servidor
               let restoredChannels: any[] = [];
@@ -564,15 +611,18 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
               // Restaurar room em memória com dados do Supabase
               const now = Date.now();
+              const createdAtMs = dbRoom.created_at ? new Date(dbRoom.created_at).getTime() : now;
+              const safeCreatedAt = Number.isFinite(createdAtMs) ? createdAtMs : now;
               const restored: RoomState = {
                 id: dbRoom.id,
                 code: dbRoom.code,
                 name: dbRoom.name,
                 iconUrl: dbRoom.icon_url || undefined,
                 isServer: isServerRoom,
+                isMusicRoom: isMusicRoomRestored,
                 channels: restoredChannels,
-                createdAt: now,
-                expiresAt: isServerRoom ? Infinity : now + ROOM_DURATION_MS,
+                createdAt: safeCreatedAt,
+                expiresAt: isServerRoom ? Infinity : safeCreatedAt + ROOM_DURATION_MS,
                 adminIds: [],
                 adminPersistentIds: restoredAdminPersistentIds,
                 ownerId: dbRoom.created_by || undefined,
@@ -605,8 +655,8 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
         // Se ainda não encontrou nem na memória nem no banco, cria em memória caso tenha código de fallback (evita race condition ao criar sala rápida)
         if (!room && fallbackCode && fallbackCode.trim()) {
-          room = createRoom(persistentId, fallbackCode.trim().toUpperCase(), cleanIdOrCode, isServer, serverNameHint);
-          console.log(`[Room] Auto-created ${isServer ? 'server' : 'temp room'} ${room.id} (code: ${room.code}) on join_room`);
+          room = createRoom(persistentId, fallbackCode.trim().toUpperCase(), cleanIdOrCode, isServer, serverNameHint, isMusicRoom);
+          console.log(`[Room] Auto-created ${isServer ? 'server' : isMusicRoom ? 'music room' : 'temp room'} ${room.id} (code: ${room.code}) on join_room`);
           // Persistir no Supabase: salas que existiam apenas em memória (ex: criadas quando o insert
           // original falhou) somem quando o processo reinicia e ficam impossíveis de achar pelo código.
           if (supabaseClient) {
@@ -844,10 +894,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
       socket.emit('music_queue_update', [...room.musicQueue]);
       emitCurrentMusicToSocket(socket, room);
-      if (room.watchSession) {
+      if (room.watchSession && !room.isMusicRoom) {
         socket.emit('watch_session_sync', room.watchSession);
       }
-      console.log(`[Room] ${socket.id} (${user.name || 'anon'}) joined ${room.isServer ? 'server' : 'room'} ${room.id} (code: ${room.code})`);
+      console.log(`[Room] ${socket.id} (${user.name || 'anon'}) joined ${room.isServer ? 'server' : room.isMusicRoom ? 'music room' : 'room'} ${room.id} (code: ${room.code})`);
 
       // Send message history to newly joined user (servers only)
       if (room.isServer) {
@@ -1443,6 +1493,8 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
     // ─── ESPECTADORES DA TRANSMISSÃO ────────────────────────────────
     socket.on('start_watching_screen', (broadcasterId: string) => {
+      const room = getCurrentRoom();
+      if (room?.isMusicRoom) return;
       let viewers = screenViewersMap.get(broadcasterId);
       if (!viewers) {
         viewers = new Map<string, string>();
@@ -1474,7 +1526,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('send_message', async (message: string, type?, url?, filename?, channelId?, avatarUrl?) => {
       if (!user.name) return;
       const room = getCurrentRoom();
-      if (!room) return;
+      if (!room || room.isMusicRoom) return;
 
       const safe = message.trim().slice(0, 2000);
       const timestamp = new Date().toLocaleTimeString('pt-BR', {
@@ -1540,7 +1592,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('message_reaction' as any, (messageId: string, emoji: string) => {
       if (!user.name) return;
       const room = getCurrentRoom();
-      if (!room) return;
+      if (!room || room.isMusicRoom) return;
       io.to(room.id).emit('message_reaction', messageId, emoji, user.name);
     });
 
@@ -1549,7 +1601,8 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       const room = getCurrentRoom();
       if (!room) return;
 
-      if (!room.voiceUsers.has(socket.id)) {
+      const canControlMusic = room.isMusicRoom ? room.users.has(socket.id) : room.voiceUsers.has(socket.id);
+      if (!canControlMusic) {
         socket.emit('toast_notification', 'Você precisa estar na call de voz para colocar vídeos.', 'error');
         return;
       }
@@ -1589,11 +1642,15 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
           io.to(room.code).emit('play_youtube', videoId, 0, token, requester, title);
         }
         broadcastQueueUpdate(io, room);
-        io.to(room.id).emit('toast_notification', `${requester} iniciou a reprodução de "${title || videoId}"`, 'info');
+        if (!room.isMusicRoom) {
+          io.to(room.id).emit('toast_notification', `${requester} iniciou a reprodução de "${title || videoId}"`, 'info');
+        }
       } else {
         room.musicQueue.push(item);
         broadcastQueueUpdate(io, room);
-        io.to(room.id).emit('toast_notification', `${requester} adicionou "${title || videoId}" à fila`, 'info');
+        if (!room.isMusicRoom) {
+          io.to(room.id).emit('toast_notification', `${requester} adicionou "${title || videoId}" à fila`, 'info');
+        }
       }
     });
 
@@ -1601,17 +1658,18 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('music_ended', (token: number) => {
       const room = getCurrentRoom();
       if (!room || token !== room.currentMusicToken) return;
-      // Somente participantes na chamada de voz e com a música ativa podem encerrar a faixa
-      if (!room.voiceUsers.has(socket.id) || room.currentMusicPaused) return;
+      // Em Sala de Música todos os ouvintes na sala participam; nas demais, apenas quem está na call
+      const activeListeners = room.isMusicRoom ? room.users : room.voiceUsers;
+      if (!activeListeners.has(socket.id) || room.currentMusicPaused) return;
 
-      // Se houver apenas 1 pessoa na call, avança imediatamente
-      if (room.voiceUsers.size <= 1) {
+      // Se houver apenas 1 ouvinte ativo, avança imediatamente
+      if (activeListeners.size <= 1) {
         room.currentMusicToken = null;
         playNextInQueue(io, room);
         return;
       }
 
-      // Com 2+ pessoas na call, exige confirmação para evitar que erro/glitch local de 1 pessoa pare a música de todos
+      // Com 2+ ouvintes, exige confirmação para evitar que erro/glitch local de 1 pessoa pare a música de todos
       room.currentMusicEndedVoters.add(socket.id);
       if (room.currentMusicEndedVoters.size >= 2) {
         clearMusicEndedVote(room);
@@ -1620,10 +1678,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
         return;
       }
 
-      // Primeiro voto: pergunta aos outros participantes da call se a música ainda está tocando
-      for (const voiceSocketId of room.voiceUsers) {
-        if (voiceSocketId !== socket.id) {
-          io.to(voiceSocketId).emit('music_ended_check', token);
+      // Primeiro voto: pergunta aos outros ouvintes se a música ainda está tocando
+      for (const listenerSocketId of activeListeners.keys()) {
+        if (listenerSocketId !== socket.id) {
+          io.to(listenerSocketId).emit('music_ended_check', token);
         }
       }
 
@@ -1643,7 +1701,8 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('music_still_playing', (token: number) => {
       const room = getCurrentRoom();
       if (!room || token !== room.currentMusicToken) return;
-      if (!room.voiceUsers.has(socket.id) || room.currentMusicPaused) return;
+      const activeListeners = room.isMusicRoom ? room.users : room.voiceUsers;
+      if (!activeListeners.has(socket.id) || room.currentMusicPaused) return;
 
       const falseReporters = Array.from(room.currentMusicEndedVoters).filter((id) => id !== socket.id);
       clearMusicEndedVote(room);
@@ -1651,7 +1710,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       // Re-sincroniza automaticamente o participante que teve erro/parada local
       const elapsed = getCurrentMusicElapsed(room);
       for (const reporterId of falseReporters) {
-        if (room.voiceUsers.has(reporterId) && room.currentMusicVideoId && room.currentMusicToken !== null) {
+        if (activeListeners.has(reporterId) && room.currentMusicVideoId && room.currentMusicToken !== null) {
           io.to(reporterId).emit(
             'play_youtube',
             room.currentMusicVideoId,
@@ -1731,6 +1790,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('watch_session_start', (data) => {
       const room = getCurrentRoom();
       if (!room) return;
+      if (room.isMusicRoom) {
+        socket.emit('toast_notification', 'Serviços de streaming de vídeo estão desativados na Sala de Música.', 'error');
+        return;
+      }
       if (!room.voiceUsers.has(socket.id)) {
         socket.emit('toast_notification', 'Você precisa estar na call de voz para iniciar uma Watch Party.', 'error');
         return;
@@ -1757,7 +1820,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
     socket.on('watch_session_action', (data) => {
       const room = getCurrentRoom();
-      if (!room || !room.watchSession) return;
+      if (!room || room.isMusicRoom || !room.watchSession) return;
       if (!room.voiceUsers.has(socket.id)) return;
 
       const now = Date.now();
@@ -1808,7 +1871,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
     socket.on('watch_session_heartbeat', (data) => {
       const room = getCurrentRoom();
-      if (!room) return;
+      if (!room || room.isMusicRoom) return;
       if (!room.voiceUsers.has(socket.id)) return;
 
       const now = Date.now();
@@ -1888,6 +1951,10 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     socket.on('join_voice', () => {
       const room = getCurrentRoom();
       if (!room) return;
+      if (room.isMusicRoom) {
+        socket.emit('toast_notification', 'Chamada de voz está desativada na Sala de Música.', 'info');
+        return;
+      }
 
       // Se já estava em call em outra sala/servidor, sai da call anterior
       if (socket.data.voiceRoomId && socket.data.voiceRoomId !== room.id) {
@@ -1957,7 +2024,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
     // ─── SCREEN SHARE ──────────────────────────────────────────────
     socket.on('start_screen_share', () => {
       const room = getCurrentRoom();
-      if (!room) return;
+      if (!room || room.isMusicRoom) return;
       user.screenSharing = true;
       room.screenSharingUsers.add(socket.id);
       socket.to(room.id).emit('user_started_screen_share', socket.id, user.name);
@@ -1999,8 +2066,24 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       const room = getCurrentRoom();
       if (!room || !targetId || targetId === socket.id) return;
 
-      // Qualquer usuário conectado na sala pode desconectar outro participante da chamada de voz
-      // (apenas remove da call, sem expulsar da sala ou do servidor)
+      // Apenas Dono e Subdono (ou admin em sala temporária) podem desconectar alguém da call
+      const actor = room.users.get(socket.id);
+      const actorIsSubOwner = Boolean(
+        room.subOwnerIds?.includes(socket.id) ||
+        actor?.role === 'sub_owner' ||
+        actor?.customRole?.isAdmin
+      );
+      const actorIsOwner = Boolean(
+        actor?.role === 'owner' ||
+        (room.ownerId && (room.ownerId === socket.id || room.ownerId === socket.data.persistentId || room.ownerId === socket.data.userId)) ||
+        (room.adminIds.includes(socket.id) && !actorIsSubOwner)
+      );
+
+      if (!actorIsOwner && !actorIsSubOwner) {
+        socket.emit('toast_notification', 'Apenas o Dono ou Subdono pode desconectar usuários da call.', 'error');
+        return;
+      }
+
       const resolvedSocket = io.sockets.sockets.get(targetId) || findTargetSocket(io, targetId, socket.id);
       const resolvedId = resolvedSocket?.id || targetId;
       if (resolvedId === socket.id) return;
@@ -2008,7 +2091,23 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       const targetUser = room.users.get(resolvedId);
       if (!targetUser || (!targetUser.inVoice && !room.voiceUsers.has(resolvedId))) return;
 
-      const actorName = user.name || 'Alguém';
+      const targetIsSubOwner = Boolean(
+        room.subOwnerIds?.includes(resolvedId) ||
+        targetUser.role === 'sub_owner' ||
+        targetUser.customRole?.isAdmin
+      );
+      const targetIsOwner = Boolean(
+        targetUser.role === 'owner' ||
+        (room.ownerId && (room.ownerId === resolvedId || room.ownerId === targetUser.persistentId)) ||
+        (room.adminIds.includes(resolvedId) && !targetIsSubOwner)
+      );
+
+      if (targetIsOwner || (!actorIsOwner && targetIsSubOwner)) {
+        socket.emit('toast_notification', 'Você não tem permissão para desconectar este usuário da call.', 'error');
+        return;
+      }
+
+      const actorName = user.name || 'Administrador';
       const targetName = targetUser.name || 'Usuário';
 
       handleLeaveVoice(resolvedSocket || resolvedId, io, targetUser, room);

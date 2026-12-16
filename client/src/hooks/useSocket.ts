@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
-import { useAppStore } from '../stores/useAppStore';
+import { useAppStore, canListenYouTube, isActiveMusicRoomState } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import { playLeaveSound, playScreenShareStartSound, playScreenShareStopSound } from '../utils/soundEffects';
 import { showNativeChatNotification } from '../utils/nativeNotification';
@@ -84,15 +84,17 @@ interface ServerToClientEvents {
 interface ClientToServerEvents {
   set_username: (name: string, avatarUrl?: string | null, tag?: string, persistentId?: string, userId?: string) => void;
   update_avatar: (avatarUrl: string | null) => void;
-  create_room: (persistentId: string, isServer?: boolean, serverName?: string) => void;
+  create_room: (persistentId: string, isServer?: boolean, serverName?: string, isMusicRoom?: boolean) => void;
   join_room: (
     roomIdOrCode: string,
     persistentId: string,
     fallbackCode?: string,
     isServer?: boolean,
     serverName?: string,
-    initialAvatarUrl?: string | null
+    initialAvatarUrl?: string | null,
+    isMusicRoom?: boolean
   ) => void;
+  leave_room: () => void;
   send_message: (
     message: string,
     type?: 'text' | 'image' | 'giphy' | 'file',
@@ -262,8 +264,9 @@ export function useSocket(callbacks: SocketCallbacks) {
       // If there's already a room in the store, re-join it after reconnect with full params
       const currentRoom = useAppStore.getState().room;
       if (currentRoom) {
-        const isServer = Boolean(useAppStore.getState().isServer || currentRoom.isServer);
-        socket.emit('join_room', currentRoom.id, persistentId, currentRoom.code, isServer, currentRoom.name, savedAvatar || null);
+        const isMusic = Boolean(useAppStore.getState().isMusicRoom || currentRoom.isMusicRoom || currentRoom.code?.toUpperCase().startsWith('MUS-'));
+        const isServer = !isMusic && Boolean(useAppStore.getState().isServer || currentRoom.isServer);
+        socket.emit('join_room', currentRoom.id, persistentId, currentRoom.code, isServer, currentRoom.name, savedAvatar || null, isMusic);
       }
     });
 
@@ -473,8 +476,9 @@ export function useSocket(callbacks: SocketCallbacks) {
     });
 
     socket.on('receive_message', (userName, message, timestamp, type, url, filename, channelId, avatarUrl, isHistory, sentAt, roomId, customRole) => {
-      const isSystem = userName === 'Sistema' || (type as string) === 'system' || (typeof message === 'string' && message.startsWith('O usuário ') && message.includes(' executou o comando /'));
       const appState = useAppStore.getState();
+      if (isActiveMusicRoomState(appState)) return;
+      const isSystem = userName === 'Sistema' || (type as string) === 'system' || (typeof message === 'string' && message.startsWith('O usuário ') && message.includes(' executou o comando /'));
       const targetRoomId = roomId || appState.room?.id || appState.room?.code;
 
       // Agrupar mensagens de histórico em lote para evitar renderização sequencial individual (stutter)
@@ -614,8 +618,8 @@ export function useSocket(callbacks: SocketCallbacks) {
       if (electron?.setActiveMediaTab) {
         electron.setActiveMediaTab('youtube');
       }
-      // Somente aciona o player local se o usuário estiver dentro da call
-      if (useAppStore.getState().inVoice) {
+      // Somente aciona o player local se o usuário estiver dentro da call ou em uma Sala de Música ativa
+      if (canListenYouTube(useAppStore.getState())) {
         callbacksRef.current.onPlayYouTube(videoId, startSeconds, token);
       }
     });
@@ -646,19 +650,19 @@ export function useSocket(callbacks: SocketCallbacks) {
 
     socket.on('music_resume', () => {
       store.setIsPlaying(true);
-      if (useAppStore.getState().inVoice) {
+      if (canListenYouTube(useAppStore.getState())) {
         callbacksRef.current.onResumeYouTube();
       }
     });
 
     socket.on('music_seek' as any, (time: number) => {
-      if (useAppStore.getState().inVoice) {
+      if (canListenYouTube(useAppStore.getState())) {
         callbacksRef.current.onMusicSeek?.(time);
       }
     });
 
     socket.on('music_ended_check', (token: number) => {
-      if (useAppStore.getState().inVoice && callbacksRef.current.onCheckMusicStillPlaying?.(token)) {
+      if (canListenYouTube(useAppStore.getState()) && callbacksRef.current.onCheckMusicStillPlaying?.(token)) {
         socket.emit('music_still_playing', token);
       }
     });
@@ -678,6 +682,10 @@ export function useSocket(callbacks: SocketCallbacks) {
     //     (o próprio usuário escolhe entrar)
     //  4. Se o usuário NÃO está em voz → apenas atualiza o store (sem ação)
     socket.on('watch_session_sync', (session) => {
+      if (isActiveMusicRoomState(useAppStore.getState())) {
+        store.setWatchSession(null);
+        return;
+      }
       const prevSession = useAppStore.getState().watchSession;
       store.setWatchSession(session);
       const electron = (window as any).electron;
@@ -851,7 +859,28 @@ export function useSocket(callbacks: SocketCallbacks) {
       }
     });
 
-    socket.on('toast_notification', (msg) => {
+    socket.on('toast_notification', (msg, type) => {
+      if (isActiveMusicRoomState(useAppStore.getState())) {
+        const lowerMsg = String(msg || '').toLowerCase();
+        // Na Sala de Música, o feedback de adição/reprodução fica no próprio item e no contador da fila,
+        // sem empilhar toasts flutuantes sobre o player central.
+        if (
+          type !== 'error' &&
+          (lowerMsg.includes('adicionou') ||
+            lowerMsg.includes('à fila') ||
+            lowerMsg.includes('iniciou a reprodução'))
+        ) {
+          return;
+        }
+        if (type === 'error') {
+          toast.error(msg);
+        } else if (type === 'success') {
+          toast.success(msg);
+        } else {
+          toast(msg, { icon: '🎵' });
+        }
+        return;
+      }
       store.addSystemMessage(msg);
     });
 

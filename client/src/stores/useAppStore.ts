@@ -63,15 +63,17 @@ interface AppState {
   activeCall: ActiveCallState | null;
   setActiveCall: (call: ActiveCallState | null) => void;
 
-  // Unified Action Modal (Create Server, Join Server, Create 14h Room)
+  // Unified Action Modal (Create Server, Join Server, Create 14h Room, Create 14h Music Room)
   isActionModalOpen: boolean;
-  actionModalTab: 'create-server' | 'join-server' | 'create-room';
-  openActionModal: (tab?: 'create-server' | 'join-server' | 'create-room') => void;
+  actionModalTab: 'create-server' | 'join-server' | 'create-room' | 'create-music-room';
+  openActionModal: (tab?: 'create-server' | 'join-server' | 'create-room' | 'create-music-room') => void;
   closeActionModal: () => void;
 
   // Quick 14h Room Prompt Modal
   createRoomPromptOpen: boolean;
   setCreateRoomPromptOpen: (v: boolean) => void;
+  createMusicRoomPromptOpen: boolean;
+  setCreateMusicRoomPromptOpen: (v: boolean) => void;
 
   // Social System (Friends & DMs)
   myTag: string;
@@ -96,6 +98,8 @@ interface AppState {
   setRoom: (room: RoomInfo | null) => void;
   isServer: boolean;
   setIsServer: (v: boolean) => void;
+  isMusicRoom: boolean;
+  setIsMusicRoom: (v: boolean) => void;
   serverName: string;
   setServerName: (name: string) => void;
   serverIconUrl: string | null;
@@ -302,6 +306,8 @@ export const useAppStore = create<AppState>((set) => ({
   // Quick 14h Room Prompt Modal
   createRoomPromptOpen: false,
   setCreateRoomPromptOpen: (createRoomPromptOpen) => set({ createRoomPromptOpen }),
+  createMusicRoomPromptOpen: false,
+  setCreateMusicRoomPromptOpen: (createMusicRoomPromptOpen) => set({ createMusicRoomPromptOpen }),
 
   // Social System (Friends & DMs)
   myTag: getSavedUserTag(),
@@ -326,9 +332,13 @@ export const useAppStore = create<AppState>((set) => ({
   setRoom: (room) =>
     set((state) => {
       const roomChanged = !state.room || !room || state.room.id !== room.id;
+      const derivedIsMusicRoom = Boolean(
+        room && !room.isServer && (room.isMusicRoom || room.code?.toUpperCase().startsWith('MUS-'))
+      );
       return {
         room,
-        isServer: Boolean(room?.isServer),
+        isServer: Boolean(room?.isServer && !derivedIsMusicRoom),
+        isMusicRoom: derivedIsMusicRoom,
         serverName: room?.name || '',
         serverIconUrl: room?.iconUrl || null,
         channels: room?.channels && room.channels.length > 0 ? room.channels : [{ id: 'ch-geral', name: 'Geral' }],
@@ -336,12 +346,15 @@ export const useAppStore = create<AppState>((set) => ({
         messages: roomChanged ? [] : state.messages,
         users: roomChanged ? [] : state.users,
         serverMembers: roomChanged ? [] : state.serverMembers,
-        watchSession: roomChanged ? null : state.watchSession,
+        watchSession: roomChanged || derivedIsMusicRoom ? null : state.watchSession,
+        ...(derivedIsMusicRoom ? { activeMediaTab: 'youtube' as const, activeStreaming: null } : {}),
         ...(room && state.activeRailContext !== 'home' ? { activeDmChat: null, homeTab: 'hub' } : {}),
       };
     }),
   isServer: false,
   setIsServer: (isServer) => set({ isServer }),
+  isMusicRoom: false,
+  setIsMusicRoom: (isMusicRoom) => set({ isMusicRoom }),
   serverName: '',
   setServerName: (serverName) => set({ serverName }),
   serverIconUrl: null,
@@ -655,6 +668,7 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       room: null,
       isServer: false,
+      isMusicRoom: false,
       serverName: '',
       serverIconUrl: null,
       channels: [{ id: 'ch-geral', name: 'Geral' }],
@@ -685,3 +699,24 @@ export const useAppStore = create<AppState>((set) => ({
   isApplyingUpdate: false,
   setIsApplyingUpdate: (isApplyingUpdate) => set({ isApplyingUpdate }),
 }));
+
+export function isActiveMusicRoomState(state: {
+  isMusicRoom: boolean;
+  room: RoomInfo | null;
+  activeRailContext: string;
+}): boolean {
+  return Boolean(
+    state.room?.id &&
+    state.activeRailContext !== 'home' &&
+    (state.isMusicRoom || state.room.isMusicRoom || (!state.room.isServer && state.room.code?.toUpperCase().startsWith('MUS-')))
+  );
+}
+
+export function canListenYouTube(state: {
+  inVoice: boolean;
+  isMusicRoom: boolean;
+  room: RoomInfo | null;
+  activeRailContext: string;
+}): boolean {
+  return state.inVoice || isActiveMusicRoomState(state);
+}

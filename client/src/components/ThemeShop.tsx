@@ -260,7 +260,43 @@ export const ThemeShop: React.FC = () => {
       const inLibrary = librarySet.has(product.id);
       const owns = owned.has(product.id);
       return <article key={product.id} className={styles.product}>
-        <div className={styles.art} style={{ background: product.preview }}><div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div><span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span></div>
+        <div
+          className={`${styles.art} ${product.id === 'minecraft' ? styles.mcArt : ''}`}
+          style={
+            product.id === 'minecraft' && product.wallpaper
+              ? { backgroundImage: `linear-gradient(180deg, rgba(16, 20, 16, 0.32), rgba(16, 20, 16, 0.72)), url("${product.wallpaper}")` }
+              : { background: product.preview }
+          }
+        >
+          {product.id === 'minecraft' ? (
+            <div className={styles.mcMockWindow} aria-hidden="true">
+              <div className={styles.mcGrassStrip} />
+              <div className={styles.mcBody}>
+                <div className={styles.mcSidebar}>
+                  <span className={styles.mcDiamondGem} />
+                  <span className={styles.mcSlot} />
+                  <span className={styles.mcSlot} />
+                </div>
+                <div className={styles.mcMain}>
+                  <div className={styles.mcHeaderRow}>
+                    <span className={styles.mcTitleBar} />
+                    <span className={styles.mcGoldPill} />
+                  </div>
+                  <div className={styles.mcBtnRow}>
+                    <span className={styles.mcPlayBtn} />
+                    <span className={styles.mcRedstoneBtn} />
+                  </div>
+                  <div className={styles.mcXpTrack}>
+                    <span className={styles.mcXpFill} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div>
+          )}
+          <span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span>
+        </div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
           <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
           {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}

@@ -14,12 +14,14 @@ export async function findLiveRoomInHub(idOrCode: string): Promise<DbRoom | null
     if (!res.ok) return null;
     const info = await res.json();
     if (!info?.id || !info?.code) return null;
+    const isMusic = Boolean(info.isMusicRoom || info.code?.toUpperCase().startsWith('MUS-'));
     return {
       id: info.id,
       code: info.code,
-      name: info.name || (info.isServer ? 'Servidor Concord' : `Sala ${info.code}`),
+      name: info.name || (info.isServer ? 'Servidor Concord' : isMusic ? `Sala de Música ${info.code}` : `Sala ${info.code}`),
       icon_url: info.iconUrl || null,
-      is_server: Boolean(info.isServer),
+      is_server: isMusic ? false : Boolean(info.isServer),
+      is_music_room: isMusic,
       created_at: new Date(Number.isFinite(info.createdAt) ? info.createdAt : Date.now()).toISOString(),
     };
   } catch {
