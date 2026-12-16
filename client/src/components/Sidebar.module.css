@@ -129,9 +129,45 @@
   gap: 18px;
 }
 
+.hubSections {
+  gap: 0;
+  padding: 14px 10px 16px;
+}
+
 .section {
   display: flex;
   flex-direction: column;
+}
+
+.hubSection {
+  padding: 2px 0;
+}
+
+.hubSection .sectionLabel {
+  margin-bottom: 8px;
+  gap: 8px;
+  text-align: left;
+}
+
+.hubSectionDivider {
+  height: 1px;
+  flex-shrink: 0;
+  margin: 14px 8px;
+  border: 0;
+  background: var(--border-subtle);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text-primary) 10%, transparent) 0%,
+    color-mix(in srgb, var(--accent-bright, var(--text-primary)) 20%, transparent) 50%,
+    color-mix(in srgb, var(--text-primary) 10%, transparent) 100%
+  );
+}
+
+.hubEmptyState {
+  padding: 10px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .sectionLabel {
@@ -155,6 +191,18 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+.sectionLabelLeft > i {
+  flex-shrink: 0;
+}
+
+.sectionLabelLeft > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sectionIcon {
@@ -216,6 +264,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
   font-size: 13px;
@@ -249,6 +298,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+}
+
+.channelItemLeft > i {
+  flex-shrink: 0;
+}
+
+.activeRoomTimer {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--warning-text, var(--warning-color));
+}
+
+.activeRoomTimerMusic {
+  color: var(--accent-bright);
 }
 
 .channelHash {
@@ -577,30 +645,6 @@
   background: var(--accent-primary);
   border-color: var(--accent-primary);
   color: var(--accent-contrast);
-}
-
-.disconnectVoiceBtn {
-  background: rgba(244, 63, 94, 0.14);
-  border: 1px solid rgba(244, 63, 94, 0.35);
-  color: #f43f5e;
-  border-radius: 6px;
-  padding: 3px 6px;
-  cursor: pointer;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-
-.userCard:hover .disconnectVoiceBtn,
-.disconnectVoiceBtn:focus-visible {
-  display: flex;
-}
-
-.disconnectVoiceBtn:hover {
-  background: #f43f5e;
-  border-color: #f43f5e;
-  color: #ffffff;
 }
 
 .statusIcon {
@@ -1356,6 +1400,100 @@
   height: 1px;
   background: var(--border-subtle);
   margin: 4px 0;
+}
+
+/* ── SALA DE MÚSICA (SIDEBAR) ── */
+.musicRoomAvatar {
+  background: var(--accent-primary) !important;
+  color: var(--accent-contrast, #ffffff) !important;
+}
+
+.musicInfoCard {
+  background: var(--surface-card, var(--bg-card));
+  border: 1px solid var(--accent-border, var(--border-card));
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.musicInfoHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-bright);
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+
+.musicInfoDesc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.musicInfoActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.musicCopyBtn {
+  flex: 1;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-primary);
+  color: var(--accent-contrast, #ffffff);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.musicCopyBtn:hover {
+  background: var(--accent-hover);
+}
+
+.musicLeaveBtn {
+  border: 1px solid var(--border-default);
+  background: var(--surface-button, var(--bg-elevated));
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.musicLeaveBtn:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger-text);
+}
+
+.musicListenerSubtitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--accent-bright);
+  font-weight: 500;
 }
 
 @media (max-width: 1100px) {

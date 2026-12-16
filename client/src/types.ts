@@ -85,6 +85,7 @@ export interface RoomInfo {
   name?: string;
   iconUrl?: string;
   isServer?: boolean;
+  isMusicRoom?: boolean;
   channels?: ServerChannel[];
   createdAt: number;
   expiresAt: number;

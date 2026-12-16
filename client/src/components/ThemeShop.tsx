@@ -15,10 +15,11 @@ import toast from 'react-hot-toast';
 import styles from './ThemeShop.module.css';
 
 type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string };
+type CheckoutTarget = { label: string; price: number; products: ShopProduct[]; isBundle?: boolean };
 type PixModalState =
-  | { stage: 'generating'; product: ShopProduct }
-  | { stage: 'qr'; product: ShopProduct; checkout: Checkout; status: string }
-  | { stage: 'approved'; product: ShopProduct; checkout: Checkout };
+  | { stage: 'generating'; target: CheckoutTarget }
+  | { stage: 'qr'; target: CheckoutTarget; checkout: Checkout; status: string }
+  | { stage: 'approved'; target: CheckoutTarget; checkout: Checkout };
 
 const products = SHOP_PRODUCTS;
 const themeFor = themeForShopProduct;
@@ -146,40 +147,57 @@ export const ThemeShop: React.FC = () => {
 
   const owned = useMemo(() => new Set(purchased), [purchased]);
   const librarySet = useMemo(() => new Set(libraryIds), [libraryIds]);
+  const paidProducts = useMemo(() => products.filter((product) => !product.free), []);
+  const freeProducts = useMemo(() => products.filter((product) => product.free), []);
+  const totalComboPrice = useMemo(() => paidProducts.reduce((sum, product) => sum + product.price, 0), [paidProducts]);
+  const remainingPaidProducts = useMemo(
+    () => paidProducts.filter((product) => !owned.has(product.id)),
+    [paidProducts, owned]
+  );
+  const remainingComboPrice = useMemo(
+    () => remainingPaidProducts.reduce((sum, product) => sum + product.price, 0),
+    [remainingPaidProducts]
+  );
+  const ownedPaidCount = paidProducts.length - remainingPaidProducts.length;
+  const missingOwnedInLibrary = useMemo(
+    () => products.filter((product) => (product.free || owned.has(product.id)) && !librarySet.has(product.id)),
+    [owned, librarySet]
+  );
   const visibleProducts = useMemo(() => products.filter((product) => filter === 'all' || product.free === (filter === 'free')), [filter]);
   const startPreview = (product: ShopProduct) => {
     beginThemePreview(product);
   };
 
+  const resolveThemeForProduct = async (product: ShopProduct, assumeOwned = false): Promise<ThemePreset> => {
+    const isOwned = assumeOwned || owned.has(product.id);
+    if (product.free) return themeFor(product);
+    if (isOwned && product.preset) return product.preset;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) throw new Error('Entre na sua conta Concord para baixar os temas comprados.');
+    try {
+      const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
+      if (!response.ok || (!payload.url && !payload.theme)) {
+        if (isOwned && response.status >= 500 && product.preset) return product.preset;
+        throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
+      }
+      if (payload.theme) return payload.theme;
+      const fileResponse = await fetch(payload.url!);
+      if (!fileResponse.ok) {
+        if (isOwned && product.preset) return product.preset;
+        throw new Error('Não foi possível baixar o tema.');
+      }
+      return await fileResponse.json() as ThemePreset;
+    } catch (error) {
+      if (isOwned && product.preset) return product.preset;
+      throw error;
+    }
+  };
+
   const addToLibrary = async (product: ShopProduct) => {
     setBusy(product.id);
     try {
-      let theme: ThemePreset;
-      if (product.free) theme = themeFor(product);
-      else if (owned.has(product.id) && product.preset) {
-        theme = product.preset;
-      } else {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('Entre na sua conta Concord para baixar os temas comprados.');
-        try {
-          const response = await fetch(`${SERVER_URL}/api/theme-shop/download/${product.id}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-          const payload = await response.json() as { url?: string; theme?: ThemePreset; error?: string };
-          if (!response.ok || (!payload.url && !payload.theme)) {
-            if (owned.has(product.id) && response.status >= 500 && product.preset) theme = product.preset;
-            else throw new Error(payload.error || 'O arquivo do tema ainda não está disponível.');
-          } else if (payload.theme) theme = payload.theme;
-          else {
-            const fileResponse = await fetch(payload.url!);
-            if (!fileResponse.ok) {
-              if (owned.has(product.id) && product.preset) theme = product.preset;
-              else throw new Error('Não foi possível baixar o tema.');
-            } else theme = await fileResponse.json() as ThemePreset;
-          }
-        } catch (error) {
-          if (owned.has(product.id) && product.preset) theme = product.preset;
-          else throw error;
-        }
-      }
+      const theme = await resolveThemeForProduct(product);
       if (isCustomThemePreset(theme.id)) throw new Error('Este tema já está na sua biblioteca.');
       importThemePreset(theme);
       setLibraryIds((prev) => (prev.includes(theme.id) ? prev : [...prev, theme.id]));
@@ -200,6 +218,39 @@ export const ThemeShop: React.FC = () => {
     finally { setBusy(null); }
   };
 
+  const addMultipleToLibrary = async (items: ShopProduct[], assumeOwned = false) => {
+    if (!items.length) return;
+    setBusy('combo-library');
+    try {
+      let addedCount = 0;
+      const addedIds: string[] = [];
+      for (const item of items) {
+        if (isCustomThemePreset(item.id)) continue;
+        const theme = await resolveThemeForProduct(item, assumeOwned);
+        if (isCustomThemePreset(theme.id)) continue;
+        importThemePreset(theme);
+        addedIds.push(theme.id);
+        addedCount += 1;
+      }
+      if (addedIds.length > 0) {
+        setLibraryIds((prev) => Array.from(new Set([...prev, ...addedIds])));
+      }
+      if (addedCount > 0) {
+        toast.success(
+          addedCount === 1
+            ? '1 tema adicionado à biblioteca.'
+            : `${addedCount} temas adicionados à biblioteca.`
+        );
+      } else {
+        toast.success('Todos os temas selecionados já estão na sua biblioteca.');
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível adicionar os temas.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const closePixModal = () => {
     checkoutAbortRef.current?.abort();
     checkoutAbortRef.current = null;
@@ -207,13 +258,14 @@ export const ThemeShop: React.FC = () => {
     setBusy(null);
   };
 
-  const buyProduct = async (product: ShopProduct) => {
+  const startCheckout = async (target: CheckoutTarget, busyKey: string) => {
+    if (!target.products.length) return;
     checkoutAbortRef.current?.abort();
     const controller = new AbortController();
     checkoutAbortRef.current = controller;
 
-    setBusy(product.id);
-    setPixModal({ stage: 'generating', product });
+    setBusy(busyKey);
+    setPixModal({ stage: 'generating', target });
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (controller.signal.aborted) return;
@@ -221,13 +273,13 @@ export const ThemeShop: React.FC = () => {
       const response = await fetch(`${SERVER_URL}/api/theme-shop/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ productIds: [product.id] }),
+        body: JSON.stringify({ productIds: target.products.map((item) => item.id) }),
         signal: controller.signal,
       });
       const payload = await response.json() as Checkout & { error?: string };
       if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(payload.error || 'Não foi possível iniciar o Pix.');
-      setPixModal({ stage: 'qr', product, checkout: payload, status: 'Aguardando confirmação do Pix…' });
+      setPixModal({ stage: 'qr', target, checkout: payload, status: 'Aguardando confirmação do Pix…' });
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
       setPixModal(null);
@@ -238,6 +290,21 @@ export const ThemeShop: React.FC = () => {
         setBusy(null);
       }
     }
+  };
+
+  const buyProduct = (product: ShopProduct) =>
+    startCheckout({ label: product.name, price: product.price, products: [product] }, product.id);
+
+  const buyCombo = () => {
+    if (!remainingPaidProducts.length) return;
+    const isFullCombo = remainingPaidProducts.length === paidProducts.length;
+    const label = isFullCombo
+      ? `Combo Todos os Temas (${remainingPaidProducts.length} temas)`
+      : `Completar Coleção (${remainingPaidProducts.length} tema${remainingPaidProducts.length === 1 ? '' : 's'})`;
+    void startCheckout(
+      { label, price: remainingComboPrice, products: remainingPaidProducts, isBundle: true },
+      'combo-all'
+    );
   };
 
   const copyPix = async () => {
@@ -251,6 +318,84 @@ export const ThemeShop: React.FC = () => {
       <div><span className={styles.eyebrow}>CONCORD • PERSONALIZAÇÃO</span><h1><i className="fa-solid fa-store" /> Lojinha de Temas</h1><p>Explore temas, teste por até cinco minutos e escolha os que ficam na sua biblioteca.</p></div>
       {previewing && <div className={styles.previewClock}><span>Testando {products.find((p) => p.id === previewing)?.name}</span><strong>{String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}</strong><button onClick={clearPreview}>Encerrar teste</button></div>}
     </header>
+    {paidProducts.length > 0 && (
+      <section className={styles.comboBanner} aria-label="Combo de todos os temas">
+        <div className={styles.comboContent}>
+          <span className={styles.comboEyebrow}>
+            <i className="fa-solid fa-crown" />
+            <span>COMBO COMPLETO • {paidProducts.length} PAGOS + {freeProducts.length} GRÁTIS</span>
+          </span>
+          {remainingPaidProducts.length > 0 ? (
+            <>
+              <h2 className={styles.comboTitle}>
+                Tenha acesso a todos temas, por apenas {money(remainingComboPrice)}
+              </h2>
+              <p className={styles.comboDesc}>
+                {ownedPaidCount > 0
+                  ? `Você já possui ${ownedPaidCount} de ${paidProducts.length} temas pagos — pague apenas pelos ${remainingPaidProducts.length} restantes (valor total dos temas: ${money(totalComboPrice)}).`
+                  : `Desbloqueie todos os ${paidProducts.length} temas pagos de uma só vez em um único Pix, além de todos os temas gratuitos da lojinha.`}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2 className={styles.comboTitle}>Você já tem acesso a todos os temas!</h2>
+              <p className={styles.comboDesc}>
+                Todos os {paidProducts.length} temas pagos e {freeProducts.length} temas gratuitos da lojinha estão liberados na sua conta.
+              </p>
+            </>
+          )}
+          <div className={styles.comboChips}>
+            {paidProducts.map((item) => {
+              const isOwned = owned.has(item.id);
+              return (
+                <span key={item.id} className={`${styles.comboChip} ${isOwned ? styles.comboChipOwned : ''}`}>
+                  <i className={styles.comboChipDot} style={{ background: item.colors.accent }} />
+                  <span>{item.name}</span>
+                  {isOwned && <i className="fa-solid fa-check" />}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        <div className={styles.comboAction}>
+          {remainingPaidProducts.length > 0 ? (
+            <>
+              <div className={styles.comboPriceBox}>
+                <span className={styles.comboPriceLabel}>
+                  Soma de {remainingPaidProducts.length} {remainingPaidProducts.length === 1 ? 'tema pago' : 'temas pagos'}
+                </span>
+                <strong className={styles.comboPriceValue}>{money(remainingComboPrice)}</strong>
+              </div>
+              <button
+                type="button"
+                className={styles.comboButton}
+                disabled={busy === 'combo-all'}
+                aria-busy={busy === 'combo-all'}
+                onClick={buyCombo}
+              >
+                <i className="fa-brands fa-pix" />
+                <span>{busy === 'combo-all' ? 'Gerando Pix…' : 'Comprar todos com Pix'}</span>
+              </button>
+            </>
+          ) : missingOwnedInLibrary.length > 0 ? (
+            <button
+              type="button"
+              className={styles.comboButton}
+              disabled={busy === 'combo-library'}
+              onClick={() => void addMultipleToLibrary(missingOwnedInLibrary)}
+            >
+              <i className="fa-solid fa-download" />
+              <span>{busy === 'combo-library' ? 'Adicionando…' : `Adicionar todos (${missingOwnedInLibrary.length})`}</span>
+            </button>
+          ) : (
+            <span className={styles.comboCompleteBadge}>
+              <i className="fa-solid fa-circle-check" />
+              <span>Todos os temas na biblioteca</span>
+            </span>
+          )}
+        </div>
+      </section>
+    )}
     <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no máximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grátis podem ser adicionados à biblioteca; temas pagos são liberados após a confirmação do Pix.</span></div>
     <div className={styles.filters} role="group" aria-label="Filtrar temas">
       <span>Mostrar:</span>
@@ -260,7 +405,45 @@ export const ThemeShop: React.FC = () => {
       const inLibrary = librarySet.has(product.id);
       const owns = owned.has(product.id);
       return <article key={product.id} className={styles.product}>
-        <div className={styles.art} style={{ background: product.preview }}><div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div><span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span></div>
+        <div
+          className={`${styles.art} ${product.id === 'minecraft' ? styles.mcArt : ''}`}
+          style={
+            product.id === 'minecraft' && product.wallpaper
+              ? { backgroundImage: `linear-gradient(180deg, rgba(16, 20, 16, 0.32), rgba(16, 20, 16, 0.72)), url("${product.wallpaper}")` }
+              : product.id === 'gta-gratis' && product.wallpaper
+                ? { backgroundImage: `linear-gradient(180deg, rgba(18, 10, 32, 0.24), rgba(18, 10, 32, 0.62)), url("${product.wallpaper}")` }
+                : { background: product.preview }
+          }
+        >
+          {product.id === 'minecraft' ? (
+            <div className={styles.mcMockWindow} aria-hidden="true">
+              <div className={styles.mcGrassStrip} />
+              <div className={styles.mcBody}>
+                <div className={styles.mcSidebar}>
+                  <span className={styles.mcDiamondGem} />
+                  <span className={styles.mcSlot} />
+                  <span className={styles.mcSlot} />
+                </div>
+                <div className={styles.mcMain}>
+                  <div className={styles.mcHeaderRow}>
+                    <span className={styles.mcTitleBar} />
+                    <span className={styles.mcGoldPill} />
+                  </div>
+                  <div className={styles.mcBtnRow}>
+                    <span className={styles.mcPlayBtn} />
+                    <span className={styles.mcRedstoneBtn} />
+                  </div>
+                  <div className={styles.mcXpTrack}>
+                    <span className={styles.mcXpFill} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.mockWindow}><span /><span /><span /><div style={{ background: product.colors.surface }}><b style={{ background: product.colors.accent }} /><i style={{ background: product.colors.elevated }} /><i style={{ background: product.colors.elevated }} /></div></div>
+          )}
+          <span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span>
+        </div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
           <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
           {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
@@ -290,7 +473,7 @@ export const ThemeShop: React.FC = () => {
               <span className={styles.eyebrow}>PAGAMENTO SEGURO</span>
               <h2 id="pix-title">Gerando Pix…</h2>
               <p className={styles.pixMeta}>
-                <strong>{pixModal.product.name}</strong> • {money(pixModal.product.price)}
+                <strong>{pixModal.target.label}</strong> • {money(pixModal.target.price)}
               </p>
               <div className={styles.pixProgressTrack} aria-hidden="true">
                 <span className={styles.pixProgressBar} />
@@ -320,7 +503,23 @@ export const ThemeShop: React.FC = () => {
                 <svg viewBox="0 0 52 52"><path d="m14 27 8 8 17-18" /></svg>
               </span>
               <h2 id="pix-title">Pagamento aprovado</h2>
-              <p className={styles.pixHint}>“{pixModal.product.name}” já está liberado para sua biblioteca.</p>
+              <p className={styles.pixHint}>“{pixModal.target.label}” já está liberado para sua biblioteca.</p>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                disabled={busy === 'combo-library'}
+                onClick={async () => {
+                  const targets = pixModal.target.products;
+                  await addMultipleToLibrary(targets, true);
+                  closePixModal();
+                }}
+              >
+                {busy === 'combo-library'
+                  ? 'Adicionando…'
+                  : pixModal.target.products.length > 1
+                    ? 'Adicionar todos à biblioteca'
+                    : 'Adicionar à biblioteca agora'}
+              </button>
             </div>
           )}
         </section>

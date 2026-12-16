@@ -1,7 +1,7 @@
 /// <reference types="youtube" />
 import { useCallback, useRef, useMemo, useEffect } from 'react';
 import { notifyInChat } from '../utils/systemMessage';
-import { useAppStore } from '../stores/useAppStore';
+import { useAppStore, canListenYouTube, isActiveMusicRoomState } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 
 declare global {
@@ -98,7 +98,7 @@ export function useYouTube(
   onMusicEnded: (token: number) => void
 ) {
   const pipWindow = useAppStore(state => state.pipWindow);
-  const inVoice = useAppStore(state => state.inVoice);
+  const canListen = useAppStore(state => canListenYouTube(state));
   const playerRef = useRef<YT.Player | null>(null);
   const currentTokenRef = useRef<number | null>(null);
   const loadedVideoIdRef = useRef<string | null>(null);
@@ -177,9 +177,9 @@ export function useYouTube(
     };
   }, [clearPlaybackTimers]);
 
-  // Se o usuário sair da call de voz, pausar e silenciar o YouTube imediatamente
+  // Se o usuário sair da call de voz (ou sair da Sala de Música), pausar e silenciar o YouTube imediatamente
   useEffect(() => {
-    if (!inVoice && playerRef.current) {
+    if (!canListen && playerRef.current) {
       try {
         intentionalPauseRef.current = true;
         clearPlaybackTimers();
@@ -187,7 +187,7 @@ export function useYouTube(
         playerRef.current.mute?.();
       } catch {}
     }
-  }, [inVoice, clearPlaybackTimers]);
+  }, [canListen, clearPlaybackTimers]);
 
   const postYTCommand = useCallback((func: string, args: any[] = []) => {
     try {
@@ -538,7 +538,9 @@ export function useYouTube(
              refreshAvailableQualities();
 
              const { ytVol, callMuted } = useAudioStore.getState();
-             const targetVol = callMuted ? 0 : ytVol;
+             const appSt = useAppStore.getState();
+             const isMusicOnly = isActiveMusicRoomState(appSt);
+             const targetVol = (!isMusicOnly && callMuted) ? 0 : ytVol;
              // Force-unmute at the Electron audio pipeline level immediately on ready
              if (typeof (window as any).electron?.forceUnmute === 'function') {
                (window as any).electron.forceUnmute();
@@ -607,12 +609,14 @@ export function useYouTube(
           onError: (event: any) => {
             console.error('[YT] Player error:', event.data);
             const code = event.data;
-            const { inVoice: curInVoice, isPlaying: curIsPlaying, currentVideoId: curVid, musicStartTime: curStartTime } = useAppStore.getState();
+            const appState = useAppStore.getState();
+            const curCanListen = canListenYouTube(appState);
+            const { isPlaying: curIsPlaying, currentVideoId: curVid, musicStartTime: curStartTime } = appState;
 
             // Erros transitórios/locais do player HTML5 (5) ou comunicação de iframe (152):
             // NUNCA enviar music_ended para a sala (isso parava a música para todos!).
             // Na 1ª tentativa recarrega no iframe atual; nas tentativas 2 e 3 destrói e recria o iframe inteiro.
-            if ((code === 5 || code === 152) && curInVoice && curIsPlaying && curVid && !intentionalPauseRef.current) {
+            if ((code === 5 || code === 152) && curCanListen && curIsPlaying && curVid && !intentionalPauseRef.current) {
               if (errorRetryCountRef.current < 3) {
                 errorRetryCountRef.current += 1;
                 const attempt = errorRetryCountRef.current;
@@ -634,7 +638,7 @@ export function useYouTube(
                 if (errorRetryTimerRef.current) clearTimeout(errorRetryTimerRef.current);
                 errorRetryTimerRef.current = setTimeout(() => {
                   const st = useAppStore.getState();
-                  if (!st.inVoice || !st.isPlaying || st.currentVideoId !== curVid) return;
+                  if (!canListenYouTube(st) || !st.isPlaying || st.currentVideoId !== curVid) return;
                   const syncedPos = st.musicStartTime
                     ? Math.max(0, Math.floor((Date.now() - st.musicStartTime) / 1000))
                     : resumeAt;
@@ -686,7 +690,7 @@ export function useYouTube(
             notifyInChat(msg);
             useAppStore.getState().setIsBuffering(false);
             // Apenas erros universais definitivos (vídeo bloqueado/removido) avançam a faixa na sala
-            if ((code === 100 || code === 101 || code === 150) && curInVoice && currentTokenRef.current !== null && currentTokenRef.current !== 0) {
+            if ((code === 100 || code === 101 || code === 150) && curCanListen && currentTokenRef.current !== null && currentTokenRef.current !== 0) {
               useAppStore.getState().setIsPlaying(false);
               onMusicEnded(currentTokenRef.current);
             }
@@ -764,8 +768,9 @@ export function useYouTube(
                 }
                 
                 const { ytVol, callMuted } = useAudioStore.getState();
-                const { isPiPActive, inVoice: currentInVoice } = useAppStore.getState();
-                const targetVol = (callMuted || isPiPActive || !currentInVoice) ? 0 : ytVol;
+                const st = useAppStore.getState();
+                const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+                const targetVol = (effectiveMuted || st.isPiPActive || !canListenYouTube(st)) ? 0 : ytVol;
                 if (targetVol > 0) {
                   playerRef.current?.unMute();
                   playerRef.current?.setVolume(targetVol);
@@ -789,7 +794,7 @@ export function useYouTube(
 
               if (
                 !suppressEndedRef.current &&
-                st.inVoice &&
+                canListenYouTube(st) &&
                 st.isPlaying &&
                 st.currentVideoId &&
                 dur > 15 &&
@@ -808,7 +813,7 @@ export function useYouTube(
               clearPlaybackTimers();
               if (
                 !suppressEndedRef.current &&
-                st.inVoice &&
+                canListenYouTube(st) &&
                 currentTokenRef.current !== null &&
                 currentTokenRef.current !== 0
               ) {
@@ -834,7 +839,7 @@ export function useYouTube(
                 pauseRecoveryTimerRef.current = setTimeout(() => {
                   const st = useAppStore.getState();
                   if (
-                    !st.inVoice ||
+                    !canListenYouTube(st) ||
                     !st.isPlaying ||
                     st.isPiPActive ||
                     !st.currentVideoId ||
@@ -861,7 +866,8 @@ export function useYouTube(
                       }
                       playerRef.current?.playVideo?.();
                       const { ytVol, callMuted } = useAudioStore.getState();
-                      const targetVol = callMuted ? 0 : ytVol;
+                      const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+                      const targetVol = effectiveMuted ? 0 : ytVol;
                       if (targetVol > 0) {
                         playerRef.current?.unMute?.();
                         playerRef.current?.setVolume?.(targetVol);
@@ -882,9 +888,9 @@ export function useYouTube(
 
   const playYouTube = useCallback(
     async (videoId: string, startSeconds: number, token: number, forceRecreate = false) => {
-      // Regra de Ouro: Somente reproduz áudio e vídeo para quem estiver dentro da call de voz
-      if (!useAppStore.getState().inVoice) {
-        console.log('[YT] playYouTube bloqueado: usuário fora da call de voz');
+      // Regra de Ouro: Somente reproduz áudio e vídeo para quem estiver dentro da call de voz ou em uma Sala de Música ativa
+      if (!canListenYouTube(useAppStore.getState())) {
+        console.log('[YT] playYouTube bloqueado: usuário fora da call de voz / Sala de Música');
         return;
       }
 
@@ -992,8 +998,9 @@ export function useYouTube(
       applyCCState(isCCEnabledRef.current);
 
       const { ytVol, callMuted } = useAudioStore.getState();
-      const { isPiPActive, inVoice: currentInVoice } = useAppStore.getState();
-      const targetVol = (callMuted || isPiPActive || !currentInVoice) ? 0 : ytVol;
+      const curState = useAppStore.getState();
+      const effectiveMuted = !isActiveMusicRoomState(curState) && callMuted;
+      const targetVol = (effectiveMuted || curState.isPiPActive || !canListenYouTube(curState)) ? 0 : ytVol;
       try {
         player.setVolume(targetVol);
         if (targetVol > 0) player.unMute();
@@ -1006,7 +1013,7 @@ export function useYouTube(
       startupWatchdogTimerRef.current = setTimeout(() => {
         const st = useAppStore.getState();
         if (
-          !st.inVoice ||
+          !canListenYouTube(st) ||
           !st.isPlaying ||
           st.isPiPActive ||
           st.currentVideoId !== videoId ||
@@ -1093,7 +1100,7 @@ export function useYouTube(
 
   const isActivelyPlayingTrack = useCallback((token: number): boolean => {
     const st = useAppStore.getState();
-    if (!st.inVoice || !st.isPlaying || !st.currentVideoId) return false;
+    if (!canListenYouTube(st) || !st.isPlaying || !st.currentVideoId) return false;
     if (currentTokenRef.current !== null && currentTokenRef.current !== 0 && currentTokenRef.current !== token) {
       return false;
     }
@@ -1145,7 +1152,7 @@ export function useYouTube(
 
   const resumeYouTube = useCallback(() => {
     const st = useAppStore.getState();
-    if (!st.inVoice) return;
+    if (!canListenYouTube(st)) return;
     intentionalPauseRef.current = false;
     useAppStore.getState().setIsPlaying(true);
 
@@ -1181,8 +1188,9 @@ export function useYouTube(
   const applyYTVolume = useCallback(() => {
     if (!playerRef.current) return;
     const { ytVol, callMuted } = useAudioStore.getState();
-    const { isPiPActive, inVoice: currentInVoice } = useAppStore.getState();
-    const targetVol = (callMuted || isPiPActive || !currentInVoice) ? 0 : ytVol;
+    const st = useAppStore.getState();
+    const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+    const targetVol = (effectiveMuted || st.isPiPActive || !canListenYouTube(st)) ? 0 : ytVol;
     playerRef.current.setVolume(targetVol);
     
     // The global player always provides the audio. The local Plyr instance is always muted.

@@ -415,6 +415,7 @@ export interface DbRoom {
   name: string;
   icon_url?: string | null;
   is_server?: boolean;
+  is_music_room?: boolean;
   created_by?: string | null;
   is_private?: boolean;
   created_at: string;
@@ -554,9 +555,11 @@ export async function findRoomInSupabase(codeOrId: string): Promise<DbRoom | nul
       .maybeSingle();
 
     if (byCode && !errCode) {
+      const isMusic = Boolean(byCode.is_music_room || byCode.code?.toUpperCase().startsWith('MUS-'));
       return {
         ...byCode,
-        is_server: byCode.is_server !== undefined ? Boolean(byCode.is_server) : byCode.code?.toUpperCase().startsWith('SRV-'),
+        is_music_room: isMusic,
+        is_server: isMusic ? false : (byCode.is_server !== undefined ? Boolean(byCode.is_server) : byCode.code?.toUpperCase().startsWith('SRV-')),
       } as DbRoom;
     }
 
@@ -570,9 +573,11 @@ export async function findRoomInSupabase(codeOrId: string): Promise<DbRoom | nul
         .maybeSingle();
 
       if (byId && !errId) {
+        const isMusic = Boolean(byId.is_music_room || byId.code?.toUpperCase().startsWith('MUS-'));
         return {
           ...byId,
-          is_server: byId.is_server !== undefined ? Boolean(byId.is_server) : byId.code?.toUpperCase().startsWith('SRV-'),
+          is_music_room: isMusic,
+          is_server: isMusic ? false : (byId.is_server !== undefined ? Boolean(byId.is_server) : byId.code?.toUpperCase().startsWith('SRV-')),
         } as DbRoom;
       }
     }
@@ -587,9 +592,11 @@ export async function findRoomInSupabase(codeOrId: string): Promise<DbRoom | nul
       .maybeSingle();
 
     if (byName) {
+      const isMusic = Boolean(byName.is_music_room || byName.code?.toUpperCase().startsWith('MUS-'));
       return {
         ...byName,
-        is_server: byName.is_server !== undefined ? Boolean(byName.is_server) : byName.code?.toUpperCase().startsWith('SRV-'),
+        is_music_room: isMusic,
+        is_server: isMusic ? false : (byName.is_server !== undefined ? Boolean(byName.is_server) : byName.code?.toUpperCase().startsWith('SRV-')),
       } as DbRoom;
     }
 
@@ -1081,27 +1088,31 @@ export interface SavedRoom {
   name: string;
   createdAt: number;
   expiresAt: number;
+  isMusicRoom?: boolean;
 }
 
 const RECENT_ROOMS_KEY = 'concord_recent_rooms';
 
-export function saveRecentRoom(room: { id: string; code: string; name?: string; createdAt?: number }): void {
+export function saveRecentRoom(room: { id: string; code: string; name?: string; createdAt?: number; isMusicRoom?: boolean }): void {
   try {
     const raw = localStorage.getItem(RECENT_ROOMS_KEY);
     let list: SavedRoom[] = raw ? JSON.parse(raw) : [];
     const now = Date.now();
     const created = room.createdAt || now;
     const expiresAt = created + 14 * 60 * 60 * 1000;
+    const normalizedCode = room.code.toUpperCase();
+    const isMusicRoom = Boolean(room.isMusicRoom || normalizedCode.startsWith('MUS-'));
 
     // Remove duplicatas e salas já expiradas
-    list = list.filter(r => r.id !== room.id && r.code.toUpperCase() !== room.code.toUpperCase() && r.expiresAt > now);
+    list = list.filter(r => r.id !== room.id && r.code.toUpperCase() !== normalizedCode && r.expiresAt > now);
 
     list.unshift({
       id: room.id,
-      code: room.code.toUpperCase(),
-      name: room.name || `Sala ${room.code.toUpperCase()}`,
+      code: normalizedCode,
+      name: room.name || (isMusicRoom ? `Sala de Música ${normalizedCode}` : `Sala ${normalizedCode}`),
       createdAt: created,
       expiresAt,
+      isMusicRoom,
     });
 
     localStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify(list.slice(0, 30)));
@@ -1143,7 +1154,12 @@ export function getRecentRooms(): SavedRoom[] {
     if (!raw) return [];
     const list: SavedRoom[] = JSON.parse(raw);
     const now = Date.now();
-    const active = list.filter(r => r.expiresAt > now);
+    const active = list
+      .filter(r => r.expiresAt > now)
+      .map(r => ({
+        ...r,
+        isMusicRoom: Boolean(r.isMusicRoom || r.code?.toUpperCase().startsWith('MUS-')),
+      }));
     if (active.length !== list.length) {
       localStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify(active));
     }
@@ -1179,12 +1195,14 @@ export async function syncCloudRecentRooms(): Promise<SavedRoom[]> {
     cloudRooms.forEach((cr: any) => {
       const exists = merged.some(lr => lr.id === cr.room_id || lr.code.toUpperCase() === cr.code.toUpperCase());
       if (!exists) {
+        const upperCode = cr.code.toUpperCase();
         merged.push({
           id: cr.room_id,
-          code: cr.code.toUpperCase(),
+          code: upperCode,
           name: cr.name,
           createdAt: new Date(cr.created_at).getTime(),
           expiresAt: new Date(cr.expires_at).getTime(),
+          isMusicRoom: upperCode.startsWith('MUS-'),
         });
       }
     });

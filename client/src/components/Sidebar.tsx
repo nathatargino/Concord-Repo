@@ -80,6 +80,9 @@ export const Sidebar: React.FC<Props> = ({
     setMyAvatarUrl,
     room, 
     isServer, 
+    isMusicRoom,
+    setIsMusicRoom,
+    isPlaying,
     serverName,
     setServerName,
     serverIconUrl,
@@ -114,6 +117,7 @@ export const Sidebar: React.FC<Props> = ({
     setActiveDmChat,
     setShowVideoPlayer,
     setCreateRoomPromptOpen,
+    setCreateMusicRoomPromptOpen,
     activeCallInfo,
     showConfirmModal,
   } = useAppStore();
@@ -178,11 +182,19 @@ export const Sidebar: React.FC<Props> = ({
   const [logoError, setLogoError] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
+  const isEffectiveMusicRoom = Boolean(
+    !isServer &&
+    !room?.isServer &&
+    (isMusicRoom || room?.isMusicRoom || room?.code?.toUpperCase().startsWith('MUS-'))
+  );
+
   const isEffectiveServer = Boolean(
-    isServer || 
-    room?.isServer || 
-    room?.id?.toUpperCase().startsWith('SRV-') || 
-    room?.code?.toUpperCase().startsWith('SRV-')
+    !isEffectiveMusicRoom && (
+      isServer || 
+      room?.isServer || 
+      room?.id?.toUpperCase().startsWith('SRV-') || 
+      room?.code?.toUpperCase().startsWith('SRV-')
+    )
   );
 
   const cleanMyName = (myName || '').trim().toLowerCase();
@@ -761,7 +773,6 @@ export const Sidebar: React.FC<Props> = ({
     Boolean(room?.subOwnerIds?.includes(contextMenu?.targetId || ''));
 
   const isTargetOffline = Boolean(contextMenu?.isOffline || (!targetUserInContextMenu && targetMemberEntry));
-  const isTargetInVoice = Boolean(!isTargetOffline && targetUserInContextMenu?.inVoice);
   const canModerateTarget = isOwner ? !isTargetOwner : (isSubOwner && !isTargetOwner && !isTargetSubOwner);
   const isHomeView = activeRailContext === 'home' && (
     !room?.id ||
@@ -802,7 +813,7 @@ export const Sidebar: React.FC<Props> = ({
             </div>
           </div>
         </div>
-      ) : (
+      ) : isEffectiveMusicRoom ? null : (
         <div className={styles.header}>
           <div 
             className={styles.serverHeaderLeft}
@@ -841,11 +852,11 @@ export const Sidebar: React.FC<Props> = ({
         </div>
       )}
 
-      <div className={styles.sections}>
+      <div className={`${styles.sections} ${isHomeView ? styles.hubSections : ''}`}>
         {isHomeView ? (
           <>
             {/* ── ATALHOS RÁPIDOS DO HUB ── */}
-            <section className={styles.section}>
+            <section className={`${styles.section} ${styles.hubSection}`}>
               <div className={styles.sectionLabel}>
                 <span>Navegação</span>
               </div>
@@ -899,11 +910,31 @@ export const Sidebar: React.FC<Props> = ({
 
                 <button
                   className={styles.channelItem}
-                  onClick={() => setCreateRoomPromptOpen(true)}
+                  onClick={() => {
+                    setHomeTab('hub');
+                    setActiveRailContext('home');
+                    navigate('/');
+                    setCreateRoomPromptOpen(true);
+                  }}
                 >
                   <span className={styles.channelItemLeft}>
                     <i className="fa-solid fa-bolt" style={{ color: 'var(--success-color)' }} />
                     <span className={styles.channelName}>Criar Sala (14h)</span>
+                  </span>
+                </button>
+
+                <button
+                  className={styles.channelItem}
+                  onClick={() => {
+                    setHomeTab('hub');
+                    setActiveRailContext('home');
+                    navigate('/');
+                    setCreateMusicRoomPromptOpen(true);
+                  }}
+                >
+                  <span className={styles.channelItemLeft}>
+                    <i className="fa-solid fa-music" style={{ color: 'var(--accent-bright)' }} />
+                    <span className={styles.channelName}>Sala de Música (14h)</span>
                   </span>
                 </button>
 
@@ -919,8 +950,10 @@ export const Sidebar: React.FC<Props> = ({
               </div>
             </section>
 
+            <div className={styles.hubSectionDivider} role="separator" aria-hidden="true" />
+
             {/* ── SALAS TEMPORÁRIAS ATIVAS (14h) ── */}
-            <section className={styles.section}>
+            <section className={`${styles.section} ${styles.hubSection}`}>
               <div className={styles.sectionLabel}>
                 <div className={styles.sectionLabelLeft}>
                   <i className="fa-solid fa-clock" style={{ fontSize: '11px', color: 'var(--warning-color)' }} />
@@ -930,26 +963,32 @@ export const Sidebar: React.FC<Props> = ({
               </div>
               <div className={styles.channelList}>
                 {recentRooms.length === 0 ? (
-                  <div style={{ padding: '12px 8px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                  <div className={styles.hubEmptyState}>
                     Nenhuma sala ativa
                   </div>
                 ) : (
-                  recentRooms.map((r) => (
+                  recentRooms.map((r) => {
+                    const isMusic = Boolean(r.isMusicRoom || r.code.toUpperCase().startsWith('MUS-'));
+                    return (
                     <div key={r.id} className={styles.channelRow}>
                       <button
                         className={styles.channelItem}
                         onClick={() => {
                           setIsServer(false);
+                          setIsMusicRoom(isMusic);
                           setActiveRailContext(r.id);
-                          navigate(`/room/${r.id}?code=${r.code}`);
+                          navigate(`/room/${r.id}?code=${r.code}${isMusic ? '&music=1' : ''}`);
                         }}
-                        title={`Entrar na sala #${r.code}`}
+                        title={`Entrar na ${isMusic ? 'Sala de Música' : 'sala'} #${r.code}`}
                       >
                         <span className={styles.channelItemLeft}>
-                          <i className="fa-solid fa-door-open" style={{ color: 'var(--warning-color)' }} />
+                          <i
+                            className={isMusic ? 'fa-solid fa-music' : 'fa-solid fa-door-open'}
+                            style={{ color: isMusic ? 'var(--accent-bright)' : 'var(--warning-color)' }}
+                          />
                           <span className={styles.channelName}>{r.name}</span>
                         </span>
-                        <span style={{ fontSize: '10px', color: 'var(--warning-color)', marginLeft: 'auto', fontWeight: 600 }}>
+                        <span className={`${styles.activeRoomTimer} ${isMusic ? styles.activeRoomTimerMusic : ''}`}>
                           {formatRoomTimeRemaining(r.expiresAt).replace(' restantes', '')}
                         </span>
                       </button>
@@ -960,7 +999,7 @@ export const Sidebar: React.FC<Props> = ({
                             e.stopPropagation();
                             const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
                             const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-                            const link = `${baseUrl}/#/room/${r.id}?code=${r.code}`;
+                            const link = `${baseUrl}/#/room/${r.id}?code=${r.code}${isMusic ? '&music=1' : ''}`;
                             if ((window as any).electron?.copyToClipboard) {
                               (window as any).electron.copyToClipboard(link);
                             } else {
@@ -985,13 +1024,16 @@ export const Sidebar: React.FC<Props> = ({
                         </button>
                       </div>
                     </div>
-                  ))
+                  );
+                  })
                 )}
               </div>
             </section>
 
+            <div className={styles.hubSectionDivider} role="separator" aria-hidden="true" />
+
             {/* ── MENSAGENS DIRETAS (DMs) ── */}
-            <section className={styles.section}>
+            <section className={`${styles.section} ${styles.hubSection}`}>
               <div className={styles.sectionLabel}>
                 <div className={styles.sectionLabelLeft}>
                   <i className="fa-solid fa-message" style={{ fontSize: '11px', color: 'var(--accent-bright)' }} />
@@ -1001,7 +1043,7 @@ export const Sidebar: React.FC<Props> = ({
               </div>
               <div className={styles.channelList}>
                 {directChats.length === 0 ? (
-                  <div style={{ padding: '10px 8px', fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                  <div className={styles.hubEmptyState}>
                     Nenhuma conversa iniciada
                   </div>
                 ) : (
@@ -1051,6 +1093,124 @@ export const Sidebar: React.FC<Props> = ({
                             />
                           )}
                         </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </>
+        ) : isEffectiveMusicRoom ? (
+          <>
+            {/* ── INFO DA SALA DE MÚSICA (14h) ── */}
+            <section className={styles.section}>
+              <div className={styles.musicInfoCard}>
+                <div className={styles.musicInfoHeader}>
+                  <i className="fa-solid fa-headphones" />
+                  <span>Modo Exclusivo Música</span>
+                </div>
+                <p className={styles.musicInfoDesc}>
+                  Apenas músicas via YouTube sincronizado.
+                </p>
+                <div className={styles.musicInfoActions}>
+                  <button
+                    type="button"
+                    className={styles.musicCopyBtn}
+                    onClick={async () => {
+                      if (!room) return;
+                      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+                      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
+                      const link = `${baseUrl}/#/room/${room.id}?code=${room.code}&music=1`;
+                      try {
+                        if ((window as any).electron?.copyToClipboard) {
+                          (window as any).electron.copyToClipboard(link);
+                        } else {
+                          await navigator.clipboard.writeText(link);
+                        }
+                        toast.success('Link da Sala de Música copiado!');
+                      } catch {
+                        toast.error('Falha ao copiar link.');
+                      }
+                    }}
+                  >
+                    <i className="fa-regular fa-clone" />
+                    <span>Copiar Convite</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.musicLeaveBtn}
+                    onClick={() => {
+                      setActiveRailContext('home');
+                      setHomeTab('hub');
+                      setActiveDmChat(null);
+                      useAppStore.getState().setRoom(null);
+                      navigate('/');
+                    }}
+                    title="Sair da Sala de Música"
+                  >
+                    <i className="fa-solid fa-arrow-right-from-bracket" />
+                    <span>Sair</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* ── OUVINTES CONECTADOS NA SALA DE MÚSICA ── */}
+            <section className={styles.section}>
+              <div className={styles.sectionLabel}>
+                <div className={styles.sectionLabelLeft}>
+                  <i className="fa-solid fa-headphones" style={{ fontSize: '11px', color: 'var(--accent-bright)' }} />
+                  <span>Ouvindo Agora — {users.length}</span>
+                </div>
+              </div>
+              <div className={styles.userList}>
+                {users.length === 0 ? (
+                  <div className={styles.emptyCategory}>Conectando à sala...</div>
+                ) : (
+                  users.map((user, idx) => {
+                    const isCurrentUser =
+                      user.id === myId ||
+                      (Boolean(user.name) && Boolean(myName) && user.name.trim().toLowerCase() === myName.trim().toLowerCase());
+                    const userAvatar =
+                      user.avatarUrl ||
+                      (isCurrentUser ? (myAvatarUrl || localStorage.getItem('concord_avatar_url')) : null) ||
+                      null;
+                    const displayName = user.name || 'Ouvinte';
+                    return (
+                      <div key={`music-listener-${user.id}-${idx}`} className={`${styles.userCard} ${isCurrentUser ? styles.isMe : ''}`}>
+                        <div className={styles.userCardLeft}>
+                          <div
+                            className={styles.avatarWrapper}
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => {
+                              const cleanMyTag = (myTag || localStorage.getItem('concord_user_tag') || '7236').replace('#', '');
+                              openUserProfile({
+                                id: user.id,
+                                name: displayName,
+                                avatarUrl: userAvatar,
+                                isMe: isCurrentUser,
+                                tag: isCurrentUser ? cleanMyTag : undefined,
+                              });
+                            }}
+                          >
+                            {userAvatar ? (
+                              <img src={userAvatar} alt={displayName} className={styles.avatarImg} />
+                            ) : (
+                              <div className={styles.avatarFallback}>{displayName.slice(0, 2).toUpperCase()}</div>
+                            )}
+                            <span className={`${styles.statusBadge} ${styles.badgeOnline}`} />
+                          </div>
+                          <div className={styles.userDetails}>
+                            <div className={styles.userNameRow}>
+                              <span className={styles.userName}>{displayName}</span>
+                              {isCurrentUser && <span className={styles.meTag}>VOCÊ</span>}
+                            </div>
+                            <span className={styles.musicListenerSubtitle}>
+                              <i className={isPlaying ? 'fa-solid fa-music' : 'fa-solid fa-headphones'} />
+                              <span>{isPlaying ? 'Ouvindo agora' : 'Na sala'}</span>
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     );
                   })
@@ -1230,7 +1390,6 @@ export const Sidebar: React.FC<Props> = ({
                       isSubOwner={isUserSubOwner}
                       customRole={userCustomRole}
                       onScreenShareClick={onScreenShareClick}
-                      onDisconnectFromCall={!isCurrentUser ? (uid) => onAdminAction('kick_voice', uid) : undefined}
                       onContextMenu={(e, id, name, isOffline) => handleContextMenu(e, id, name, isOffline)}
                     />
                   );
@@ -1381,7 +1540,7 @@ export const Sidebar: React.FC<Props> = ({
       </div>
 
       {/* ── ACTIVE VOICE CALL FLOATING WIDGET (Apenas visível se estiver exatamente na sala/servidor da chamada) ── */}
-      {(() => {
+      {!isEffectiveMusicRoom && (() => {
         const isCurrentCallRoom = inVoice && activeRailContext !== 'home' && (
           !activeCallInfo ||
           activeCallInfo.roomId === room?.id ||
@@ -1489,24 +1648,28 @@ export const Sidebar: React.FC<Props> = ({
           </div>
         </div>
         <div className={styles.userControlButtons}>
-          <button 
-            id="micToggleBtn"
-            className={`${styles.controlBtn} ${micMuted ? styles.controlBtnDanger : ''}`}
-            onClick={toggleMicMute}
-            title={micMuted ? "Ativar Microfone" : "Mutar Microfone"}
-            aria-label={micMuted ? "Ativar Microfone" : "Mutar Microfone"}
-          >
-            <i key={micMuted ? 'mic-off' : 'mic-on'} className={`fa-solid ${micMuted ? 'fa-microphone-slash' : 'fa-microphone'}`} style={{ fontSize: '13px' }} />
-          </button>
-          <button 
-            id="deafenToggleBtn"
-            className={`${styles.controlBtn} ${callMuted ? styles.controlBtnDanger : ''}`}
-            onClick={toggleCallMute}
-            title={callMuted ? "Ativar Áudio" : "Ensurdecer"}
-            aria-label={callMuted ? "Ativar Áudio" : "Ensurdecer"}
-          >
-            <i key={callMuted ? 'deaf-on' : 'deaf-off'} className={`fa-solid ${callMuted ? 'fa-headphones-simple' : 'fa-headphones'}`} style={{ fontSize: '13px' }} />
-          </button>
+          {!isEffectiveMusicRoom && (
+            <>
+              <button 
+                id="micToggleBtn"
+                className={`${styles.controlBtn} ${micMuted ? styles.controlBtnDanger : ''}`}
+                onClick={toggleMicMute}
+                title={micMuted ? "Ativar Microfone" : "Mutar Microfone"}
+                aria-label={micMuted ? "Ativar Microfone" : "Mutar Microfone"}
+              >
+                <i key={micMuted ? 'mic-off' : 'mic-on'} className={`fa-solid ${micMuted ? 'fa-microphone-slash' : 'fa-microphone'}`} style={{ fontSize: '13px' }} />
+              </button>
+              <button 
+                id="deafenToggleBtn"
+                className={`${styles.controlBtn} ${callMuted ? styles.controlBtnDanger : ''}`}
+                onClick={toggleCallMute}
+                title={callMuted ? "Ativar Áudio" : "Ensurdecer"}
+                aria-label={callMuted ? "Ativar Áudio" : "Ensurdecer"}
+              >
+                <i key={callMuted ? 'deaf-on' : 'deaf-off'} className={`fa-solid ${callMuted ? 'fa-headphones-simple' : 'fa-headphones'}`} style={{ fontSize: '13px' }} />
+              </button>
+            </>
+          )}
           <button 
             className={`${styles.controlBtn} ${styles.gearBtn}`}
             onClick={() => {
@@ -1986,23 +2149,6 @@ export const Sidebar: React.FC<Props> = ({
             {localMutedUsers.includes(contextMenu.targetId) ? 'Desmutar para mim' : 'Silenciar para mim'}
           </button>
 
-          {/* Desconectar da Call (disponível para todos os usuários quando o alvo estiver na chamada) */}
-          {isTargetInVoice && (
-            <>
-              <div className={styles.contextMenuDivider} />
-              <button
-                className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
-                onClick={() => {
-                  onAdminAction('kick_voice', targetUserInContextMenu?.id || contextMenu.targetId);
-                  setContextMenu(null);
-                }}
-              >
-                <i className="fa-solid fa-phone-slash" style={{ width: 14 }} />
-                Desconectar da Call
-              </button>
-            </>
-          )}
-
           {/* Promoção / rebaixamento (só Dono) */}
           {isOwner && !isTargetOwner && (
             <>
@@ -2090,6 +2236,20 @@ export const Sidebar: React.FC<Props> = ({
                 Desmutar no Servidor
               </button>
               <div className={styles.contextMenuDivider} />
+              <button 
+                className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
+                onClick={() => {
+                  if (isTargetOffline || !targetUserInContextMenu?.inVoice) {
+                    notifyInChat(`${targetDisplayName} não está conectado a nenhuma chamada.`);
+                  } else {
+                    onAdminAction('kick_voice', targetUserInContextMenu.id || contextMenu.targetId);
+                  }
+                  setContextMenu(null);
+                }}
+              >
+                <i className="fa-solid fa-phone-slash" style={{ width: 14 }} />
+                Desconectar da Call
+              </button>
               <button 
                 className={`${styles.contextMenuItem} ${styles.contextMenuDanger}`}
                 onClick={() => {
@@ -2256,7 +2416,6 @@ interface UserCardProps {
   isSubOwner: boolean;
   customRole?: CustomRole | null;
   onScreenShareClick: (userId: string) => void;
-  onDisconnectFromCall?: (userId: string) => void;
   onContextMenu: (e: React.MouseEvent, id: string, name?: string, isOffline?: boolean) => void;
   onAvatarClick?: (id: string, name: string, avatarUrl: string | null, isOwner: boolean, isSubOwner: boolean, isMe: boolean) => void;
 }
@@ -2274,7 +2433,6 @@ const UserCard: React.FC<UserCardProps> = ({
   isSubOwner,
   customRole,
   onScreenShareClick,
-  onDisconnectFromCall,
   onContextMenu,
   onAvatarClick,
 }) => {
@@ -2366,20 +2524,6 @@ const UserCard: React.FC<UserCardProps> = ({
             <i className="fa-solid fa-microphone" style={{ color: '#10b981', fontSize: '13px' }} />
           </span>
         ) : null}
-        {inVoice && !isMe && onDisconnectFromCall && (
-          <button
-            type="button"
-            className={styles.disconnectVoiceBtn}
-            onClick={(e) => {
-              e.stopPropagation();
-              onDisconnectFromCall(id);
-            }}
-            title={`Desconectar ${name} da call`}
-            aria-label={`Desconectar ${name} da call`}
-          >
-            <i className="fa-solid fa-phone-slash" style={{ fontSize: '11px' }} />
-          </button>
-        )}
       </div>
     </div>
   );

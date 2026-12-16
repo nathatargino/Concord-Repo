@@ -19,7 +19,7 @@
 
 .modal {
   width: 100%;
-  max-width: 490px;
+  max-width: 560px;
   max-height: calc(100dvh - var(--titlebar-height, 0px) - 32px);
   box-sizing: border-box;
   background: var(--bg-elevated);
@@ -85,25 +85,32 @@
 /* Tabs */
 .tabs {
   display: flex;
-  padding: 6px 22px 0;
-  gap: 8px;
+  padding: 6px 18px 0;
+  gap: 4px;
   background: var(--bg-surface-subtle);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tabBtn {
-  padding: 10px 12px;
+  padding: 10px 10px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12.5px;
+  white-space: nowrap;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -244,6 +251,24 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.musicRoomCard {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.14), rgba(219, 39, 119, 0.1));
+  border-color: rgba(192, 132, 252, 0.35);
+}
+
+.musicRoomTitle {
+  color: #e879f9;
+}
+
+.musicBtn {
+  background: linear-gradient(135deg, #9333ea, #db2777) !important;
+  color: #ffffff !important;
+}
+
+.musicBtn:hover:not(:disabled) {
+  opacity: 0.92;
 }
 
 .tempRoomFeatures {

@@ -31,7 +31,7 @@ export interface ThemePreviewPalette {
 }
 
 /** Arte temática opcional exibida apenas quando o preset está ativo. */
-export type ThemeEmblemKind = 'vice-city';
+export type ThemeEmblemKind = 'vice-city' | 'minecraft';
 
 export interface ThemePreset {
   /** Identificador estável persistido (localStorage / Electron / Supabase). */

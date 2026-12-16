@@ -11,11 +11,13 @@ const products: ShopProduct[] = [
   { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 55%,#7347a8)', filePath: 'lavanda-gratis.json' },
   { id: 'cosmos-premium', name: 'Cosmos', description: 'Nebulosa profunda, detalhes ciano e contraste refinado.', price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', filePath: 'cosmos-premium.json' },
   { id: 'oceano-premium', name: 'Oceano', description: 'Azul profundo e turquesa para uma interface serena.', price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', filePath: 'oceano-premium.json' },
+  { id: 'gta-gratis', name: 'GTA', description: 'Pôr do sol de Vice City & Los Santos com dourado, magenta neon, verde grana e vidro fosco sobre arte exclusiva.', price: 0, free: true, preview: 'linear-gradient(135deg,#180e28,#ec4899 52%,#f59e0b)', filePath: 'tema-gta.json' },
   { id: 'anime-neko-sakura', name: 'Anime Neko Sakura', description: 'Tema de anime com rosa sakura, roxo translúcido e imagem de fundo visível nas superfícies do Concord.', price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 55%,#ff6bb5)', filePath: 'tema-neko-sakura.json' },
   { id: 'tema-winx', name: 'Winx', description: 'Tema inspirado nas Winx com magenta mágico, roxo translúcido e modais com leitura nítida.', price: 20, free: false, preview: 'linear-gradient(135deg,#12102a,#6d28d9 55%,#ff5cc8)', filePath: 'tema-winx.json' },
   { id: 'valorant-neon', name: 'Valorant Hush', description: 'Energia neon rosa e violeta sobre a arte oficial futurista de Valorant com vidro fosco.', price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 55%,#ff2e93)', filePath: 'tema-valorant-neon.json' },
   { id: 'viper-valorant', name: 'Viper Valorant', description: 'Névoa tóxica verde esmeralda, detalhes dourados e vidro escuro fosco inspirado na Viper.', price: 15, free: false, preview: 'linear-gradient(135deg,#07140d,#059669 55%,#34d399)', filePath: 'tema-viper-valorant.json' },
   { id: 'pantera-negra-neon', name: 'Pantera Negra', description: 'Vibranium roxo neon, grafite escuro de Wakanda e superfícies translúcidas com modais nítidos.', price: 20, free: false, preview: 'linear-gradient(135deg,#0b0718,#6b21a8 55%,#d946ef)', filePath: 'tema-pantera-negra-neon.json' },
+  { id: 'minecraft', name: 'Minecraft', description: 'UI inspirada no Minecraft Launcher & Bedrock: ardósia Deepslate, botões 3D em relevo, diamante, XP dourado e redstone.', price: 20, free: false, preview: 'linear-gradient(135deg,#141714,#1E221E 52%,#3C8527)', filePath: 'tema-minecraft.json' },
 ];
 
 const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
@@ -83,10 +85,13 @@ export function registerThemeShopRoutes(app: Express) {
     const orderId = randomUUID();
     const { error: insertError } = await admin.from('theme_shop_orders').insert({ id: orderId, user_id: user.id, product_ids: selected.map((product) => product!.id), amount_cents: totalCents, status: 'pending' });
     if (insertError) return res.status(500).json({ error: 'Não foi possível iniciar o pedido.' });
+    const checkoutDescription = selected.length > 1
+      ? `Combo Lojinha de Temas Concord (${selected.length} temas)`
+      : `Lojinha de Temas Concord: ${selected[0]!.name}`;
     try {
       const response = await fetch(`${api}/v1/payments`, {
         method: 'POST', headers: { Authorization: `Bearer ${mpToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': orderId },
-        body: JSON.stringify({ transaction_amount: cents(totalCents), description: `Lojinha de Temas Concord (${selected.length} tema(s))`, payment_method_id: 'pix', payer: { email: user.email }, external_reference: orderId, notification_url: `${publicServerUrl}/api/theme-shop/webhook`, metadata: { order_id: orderId, user_id: user.id, product_ids: selected.map((product) => product!.id) } }),
+        body: JSON.stringify({ transaction_amount: cents(totalCents), description: checkoutDescription, payment_method_id: 'pix', payer: { email: user.email }, external_reference: orderId, notification_url: `${publicServerUrl}/api/theme-shop/webhook`, metadata: { order_id: orderId, user_id: user.id, product_ids: selected.map((product) => product!.id) } }),
       });
       const payment = await response.json() as { id?: number; message?: string; point_of_interaction?: { transaction_data?: { qr_code?: string; qr_code_base64?: string; ticket_url?: string } } };
       if (!response.ok || !payment.id) throw new Error(payment.message || 'Mercado Pago recusou o pagamento.');

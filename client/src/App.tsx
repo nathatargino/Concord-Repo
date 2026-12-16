@@ -7,7 +7,7 @@ import { useAudio, monitorSpeaking, stopSpeaking, playChimeSound } from './hooks
 import { playMuteSound, playUnmuteSound } from './utils/soundEffects';
 import { useYouTube } from './hooks/useYouTube';
 import { useScreenShare } from './hooks/useScreenShare';
-import { useAppStore } from './stores/useAppStore';
+import { useAppStore, canListenYouTube, isActiveMusicRoomState } from './stores/useAppStore';
 import { useAudioStore } from './stores/useAudioStore';
 import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syncProfileAfterAuth, syncCloudUserData, getOrCreatePersistentId, getSavedUsername, saveUsername, fetchDirectChatsFromSupabase, joinServerInSupabase, ensureSupabaseSessionRestored, isSupabaseTableUnavailable, markSupabaseTableUnavailable, isMissingTableError } from './lib/supabase';
 import { initSocialRealtime } from './lib/socialRealtime';
@@ -22,6 +22,7 @@ import { ChatPanel } from './components/ChatPanel';
 import { PiPPlayer } from './components/PiPPlayer';
 
 import { MusicPanel } from './components/MusicPanel';
+import { MusicRoomView } from './components/MusicRoomView';
 import { AudioControls } from './components/AudioControls';
 import { BroadcasterScreenPanel } from './components/BroadcasterScreenPanel';
 import { ScreenSharePanel } from './components/ScreenSharePanel';
@@ -66,6 +67,7 @@ export default function App() {
   const [showLogin, setShowLogin] = useState(true);
   const [loginError, setLoginError] = useState('');
   const rawMicStreamRef = useRef<MediaStream | null>(null);
+  const activeRoomMetaRef = useRef<{ id: string; isMusicRoom: boolean } | null>(null);
 
   // Tela de abertura: no Electron exibe sempre ao abrir (verificando atualizações); na Web, uma vez ao dia
   const [showDailyLoading, setShowDailyLoading] = useState(() => {
@@ -220,7 +222,9 @@ export default function App() {
           } else if (parsed.hostname === 'join') {
             const code = parsed.searchParams.get('code');
             if (code) {
-              navigate(`/room/${code}?server=1`);
+              const upper = code.toUpperCase();
+              const modeParam = upper.startsWith('MUS-') ? '?music=1' : upper.startsWith('SRV-') ? '?server=1' : '';
+              navigate(`/room/${code}${modeParam}`);
               window.location.reload();
             }
           }
@@ -293,7 +297,7 @@ export default function App() {
     onReceiveAnswer: rtc.onReceiveAnswer,
     onReceiveIce: rtc.onReceiveIce,
     onPlayYouTube: (videoId, startSeconds, token) => {
-      if (!useAppStore.getState().inVoice) return;
+      if (!canListenYouTube(useAppStore.getState())) return;
       yt.playYouTube(videoId, startSeconds, token);
     },
     onStopYouTube: yt.stopYouTube,
@@ -301,11 +305,11 @@ export default function App() {
       yt.pauseYouTube();
     },
     onResumeYouTube: () => {
-      if (!useAppStore.getState().inVoice) return;
+      if (!canListenYouTube(useAppStore.getState())) return;
       yt.resumeYouTube();
     },
     onMusicSeek: (time) => {
-      if (useAppStore.getState().inVoice) {
+      if (canListenYouTube(useAppStore.getState())) {
         yt.seekTo(time);
       }
       store.setMusicStartTime(Date.now() - (time * 1000));
@@ -313,10 +317,19 @@ export default function App() {
     onCheckMusicStillPlaying: (token) => yt.isActivelyPlayingTrack(token),
     onRoomJoined: (roomInfo) => {
       store.setRoom(roomInfo);
-      if (roomInfo.isServer) {
+      if (roomInfo.isMusicRoom) {
+        store.setIsMusicRoom(true);
+        store.setIsServer(false);
+        activeRoomMetaRef.current = { id: roomInfo.id, isMusicRoom: true };
+      } else if (roomInfo.isServer) {
+        store.setIsMusicRoom(false);
         store.setIsServer(true);
         if (roomInfo.name) store.setServerName(roomInfo.name);
         if (roomInfo.iconUrl) store.setServerIconUrl(roomInfo.iconUrl);
+        activeRoomMetaRef.current = { id: roomInfo.id, isMusicRoom: false };
+      } else {
+        store.setIsMusicRoom(false);
+        activeRoomMetaRef.current = { id: roomInfo.id, isMusicRoom: false };
       }
     },
     onScreenViewerJoined: (viewer) => {
@@ -395,6 +408,7 @@ export default function App() {
 
     if (electron.onGlobalShortcut) {
       const unsub = electron.onGlobalShortcut((action: 'toggle-mic' | 'toggle-deafen') => {
+        if (isActiveMusicRoomState(useAppStore.getState())) return;
         if (action === 'toggle-mic') {
           const currentMuted = useAudioStore.getState().micMuted;
           const nextMuted = !currentMuted;
@@ -452,9 +466,31 @@ export default function App() {
   // ─── JOIN ROOM on mount ───────────────────────────────────────────
   useEffect(() => {
     if (!roomId) {
+      if (activeRoomMetaRef.current?.isMusicRoom) {
+        socket.emit('leave_room');
+        yt.leaveVoiceLocally();
+        store.setCurrentVideoId(null);
+        store.setCurrentTrackTitle(null);
+        store.setCurrentRequestedBy(null);
+        store.setIsPlaying(false);
+        store.setMusicQueue([]);
+        store.setIsMusicRoom(false);
+      }
+      activeRoomMetaRef.current = null;
       store.setActiveRailContext('home');
       return;
     }
+
+    // Se estava em uma Sala de Música diferente, encerra o player local antes de trocar de sala
+    if (activeRoomMetaRef.current?.isMusicRoom && activeRoomMetaRef.current.id !== roomId) {
+      yt.leaveVoiceLocally();
+      store.setCurrentVideoId(null);
+      store.setCurrentTrackTitle(null);
+      store.setCurrentRequestedBy(null);
+      store.setIsPlaying(false);
+      store.setMusicQueue([]);
+    }
+
     store.setActiveRailContext(roomId);
     store.clearMessages();
     store.setUsers([]);
@@ -466,8 +502,9 @@ export default function App() {
       ? new URLSearchParams(window.location.hash.substring(window.location.hash.indexOf('?')))
       : new URLSearchParams();
 
-    const codeParam = searchParams.get('code') || hashParams.get('code') || (roomId.startsWith('SRV-') ? roomId : '');
-    const isServerParam = searchParams.get('server') === '1' || hashParams.get('server') === '1' || codeParam.toUpperCase().startsWith('SRV-') || roomId.toUpperCase().startsWith('SRV-');
+    const codeParam = searchParams.get('code') || hashParams.get('code') || ((roomId.toUpperCase().startsWith('SRV-') || roomId.toUpperCase().startsWith('MUS-')) ? roomId : '');
+    const isMusicParam = searchParams.get('music') === '1' || hashParams.get('music') === '1' || codeParam.toUpperCase().startsWith('MUS-') || roomId.toUpperCase().startsWith('MUS-');
+    const isServerParam = !isMusicParam && (searchParams.get('server') === '1' || hashParams.get('server') === '1' || codeParam.toUpperCase().startsWith('SRV-') || roomId.toUpperCase().startsWith('SRV-'));
 
     // 1. Resolução instantânea via cache em memória (store.servers / local) para transição veloz (0ms)
     const cachedServer = (store.servers || []).find(
@@ -479,23 +516,47 @@ export default function App() {
 
     const initialRoomId = cachedServer?.id || roomId;
     const initialCode = cachedServer?.code || cachedRecentRoom?.code || codeParam || (roomId.length <= 8 ? roomId.toUpperCase() : 'CONCORD');
-    const initialIsServer = cachedServer ? true : isServerParam;
-    const initialName = cachedServer?.name || cachedRecentRoom?.name || (initialIsServer ? (store.serverName && store.serverName !== 'Sala Concord' ? store.serverName : 'Servidor Concord') : `Sala ${initialCode}`);
+    const initialIsMusicRoom = Boolean(
+      isMusicParam ||
+      cachedRecentRoom?.isMusicRoom ||
+      initialCode.toUpperCase().startsWith('MUS-')
+    );
+    const initialIsServer = !initialIsMusicRoom && (cachedServer ? true : isServerParam);
+    const initialName = cachedServer?.name || cachedRecentRoom?.name || (initialIsServer ? (store.serverName && store.serverName !== 'Sala Concord' ? store.serverName : 'Servidor Concord') : initialIsMusicRoom ? `Sala de Música ${initialCode}` : `Sala ${initialCode}`);
     const initialIconUrl = cachedServer?.icon_url || null;
     const initialIsOwner = cachedServer?.role === 'owner';
 
-    // Se o usuário estava em call em outra sala/servidor diferente, desconectar da call anterior ao entrar na nova sala
-    if (store.inVoice && store.activeCallInfo && store.activeCallInfo.roomId !== initialRoomId && store.activeCallInfo.roomId !== roomId) {
+    // Se o usuário estava em call em outra sala/servidor diferente (ou entrando em Sala de Música, que não possui call), desconectar da call anterior
+    if (store.inVoice && (initialIsMusicRoom || (store.activeCallInfo && store.activeCallInfo.roomId !== initialRoomId && store.activeCallInfo.roomId !== roomId))) {
       handleLeaveVoice();
+    }
+
+    if (initialIsMusicRoom) {
+      const electron = (window as any).electron;
+      if (electron?.setActiveMediaTab) {
+        electron.setActiveMediaTab('youtube');
+      }
+      if (electron?.closeStreamingView) {
+        electron.closeStreamingView('netflix');
+        electron.closeStreamingView('prime');
+        electron.closeStreamingView('crunchyroll');
+      }
+      store.setActiveMediaTab('youtube');
+      store.setActiveStreaming(null);
+      store.setShowVideoPlayer(false);
     }
 
     if (initialIsServer) {
       store.setIsServer(true);
+      store.setIsMusicRoom(false);
       if (initialName) store.setServerName(initialName);
       if (initialIconUrl) store.setServerIconUrl(initialIconUrl);
     } else {
       store.setIsServer(false);
+      store.setIsMusicRoom(initialIsMusicRoom);
     }
+
+    activeRoomMetaRef.current = { id: initialRoomId, isMusicRoom: initialIsMusicRoom };
 
     // Inicializa imediatamente o estado da sala para transição sem delay visual (0ms)
     store.setRoom({
@@ -504,15 +565,16 @@ export default function App() {
       name: initialName,
       iconUrl: initialIconUrl || undefined,
       isServer: initialIsServer,
-      createdAt: Date.now(),
-      expiresAt: initialIsServer ? Infinity : Date.now() + 14 * 60 * 60 * 1000,
+      isMusicRoom: initialIsMusicRoom,
+      createdAt: cachedRecentRoom?.createdAt || Date.now(),
+      expiresAt: initialIsServer ? Infinity : (cachedRecentRoom?.expiresAt || (Date.now() + 14 * 60 * 60 * 1000)),
       userCount: 1,
       adminIds: initialIsOwner ? [socket.socket?.id || 'admin'] : [],
       channels: initialIsServer ? [{ id: 'ch-geral', name: 'geral' }] : undefined,
     });
 
     const currentAvatar = store.myAvatarUrl || localStorage.getItem('concord_avatar_url') || null;
-    socket.emit('join_room', initialRoomId, persistentId, initialCode, initialIsServer, initialName, currentAvatar);
+    socket.emit('join_room', initialRoomId, persistentId, initialCode, initialIsServer, initialName, currentAvatar, initialIsMusicRoom);
 
     // 2. Consulta de enriquecimento de metadados no Supabase em segundo plano (não bloqueia a navegação)
     (async () => {
@@ -524,7 +586,12 @@ export default function App() {
 
         const targetRoomId = dbRoom?.id || initialRoomId;
         const targetCode = dbRoom?.code || initialCode;
-        const isServer = dbRoom?.is_server !== undefined ? dbRoom.is_server : initialIsServer;
+        const isMusicRoom = Boolean(
+          initialIsMusicRoom ||
+          dbRoom?.is_music_room ||
+          targetCode.toUpperCase().startsWith('MUS-')
+        );
+        const isServer = !isMusicRoom && (dbRoom?.is_server !== undefined ? dbRoom.is_server : initialIsServer);
         const targetName = dbRoom?.name || initialName;
         const targetIconUrl = dbRoom?.icon_url || initialIconUrl;
 
@@ -548,26 +615,29 @@ export default function App() {
           }
         }
 
-        if (targetName !== initialName || targetIconUrl !== initialIconUrl) {
+        if (targetName !== initialName || targetIconUrl !== initialIconUrl || isMusicRoom !== initialIsMusicRoom) {
           if (isServer) {
             store.setServerName(targetName);
             if (targetIconUrl) store.setServerIconUrl(targetIconUrl);
           }
+          const createdMs = dbRoom?.created_at ? new Date(dbRoom.created_at).getTime() : Date.now();
           store.setRoom({
             id: targetRoomId,
             code: targetCode,
             name: targetName,
             iconUrl: targetIconUrl || undefined,
             isServer,
-            createdAt: Date.now(),
-            expiresAt: isServer ? Infinity : Date.now() + 14 * 60 * 60 * 1000,
+            isMusicRoom,
+            createdAt: Number.isFinite(createdMs) ? createdMs : Date.now(),
+            expiresAt: isServer ? Infinity : (Number.isFinite(createdMs) ? createdMs : Date.now()) + 14 * 60 * 60 * 1000,
             userCount: 1,
             adminIds: isServer ? (isOwner ? [socket.socket?.id || 'admin'] : []) : [socket.socket?.id || 'admin'],
             channels: isServer ? [{ id: 'ch-geral', name: 'geral' }] : undefined,
           });
+          activeRoomMetaRef.current = { id: targetRoomId, isMusicRoom };
         }
 
-        if (isServer || targetCode.toUpperCase().startsWith('SRV-') || targetRoomId.toLowerCase().startsWith('srv-') || dbRoom?.is_server) {
+        if (isServer || (!isMusicRoom && (targetCode.toUpperCase().startsWith('SRV-') || targetRoomId.toLowerCase().startsWith('srv-') || dbRoom?.is_server))) {
           const srvData = {
             id: targetRoomId,
             code: targetCode,
@@ -584,7 +654,9 @@ export default function App() {
             code: targetCode,
             name: targetName,
             createdAt: dbRoom?.created_at ? new Date(dbRoom.created_at).getTime() : Date.now(),
+            isMusicRoom,
           });
+          store.refreshRecentRooms();
         }
       } catch (err) {
         console.warn('[Room] Enriquecimento assíncrono de sala:', err);
@@ -728,6 +800,10 @@ export default function App() {
 
   // ─── ACTIONS ─────────────────────────────────────────────────────
   const handleJoinVoice = async () => {
+    if (isActiveMusicRoomState(useAppStore.getState())) {
+      toast('Chamada de voz está desativada na Sala de Música.', { icon: '🎵' });
+      return;
+    }
     if (!store.myName || !store.myName.trim()) {
       setLoginError('Por favor, defina seu nome de usuário antes de entrar na chamada.');
       setShowLogin(true);
@@ -854,6 +930,7 @@ export default function App() {
 
   const isPipRoute = window.location.hash.startsWith('#/pip');
   const isHome = !roomId || store.activeRailContext === 'home';
+  const isActiveMusicRoom = !isHome && isActiveMusicRoomState(store);
 
   if (isPipRoute) {
     return <PiPPlayer />;
@@ -921,72 +998,100 @@ export default function App() {
           <HomeHub />
         </div>
 
-        <div
-          className={styles.chatSection}
-          style={
-            isHome && store.homeTab !== 'dm'
-              ? { position: 'absolute', top: '-9999px', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none', overflow: 'hidden' }
-              : { display: 'flex' }
-          }
-        >
-          <ChatPanel
-            onSendMessage={(msg, type, url, filename, channelId, avatarUrl) => {
-              socket.emit('send_message', msg, type, url, filename, channelId || store.activeChannelId, avatarUrl ?? store.myAvatarUrl ?? null);
-            }}
-            onReaction={(messageId, emoji) => {
-              socket.emit('message_reaction' as any, messageId, emoji);
-            }}
-            onMusicAction={(action) => {
-              socket.emit('music_action', action);
-            }}
-            onMusicSeek={(time) => {
-              socket.emit('music_seek', time);
-              yt.seekTo(time);
-            }}
-            getYtCurrentTime={yt.getCurrentTime}
-            getYtDuration={yt.getDuration}
-            onSetCC={yt.setCC}
-            onSetQuality={yt.setQuality}
-            getYtAvailableQualities={yt.getAvailableQualities}
-            getYtQuality={yt.getQuality}
-            onWatchSessionStart={(data) => {
-              socket.emit('watch_session_start', data);
-            }}
-            onWatchSessionAction={(data) => {
-              socket.emit('watch_session_action', data);
-            }}
-            onWatchSessionHeartbeat={(data) => {
-              socket.emit('watch_session_heartbeat', data);
-            }}
-            onWatchSessionEnd={() => {
-              socket.emit('watch_session_end');
-            }}
-          />
-        </div>
-
-        {!isHome && (
-          <div className={styles.sidePanels}>
-            <MusicPanel
+        {isActiveMusicRoom ? (
+          <div className={styles.chatSection} style={{ display: 'flex' }}>
+            <MusicRoomView
               onRequestMusic={(url, title, playNow, requesterName) => {
-                if (!store.inVoice) {
-                  notifyInChat('Você precisa estar em uma call de voz para colocar vídeos.');
-                  return;
-                }
                 const reqName = requesterName || store.myName || undefined;
                 socket.emit('request_music', url, title, playNow, reqName);
               }}
+              onMusicAction={(action) => {
+                socket.emit('music_action', action);
+              }}
+              onMusicSeek={(time) => {
+                socket.emit('music_seek', time);
+                yt.seekTo(time);
+              }}
               onRemoveFromQueue={(token) => socket.emit('remove_from_queue', token)}
               onReorderQueue={(oldIndex, newIndex) => socket.emit('reorder_queue', oldIndex, newIndex)}
-              onWatchSessionStart={(data) => socket.emit('watch_session_start', data)}
-              inVoice={store.inVoice}
-            />
-            <AudioControls onUnlockAudio={yt.unlock} />
-            <BroadcasterScreenPanel
-              onStopSharing={screenShare.stopScreenShare}
-              onChangeSharing={screenShare.changeScreenShare}
-              localStream={screenShare.streamRef.current}
+              getYtCurrentTime={yt.getCurrentTime}
+              getYtDuration={yt.getDuration}
+              onSetQuality={yt.setQuality}
+              getYtAvailableQualities={yt.getAvailableQualities}
+              getYtQuality={yt.getQuality}
+              onUnlockAudio={yt.unlock}
             />
           </div>
+        ) : (
+          <>
+            <div
+              className={styles.chatSection}
+              style={
+                isHome && store.homeTab !== 'dm'
+                  ? { position: 'absolute', top: '-9999px', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none', overflow: 'hidden' }
+                  : { display: 'flex' }
+              }
+            >
+              <ChatPanel
+                onSendMessage={(msg, type, url, filename, channelId, avatarUrl) => {
+                  socket.emit('send_message', msg, type, url, filename, channelId || store.activeChannelId, avatarUrl ?? store.myAvatarUrl ?? null);
+                }}
+                onReaction={(messageId, emoji) => {
+                  socket.emit('message_reaction' as any, messageId, emoji);
+                }}
+                onMusicAction={(action) => {
+                  socket.emit('music_action', action);
+                }}
+                onMusicSeek={(time) => {
+                  socket.emit('music_seek', time);
+                  yt.seekTo(time);
+                }}
+                getYtCurrentTime={yt.getCurrentTime}
+                getYtDuration={yt.getDuration}
+                onSetCC={yt.setCC}
+                onSetQuality={yt.setQuality}
+                getYtAvailableQualities={yt.getAvailableQualities}
+                getYtQuality={yt.getQuality}
+                onWatchSessionStart={(data) => {
+                  socket.emit('watch_session_start', data);
+                }}
+                onWatchSessionAction={(data) => {
+                  socket.emit('watch_session_action', data);
+                }}
+                onWatchSessionHeartbeat={(data) => {
+                  socket.emit('watch_session_heartbeat', data);
+                }}
+                onWatchSessionEnd={() => {
+                  socket.emit('watch_session_end');
+                }}
+              />
+            </div>
+
+            {!isHome && (
+              <div className={styles.sidePanels}>
+                <MusicPanel
+                  onRequestMusic={(url, title, playNow, requesterName) => {
+                    if (!store.inVoice) {
+                      notifyInChat('Você precisa estar em uma call de voz para colocar vídeos.');
+                      return;
+                    }
+                    const reqName = requesterName || store.myName || undefined;
+                    socket.emit('request_music', url, title, playNow, reqName);
+                  }}
+                  onRemoveFromQueue={(token) => socket.emit('remove_from_queue', token)}
+                  onReorderQueue={(oldIndex, newIndex) => socket.emit('reorder_queue', oldIndex, newIndex)}
+                  onWatchSessionStart={(data) => socket.emit('watch_session_start', data)}
+                  inVoice={store.inVoice}
+                />
+                <AudioControls onUnlockAudio={yt.unlock} />
+                <BroadcasterScreenPanel
+                  onStopSharing={screenShare.stopScreenShare}
+                  onChangeSharing={screenShare.changeScreenShare}
+                  localStream={screenShare.streamRef.current}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
 

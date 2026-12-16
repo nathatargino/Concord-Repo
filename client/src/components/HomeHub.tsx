@@ -39,6 +39,7 @@ export const HomeHub: React.FC = () => {
     openActionModal, 
     setActiveRailContext, 
     setIsServer, 
+    setIsMusicRoom,
     setServerName,
     homeTab,
     setHomeTab,
@@ -51,6 +52,8 @@ export const HomeHub: React.FC = () => {
     setShowVideoPlayer,
     createRoomPromptOpen,
     setCreateRoomPromptOpen,
+    createMusicRoomPromptOpen,
+    setCreateMusicRoomPromptOpen,
     servers,
     setServers,
     refreshServers,
@@ -70,17 +73,31 @@ export const HomeHub: React.FC = () => {
   const [promptRoomName, setPromptRoomName] = useState('');
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
+  // Modal para Criar Sala de Música (14h)
+  const [isMusicPromptModalOpen, setIsMusicPromptModalOpen] = useState(false);
+  const [promptMusicRoomName, setPromptMusicRoomName] = useState('');
+  const [isCreatingMusicRoom, setIsCreatingMusicRoom] = useState(false);
+
   // Adicionar amigo input
   const [addFriendInput, setAddFriendInput] = useState('');
   const [isAddingFriend, setIsAddingFriend] = useState(false);
 
-  // Sync external create room prompt trigger
+  // Sync external create room prompt triggers
   useEffect(() => {
     if (createRoomPromptOpen) {
+      setPromptRoomName(`Sala de ${myName || 'Concord'}`);
       setIsPromptModalOpen(true);
       setCreateRoomPromptOpen(false);
     }
-  }, [createRoomPromptOpen, setCreateRoomPromptOpen]);
+  }, [createRoomPromptOpen, setCreateRoomPromptOpen, myName]);
+
+  useEffect(() => {
+    if (createMusicRoomPromptOpen) {
+      setPromptMusicRoomName(`Sala de Música de ${myName || 'Concord'}`);
+      setIsMusicPromptModalOpen(true);
+      setCreateMusicRoomPromptOpen(false);
+    }
+  }, [createMusicRoomPromptOpen, setCreateMusicRoomPromptOpen, myName]);
 
   // Update room time remaining badges every 60s
   useEffect(() => {
@@ -188,7 +205,12 @@ export const HomeHub: React.FC = () => {
 
       const roomId = dbRoom.id;
       const roomCode = dbRoom.code;
-      const isServer = Boolean(dbRoom.is_server || roomCode.startsWith('SRV-'));
+      const isMusicRoom = Boolean(
+        dbRoom.is_music_room ||
+        roomCode.toUpperCase().startsWith('MUS-') ||
+        /[?&]music=1/i.test(raw)
+      );
+      const isServer = !isMusicRoom && Boolean(dbRoom.is_server || roomCode.startsWith('SRV-'));
 
       if (isServer) {
         await joinServerInSupabase(roomId);
@@ -202,14 +224,25 @@ export const HomeHub: React.FC = () => {
         saveMyServer(srv);
         recordRecentServer(srv);
         await refreshServers();
+      } else {
+        saveRecentRoom({
+          id: roomId,
+          code: roomCode,
+          name: dbRoom.name,
+          createdAt: dbRoom.created_at ? new Date(dbRoom.created_at).getTime() : Date.now(),
+          isMusicRoom,
+        });
+        refreshRecentRooms();
       }
 
       setIsServer(isServer);
+      setIsMusicRoom(isMusicRoom);
       if (dbRoom.name) setServerName(dbRoom.name);
       setActiveDmChat(null);
       setHomeTab('hub');
       setActiveRailContext(roomId);
-      navigate(`/room/${roomId}?code=${roomCode}${isServer ? '&server=1' : ''}`);
+      const modeQuery = isServer ? '&server=1' : isMusicRoom ? '&music=1' : '';
+      navigate(`/room/${roomId}?code=${roomCode}${modeQuery}`);
     } catch {
       toast.error('Código de convite inválido ou expirado.');
     } finally {
@@ -275,6 +308,7 @@ export const HomeHub: React.FC = () => {
       useAppStore.getState().setServerMembers([]);
       useAppStore.getState().setUsers([]);
       setIsServer(false);
+      setIsMusicRoom(false);
       setActiveRailContext(roomId);
       setIsPromptModalOpen(false);
       navigate(`/room/${roomId}?code=${generatedCode}`);
@@ -282,6 +316,77 @@ export const HomeHub: React.FC = () => {
       toast.error('Erro ao gerar sala rápida.');
     } finally {
       setIsCreatingRoom(false);
+    }
+  };
+
+  // ─── CRIAR SALA DE MÚSICA (14h) COM PROMPT ────────────────────────
+  const handleOpenMusicRoomPrompt = () => {
+    setPromptMusicRoomName(`Sala de Música de ${myName || 'Concord'}`);
+    setIsMusicPromptModalOpen(true);
+  };
+
+  const handleExecuteCreateMusicRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const finalRoomName = promptMusicRoomName.trim() || `Sala de Música de ${myName || 'Concord'}`;
+    setIsCreatingMusicRoom(true);
+
+    try {
+      const persistentId = getOrCreatePersistentId();
+      const generatedCode = 'MUS-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+      const roomId = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2, 15);
+
+      await Promise.allSettled([
+        fetch(`${SERVER_URL}/api/rooms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            persistentId,
+            code: generatedCode,
+            id: roomId,
+            isServer: false,
+            isMusicRoom: true,
+            name: finalRoomName,
+          }),
+        }),
+        createRoomInSupabase(finalRoomName, generatedCode, roomId),
+      ]);
+
+      saveRecentRoom({
+        id: roomId,
+        code: generatedCode,
+        name: finalRoomName,
+        createdAt: Date.now(),
+        isMusicRoom: true,
+      });
+      refreshRecentRooms();
+
+      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
+      const inviteUrl = `${baseUrl}/#/room/${roomId}?code=${generatedCode}&music=1`;
+      const inviteMessage = `Venha ouvir música comigo na Sala de Música ${finalRoomName} no Concord (válida por 14h)! Acesse:\n${inviteUrl}`;
+
+      try {
+        if ((window as any).electron?.copyToClipboard) {
+          (window as any).electron.copyToClipboard(inviteMessage);
+        } else {
+          await navigator.clipboard.writeText(inviteMessage);
+        }
+        toast.success('Sala de Música criada e link de convite copiado!');
+      } catch {
+        toast.success('Sala de Música criada com sucesso!');
+      }
+
+      useAppStore.getState().setServerMembers([]);
+      useAppStore.getState().setUsers([]);
+      setIsServer(false);
+      setIsMusicRoom(true);
+      setActiveRailContext(roomId);
+      setIsMusicPromptModalOpen(false);
+      navigate(`/room/${roomId}?code=${generatedCode}&music=1`);
+    } catch {
+      toast.error('Erro ao gerar Sala de Música.');
+    } finally {
+      setIsCreatingMusicRoom(false);
     }
   };
 
@@ -399,19 +504,22 @@ export const HomeHub: React.FC = () => {
   };
 
   // ─── AÇÕES DE SALAS RECENTES ──────────────────────────────────────
-  const handleJoinRecentRoom = (room: { id: string; code: string }) => {
+  const handleJoinRecentRoom = (room: { id: string; code: string; isMusicRoom?: boolean }) => {
+    const isMusic = Boolean(room.isMusicRoom || room.code.toUpperCase().startsWith('MUS-'));
     setIsServer(false);
+    setIsMusicRoom(isMusic);
     setActiveRailContext(room.id);
     setActiveDmChat(null);
     setHomeTab('hub');
-    navigate(`/room/${room.id}?code=${room.code}`);
+    navigate(`/room/${room.id}?code=${room.code}${isMusic ? '&music=1' : ''}`);
   };
 
-  const handleCopyRoomLink = async (e: React.MouseEvent, room: { id: string; code: string; name?: string }) => {
+  const handleCopyRoomLink = async (e: React.MouseEvent, room: { id: string; code: string; name?: string; isMusicRoom?: boolean }) => {
     e.stopPropagation();
+    const isMusic = Boolean(room.isMusicRoom || room.code.toUpperCase().startsWith('MUS-'));
     const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
     const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-    const link = `${baseUrl}/#/room/${room.id}?code=${room.code}`;
+    const link = `${baseUrl}/#/room/${room.id}?code=${room.code}${isMusic ? '&music=1' : ''}`;
     try {
       if ((window as any).electron?.copyToClipboard) {
         (window as any).electron.copyToClipboard(link);
@@ -815,6 +923,19 @@ export const HomeHub: React.FC = () => {
               <span className={styles.actionArrow}>→</span>
             </div>
 
+            <div className={`${styles.actionCard} ${styles.actionCardMusic}`} onClick={handleOpenMusicRoomPrompt}>
+              <div className={styles.actionCardContent}>
+                <div className={`${styles.actionIconWrapper} ${styles.actionIconWrapperMusic}`}>
+                  <i className="fa-solid fa-music" />
+                </div>
+                <div className={styles.actionInfo}>
+                  <span className={styles.actionTitle}>Sala de Música (14h)</span>
+                  <span className={styles.actionSub}>Focada em ouvir músicas via YouTube, sem call ou chat</span>
+                </div>
+              </div>
+              <span className={styles.actionArrow}>→</span>
+            </div>
+
             <div className={styles.actionCard} onClick={() => openActionModal('create-server')}>
               <div className={styles.actionCardContent}>
                 <div className={styles.actionIconWrapper}>
@@ -834,7 +955,7 @@ export const HomeHub: React.FC = () => {
             <div className={styles.sectionHeader}>
               <h2 className={styles.sectionTitle}>
                 <i className="fa-solid fa-clock" style={{ color: '#fbbf24', fontSize: '16px' }} />
-                <span>Salas Rápidas Ativas (14h)</span>
+                <span>Salas Temporárias Ativas (14h)</span>
                 {recentRooms.length > 0 && <span className={styles.badgeCount}>{recentRooms.length}</span>}
               </h2>
             </div>
@@ -846,41 +967,50 @@ export const HomeHub: React.FC = () => {
               </div>
             ) : (
               <div className={styles.grid}>
-                {recentRooms.map((room) => (
-                  <div key={room.id} className={styles.roomCard}>
-                    <div className={styles.roomCardTop}>
-                      <div className={styles.roomCardInfo}>
-                        <span className={styles.roomName}>{room.name}</span>
-                        <span className={styles.roomCodeTag}>#{room.code}</span>
+                {recentRooms.map((room) => {
+                  const isMusic = Boolean(room.isMusicRoom || room.code.toUpperCase().startsWith('MUS-'));
+                  return (
+                    <div key={room.id} className={`${styles.roomCard} ${isMusic ? styles.musicRoomCard : ''}`}>
+                      <div className={styles.roomCardTop}>
+                        <span className={styles.roomName} title={room.name}>
+                          {isMusic && <i className="fa-solid fa-music" style={{ color: 'var(--accent-bright)', marginRight: '6px', fontSize: '12px' }} />}
+                          {room.name}
+                        </span>
+                        <div className={styles.roomCardMetaRow}>
+                          <div className={styles.roomCardTags}>
+                            <span className={styles.roomCodeTag}>#{room.code}</span>
+                            {isMusic && <span className={styles.musicRoomBadge}>Música</span>}
+                          </div>
+                          <div className={styles.timeBadge} title="Tempo até expirar">
+                            <i className="fa-regular fa-hourglass-half" />
+                            <span>{formatRoomTimeRemaining(room.expiresAt).replace(/\s*restantes$/i, '')}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className={styles.timeBadge} title="Tempo até expirar">
-                        <i className="fa-regular fa-hourglass-half" />
-                        <span>{formatRoomTimeRemaining(room.expiresAt)}</span>
-                      </div>
-                    </div>
 
-                    <div className={styles.roomCardFooter}>
-                      <button className={styles.joinBtn} onClick={() => handleJoinRecentRoom(room)}>
-                        <i className="fa-solid fa-arrow-right-to-bracket" />
-                        <span>Entrar</span>
-                      </button>
-                      <button
-                        className={styles.iconBtn}
-                        onClick={(e) => handleCopyRoomLink(e, room)}
-                        title="Copiar Link de Convite"
-                      >
-                        <i className="fa-regular fa-clone" />
-                      </button>
-                      <button
-                        className={`${styles.iconBtn} ${styles.deleteBtn}`}
-                        onClick={(e) => handleRemoveRoom(e, room.id)}
-                        title="Remover Sala"
-                      >
-                        <i className="fa-regular fa-trash-can" />
-                      </button>
+                      <div className={styles.roomCardFooter}>
+                        <button className={styles.joinBtn} onClick={() => handleJoinRecentRoom(room)}>
+                          <i className={isMusic ? 'fa-solid fa-headphones' : 'fa-solid fa-arrow-right-to-bracket'} />
+                          <span>{isMusic ? 'Ouvir' : 'Entrar'}</span>
+                        </button>
+                        <button
+                          className={styles.iconBtn}
+                          onClick={(e) => handleCopyRoomLink(e, room)}
+                          title="Copiar Link de Convite"
+                        >
+                          <i className="fa-regular fa-clone" />
+                        </button>
+                        <button
+                          className={`${styles.iconBtn} ${styles.deleteBtn}`}
+                          onClick={(e) => handleRemoveRoom(e, room.id)}
+                          title="Remover Sala"
+                        >
+                          <i className="fa-regular fa-trash-can" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1050,6 +1180,53 @@ export const HomeHub: React.FC = () => {
                   disabled={isCreatingRoom}
                 >
                   {isCreatingRoom ? 'Criando...' : 'Criar Sala'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL PROMPT: CRIAR SALA DE MÚSICA (14h) ── */}
+      {isMusicPromptModalOpen && (
+        <div className={styles.modalOverlay} onClick={() => setIsMusicPromptModalOpen(false)}>
+          <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <div className={`${styles.modalIcon} ${styles.modalIconMusic}`}>
+                <i className="fa-solid fa-music" />
+              </div>
+              <h3 className={styles.modalTitle}>Criar Sala de Música (14h)</h3>
+            </div>
+            <p className={styles.modalDesc}>
+              Sala temporária de 14 horas dedicada exclusivamente a ouvir músicas do YouTube em sincronia. Chamada de voz, chat e serviços de streaming de vídeo ficam desativados.
+            </p>
+            <form onSubmit={handleExecuteCreateMusicRoom}>
+              <div className={styles.inputGroup}>
+                <label className={styles.inputLabel}>Nome da Sala de Música</label>
+                <input
+                  type="text"
+                  className={styles.modalInput}
+                  placeholder={`Sala de Música de ${myName || 'Concord'}`}
+                  value={promptMusicRoomName}
+                  onChange={(e) => setPromptMusicRoomName(e.target.value)}
+                  maxLength={40}
+                  autoFocus
+                />
+              </div>
+              <div className={styles.modalActions}>
+                <button
+                  type="button"
+                  className={styles.cancelBtn}
+                  onClick={() => setIsMusicPromptModalOpen(false)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className={`${styles.confirmBtn} ${styles.confirmBtnMusic}`}
+                  disabled={isCreatingMusicRoom}
+                >
+                  {isCreatingMusicRoom ? 'Criando...' : 'Criar Sala de Música'}
                 </button>
               </div>
             </form>
