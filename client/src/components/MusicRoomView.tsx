@@ -1,12 +1,28 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAppStore } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
-import { searchYouTube, type YouTubeSearchResult } from '../services/youtubeSearch';
+import {
+  searchYouTube,
+  searchYouTubePlaylists,
+  fetchYouTubePlaylist,
+  extractPlaylistId,
+  type YouTubeSearchResult,
+  type YouTubePlaylistResult,
+  type YouTubePlaylistSearchResult,
+} from '../services/youtubeSearch';
 import { formatRoomTimeRemaining } from '../lib/supabase';
 import styles from './MusicRoomView.module.css';
 
 interface MusicRoomViewProps {
   onRequestMusic: (url: string, title?: string, playNow?: boolean, requesterName?: string) => void;
+  onRequestPlaylist: (payload: {
+    urlOrPlaylistId?: string;
+    tracks?: Array<{ videoId: string; title?: string }>;
+    playlistTitle?: string;
+    playNow?: boolean;
+    shuffle?: boolean;
+    clientRequestedBy?: string;
+  }) => void;
   onMusicAction: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
   onMusicSeek: (time: number) => void;
   onRemoveFromQueue: (token: number) => void;
@@ -65,6 +81,7 @@ const QUALITY_LABELS: Record<string, string> = {
 
 export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   onRequestMusic,
+  onRequestPlaylist,
   onMusicAction,
   onMusicSeek,
   onRemoveFromQueue,
@@ -98,8 +115,14 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   const [rightTab, setRightTab] = useState<'queue' | 'search'>('queue');
 
   // Search panel state
+  const [searchType, setSearchType] = useState<'videos' | 'playlists'>('videos');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<YouTubeSearchResult[]>([]);
+  const [playlistSearchResults, setPlaylistSearchResults] = useState<YouTubePlaylistSearchResult[]>([]);
+  const [resolvedPlaylist, setResolvedPlaylist] = useState<YouTubePlaylistResult | null>(null);
+  const [playlistError, setPlaylistError] = useState<string | null>(null);
+  const [loadingPlaylistId, setLoadingPlaylistId] = useState<string | null>(null);
+  const [playlistAddedFeedbackId, setPlaylistAddedFeedbackId] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [addedFeedbackIds, setAddedFeedbackIds] = useState<Set<string>>(new Set());
@@ -188,29 +211,126 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
     };
   }, []);
 
-  const executeSearch = useCallback(async (text: string) => {
-    const q = text.trim();
-    if (!q) {
+  const executeSearch = useCallback(
+    async (text: string, modeOverride?: 'videos' | 'playlists') => {
+      const q = text.trim();
+      const activeMode = modeOverride ?? searchType;
+
+      if (!q) {
+        if (searchAbortRef.current) searchAbortRef.current.abort();
+        setSearchResults([]);
+        setPlaylistSearchResults([]);
+        setResolvedPlaylist(null);
+        setPlaylistError(null);
+        setIsSearching(false);
+        setHasSearched(false);
+        return;
+      }
+
       if (searchAbortRef.current) searchAbortRef.current.abort();
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+
+      setIsSearching(true);
+      setHasSearched(true);
+      setPlaylistError(null);
+
+      try {
+        // Detecta automaticamente links de playlist do YouTube / YouTube Music em qualquer aba
+        const detectedPlaylistId = extractPlaylistId(q);
+        if (detectedPlaylistId) {
+          setSearchResults([]);
+          setPlaylistSearchResults([]);
+          const pl = await fetchYouTubePlaylist(q, controller.signal);
+          setResolvedPlaylist(pl);
+          return;
+        }
+
+        setResolvedPlaylist(null);
+
+        if (activeMode === 'playlists') {
+          setSearchResults([]);
+          const pls = await searchYouTubePlaylists(q, controller.signal);
+          setPlaylistSearchResults(pls);
+        } else {
+          setPlaylistSearchResults([]);
+          const items = await searchYouTube(q, undefined, controller.signal);
+          setSearchResults(items);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('[MusicRoom] YouTube search/playlist error:', err);
+          if (extractPlaylistId(q)) {
+            setResolvedPlaylist(null);
+            setPlaylistError(
+              err?.message ||
+                'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.'
+            );
+          } else {
+            setSearchResults([]);
+            setPlaylistSearchResults([]);
+          }
+        }
+      } finally {
+        if (searchAbortRef.current === controller) {
+          setIsSearching(false);
+        }
+      }
+    },
+    [searchType]
+  );
+
+  const handleSearchInputChange = (val: string) => {
+    setSearchQuery(val);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (!val.trim()) {
       setSearchResults([]);
+      setPlaylistSearchResults([]);
+      setResolvedPlaylist(null);
+      setPlaylistError(null);
       setIsSearching(false);
       setHasSearched(false);
       return;
     }
+    // Se o usuário colou um link de playlist, resolve mais rápido
+    const delay = extractPlaylistId(val) ? 180 : 420;
+    searchDebounceRef.current = setTimeout(() => {
+      executeSearch(val);
+    }, delay);
+  };
 
+  const handleSwitchSearchType = (nextType: 'videos' | 'playlists') => {
+    if (nextType === searchType) return;
+    setSearchType(nextType);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    const trimmed = searchQuery.trim();
+    if (trimmed && !extractPlaylistId(trimmed)) {
+      executeSearch(trimmed, nextType);
+    } else if (!trimmed) {
+      setSearchResults([]);
+      setPlaylistSearchResults([]);
+      setResolvedPlaylist(null);
+      setPlaylistError(null);
+      setHasSearched(false);
+    }
+  };
+
+  const handleOpenPlaylistPreview = useCallback(async (playlistId: string) => {
     if (searchAbortRef.current) searchAbortRef.current.abort();
     const controller = new AbortController();
     searchAbortRef.current = controller;
 
     setIsSearching(true);
-    setHasSearched(true);
+    setPlaylistError(null);
     try {
-      const items = await searchYouTube(q, undefined, controller.signal);
-      setSearchResults(items);
+      const pl = await fetchYouTubePlaylist(playlistId, controller.signal);
+      setResolvedPlaylist(pl);
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
-        console.error('[MusicRoom] YouTube search error:', err);
-        setSearchResults([]);
+        setPlaylistError(
+          err?.message ||
+            'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.'
+        );
       }
     } finally {
       if (searchAbortRef.current === controller) {
@@ -219,19 +339,56 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
     }
   }, []);
 
-  const handleSearchInputChange = (val: string) => {
-    setSearchQuery(val);
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    if (!val.trim()) {
-      setSearchResults([]);
-      setIsSearching(false);
-      setHasSearched(false);
-      return;
-    }
-    searchDebounceRef.current = setTimeout(() => {
-      executeSearch(val);
-    }, 420);
-  };
+  const handleAddPlaylistTracks = useCallback(
+    (playlist: YouTubePlaylistResult, playNow = false, shuffle = false) => {
+      if (!playlist.tracks.length) return;
+      onUnlockAudio();
+      const requester = myName || 'Ouvinte';
+
+      for (const track of playlist.tracks) {
+        cacheTrackMeta(track.videoId, { title: track.title, requestedBy: requester });
+      }
+      if (!shuffle && (playNow || !currentVideoId || !isPlaying)) {
+        const first = playlist.tracks[0];
+        useAppStore.getState().setCurrentRequestedBy(requester);
+        if (first?.title) useAppStore.getState().setCurrentTrackTitle(first.title);
+      }
+
+      onRequestPlaylist({
+        tracks: playlist.tracks.map((t) => ({ videoId: t.videoId, title: t.title })),
+        playlistTitle: playlist.title,
+        playNow,
+        shuffle,
+        clientRequestedBy: requester,
+      });
+
+      setPlaylistAddedFeedbackId(playlist.playlistId);
+      setTimeout(() => {
+        setPlaylistAddedFeedbackId((prev) => (prev === playlist.playlistId ? null : prev));
+      }, 2600);
+    },
+    [onUnlockAudio, myName, cacheTrackMeta, currentVideoId, isPlaying, onRequestPlaylist]
+  );
+
+  const handleQuickAddPlaylistById = useCallback(
+    async (pl: YouTubePlaylistSearchResult, playNow = false) => {
+      onUnlockAudio();
+      setLoadingPlaylistId(pl.playlistId);
+      setPlaylistError(null);
+      try {
+        const resolved = await fetchYouTubePlaylist(pl.playlistId);
+        handleAddPlaylistTracks(resolved, playNow, false);
+      } catch (err: any) {
+        setPlaylistError(
+          err?.message ||
+            'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.'
+        );
+      } finally {
+        setLoadingPlaylistId((prev) => (prev === pl.playlistId ? null : prev));
+      }
+    },
+    [onUnlockAudio, handleAddPlaylistTracks]
+  );
 
   const handleAddTrack = useCallback(
     (urlOrId: string, title?: string, playNow = false) => {
@@ -299,7 +456,8 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
     }
   };
 
-  const openSearchTabAndFocus = () => {
+  const openSearchTabAndFocus = (mode?: 'videos' | 'playlists') => {
+    if (mode) setSearchType(mode);
     setRightTab('search');
     setTimeout(() => searchInputRef.current?.focus(), 60);
   };
@@ -498,16 +656,26 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                 </div>
                 <h2 className={styles.emptyStageTitle}>A pista está pronta para tocar</h2>
                 <p className={styles.emptyStageDesc}>
-                  Pesquise músicas no YouTube ao lado (ou pressione Ctrl+K) para ouvir em sincronia com todos na sala, sem distrações de call ou chat.
+                  Pesquise músicas ou importe playlists do YouTube ao lado (ou pressione Ctrl+K) para ouvir em sincronia com todos na sala, sem distrações de call ou chat.
                 </p>
-                <button
-                  type="button"
-                  className={styles.emptyStageCta}
-                  onClick={openSearchTabAndFocus}
-                >
-                  <i className="fa-brands fa-youtube" />
-                  <span>Buscar Músicas no YouTube</span>
-                </button>
+                <div className={styles.emptyStageActions}>
+                  <button
+                    type="button"
+                    className={styles.emptyStageCta}
+                    onClick={() => openSearchTabAndFocus('videos')}
+                  >
+                    <i className="fa-brands fa-youtube" />
+                    <span>Buscar Músicas</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.emptyStageSecondaryCta}
+                    onClick={() => openSearchTabAndFocus('playlists')}
+                  >
+                    <i className="fa-solid fa-list-ul" />
+                    <span>Importar Playlist</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -688,8 +856,8 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
               role="tab"
               aria-selected={rightTab === 'search'}
               className={`${styles.rightTabBtn} ${rightTab === 'search' ? styles.rightTabBtnActive : ''}`}
-              onClick={openSearchTabAndFocus}
-              title="Buscar músicas no YouTube (Ctrl+K)"
+              onClick={() => openSearchTabAndFocus()}
+              title="Buscar músicas ou playlists no YouTube (Ctrl+K)"
             >
               <i className="fa-brands fa-youtube" style={{ color: '#ef4444' }} />
               <span>Buscar</span>
@@ -750,14 +918,24 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                         ? 'Nenhuma música na fila a seguir.'
                         : 'A fila está vazia. Adicione músicas do YouTube para começar!'}
                     </span>
-                    <button
-                      type="button"
-                      className={styles.emptyQueueBtn}
-                      onClick={openSearchTabAndFocus}
-                    >
-                      <i className="fa-solid fa-plus" />
-                      <span>Adicionar Músicas</span>
-                    </button>
+                    <div className={styles.emptyQueueActions}>
+                      <button
+                        type="button"
+                        className={styles.emptyQueueBtn}
+                        onClick={() => openSearchTabAndFocus('videos')}
+                      >
+                        <i className="fa-solid fa-plus" />
+                        <span>Adicionar Músicas</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.emptyQueueBtn}
+                        onClick={() => openSearchTabAndFocus('playlists')}
+                      >
+                        <i className="fa-solid fa-list-ul" />
+                        <span>Adicionar Playlist</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className={styles.queueList}>
@@ -839,7 +1017,11 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                       ref={searchInputRef}
                       type="text"
                       className={styles.searchInput}
-                      placeholder="Música, artista ou URL do YouTube..."
+                      placeholder={
+                        searchType === 'playlists'
+                          ? 'Cole o link da playlist ou busque por nome...'
+                          : 'Música, artista ou link de vídeo/playlist...'
+                      }
                       value={searchQuery}
                       onChange={(e) => handleSearchInputChange(e.target.value)}
                     />
@@ -850,6 +1032,9 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                         onClick={() => {
                           setSearchQuery('');
                           setSearchResults([]);
+                          setPlaylistSearchResults([]);
+                          setResolvedPlaylist(null);
+                          setPlaylistError(null);
                           setHasSearched(false);
                           searchInputRef.current?.focus();
                         }}
@@ -859,14 +1044,256 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                       </button>
                     )}
                   </form>
+
+                  <div className={styles.searchModeRow} role="tablist" aria-label="Tipo de busca">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={searchType === 'videos'}
+                      className={`${styles.searchModeBtn} ${searchType === 'videos' ? styles.searchModeBtnActive : ''}`}
+                      onClick={() => handleSwitchSearchType('videos')}
+                    >
+                      <i className="fa-solid fa-music" />
+                      <span>Músicas</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={searchType === 'playlists'}
+                      className={`${styles.searchModeBtn} ${searchType === 'playlists' ? styles.searchModeBtnActive : ''}`}
+                      onClick={() => handleSwitchSearchType('playlists')}
+                    >
+                      <i className="fa-solid fa-list-ul" />
+                      <span>Playlists</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className={styles.searchResults}>
                   {isSearching ? (
                     <div className={styles.searchState}>
                       <div className={styles.spinner} />
-                      <span>Buscando no YouTube...</span>
+                      <span>
+                        {extractPlaylistId(searchQuery)
+                          ? 'Carregando playlist do YouTube...'
+                          : searchType === 'playlists'
+                          ? 'Buscando playlists no YouTube...'
+                          : 'Buscando no YouTube...'}
+                      </span>
                     </div>
+                  ) : playlistError ? (
+                    <div className={styles.searchState}>
+                      <i className="fa-solid fa-triangle-exclamation" style={{ fontSize: '24px', color: '#f59e0b' }} />
+                      <span>{playlistError}</span>
+                    </div>
+                  ) : resolvedPlaylist ? (
+                    <>
+                      {playlistSearchResults.length > 0 && (
+                        <button
+                          type="button"
+                          className={styles.playlistBackBtn}
+                          onClick={() => setResolvedPlaylist(null)}
+                        >
+                          <i className="fa-solid fa-arrow-left" />
+                          <span>Voltar às playlists</span>
+                        </button>
+                      )}
+
+                      <div className={styles.playlistPreviewCard}>
+                        <div className={styles.playlistPreviewTop}>
+                          <div className={styles.playlistThumbWrap}>
+                            <img
+                              src={resolvedPlaylist.thumbnailUrl}
+                              alt={resolvedPlaylist.title}
+                              className={styles.searchThumb}
+                            />
+                            <span className={styles.playlistCountBadge}>
+                              <i className="fa-solid fa-list-ul" />
+                              <span>{resolvedPlaylist.tracks.length}</span>
+                            </span>
+                          </div>
+                          <div className={styles.searchCardDetails}>
+                            <span className={styles.playlistBadgeLabel}>Playlist do YouTube</span>
+                            <span className={styles.playlistPreviewTitle} title={resolvedPlaylist.title}>
+                              {resolvedPlaylist.title}
+                            </span>
+                            <span className={styles.searchCardChannel}>
+                              {resolvedPlaylist.author} • {resolvedPlaylist.tracks.length}{' '}
+                              {resolvedPlaylist.tracks.length === 1 ? 'música' : 'músicas'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={styles.playlistPreviewActions}>
+                          <button
+                            type="button"
+                            className={`${styles.searchActionBtn} ${styles.searchActionBtnPrimary}`}
+                            onClick={() => handleAddPlaylistTracks(resolvedPlaylist, false, false)}
+                          >
+                            {playlistAddedFeedbackId === resolvedPlaylist.playlistId ? (
+                              <>
+                                <i className="fa-solid fa-check" />
+                                <span>Adicionada!</span>
+                              </>
+                            ) : (
+                              <>
+                                <i className="fa-solid fa-plus" />
+                                <span>Adicionar Todas</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.searchActionBtn}
+                            onClick={() => handleAddPlaylistTracks(resolvedPlaylist, true, false)}
+                            title="Tocar a primeira música agora e colocar o restante no topo da fila"
+                          >
+                            <i className="fa-solid fa-play" />
+                            <span>Tocar Agora</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.playlistShuffleBtn}
+                            onClick={() => handleAddPlaylistTracks(resolvedPlaylist, !currentVideoId, true)}
+                            title="Adicionar playlist em ordem aleatória"
+                            aria-label="Adicionar playlist embaralhada"
+                          >
+                            <i className="fa-solid fa-shuffle" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className={styles.sectionHeadingRow} style={{ marginTop: '4px' }}>
+                        <span>Faixas da Playlist ({resolvedPlaylist.tracks.length})</span>
+                      </div>
+
+                      {resolvedPlaylist.tracks.map((item, idx) => {
+                        const wasAdded = addedFeedbackIds.has(item.videoId);
+                        return (
+                          <div key={`${item.videoId}-${idx}`} className={styles.searchCard}>
+                            <div className={styles.searchCardTop}>
+                              <div className={styles.searchThumbWrap}>
+                                <img
+                                  src={item.thumbnailUrl}
+                                  alt={item.title}
+                                  className={styles.searchThumb}
+                                  loading="lazy"
+                                  onError={(e) => {
+                                    e.currentTarget.src = `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`;
+                                  }}
+                                />
+                                {item.duration && (
+                                  <span className={styles.durationTag}>{item.duration}</span>
+                                )}
+                              </div>
+                              <div className={styles.searchCardDetails}>
+                                <span className={styles.searchCardTitle} title={item.title}>
+                                  {idx + 1}. {item.title}
+                                </span>
+                                <span className={styles.searchCardChannel}>{item.channelTitle}</span>
+                              </div>
+                            </div>
+
+                            <div className={styles.searchCardActions}>
+                              <button
+                                type="button"
+                                className={styles.searchActionBtn}
+                                onClick={() => handleAddTrack(item.videoId, item.title, false)}
+                              >
+                                {wasAdded ? (
+                                  <>
+                                    <i className="fa-solid fa-check" style={{ color: '#22c55e' }} />
+                                    <span>Adicionada</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <i className="fa-solid fa-plus" />
+                                    <span>Na Fila</span>
+                                  </>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.searchActionBtn} ${styles.searchActionBtnPrimary}`}
+                                onClick={() => handleAddTrack(item.videoId, item.title, true)}
+                              >
+                                <i className="fa-solid fa-play" />
+                                <span>Tocar Agora</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </>
+                  ) : searchType === 'playlists' && playlistSearchResults.length > 0 ? (
+                    playlistSearchResults.map((pl) => {
+                      const isAdding = loadingPlaylistId === pl.playlistId;
+                      const wasAdded = playlistAddedFeedbackId === pl.playlistId;
+                      return (
+                        <div key={pl.playlistId} className={styles.searchCard}>
+                          <div className={styles.searchCardTop}>
+                            <div className={styles.searchThumbWrap}>
+                              {pl.thumbnailUrl ? (
+                                <img
+                                  src={pl.thumbnailUrl}
+                                  alt={pl.title}
+                                  className={styles.searchThumb}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className={styles.playlistFallbackThumb}>
+                                  <i className="fa-solid fa-list-ul" />
+                                </div>
+                              )}
+                              {pl.videoCount && (
+                                <span className={styles.durationTag}>{pl.videoCount}</span>
+                              )}
+                            </div>
+                            <div className={styles.searchCardDetails}>
+                              <span className={styles.searchCardTitle} title={pl.title}>
+                                {pl.title}
+                              </span>
+                              <span className={styles.searchCardChannel}>{pl.channelTitle}</span>
+                            </div>
+                          </div>
+
+                          <div className={styles.searchCardActions}>
+                            <button
+                              type="button"
+                              className={styles.searchActionBtn}
+                              onClick={() => handleOpenPlaylistPreview(pl.playlistId)}
+                              disabled={isAdding}
+                            >
+                              <i className="fa-solid fa-eye" />
+                              <span>Ver Faixas</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.searchActionBtn} ${styles.searchActionBtnPrimary}`}
+                              onClick={() => handleQuickAddPlaylistById(pl, false)}
+                              disabled={isAdding}
+                            >
+                              {isAdding ? (
+                                <>
+                                  <i className="fa-solid fa-spinner fa-spin" />
+                                  <span>Carregando...</span>
+                                </>
+                              ) : wasAdded ? (
+                                <>
+                                  <i className="fa-solid fa-check" />
+                                  <span>Adicionada!</span>
+                                </>
+                              ) : (
+                                <>
+                                  <i className="fa-solid fa-plus" />
+                                  <span>Adicionar</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
                   ) : searchResults.length > 0 ? (
                     searchResults.map((item) => {
                       const wasAdded = addedFeedbackIds.has(item.videoId);
@@ -934,9 +1361,14 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                     </div>
                   ) : (
                     <div className={styles.searchState}>
-                      <i className="fa-brands fa-youtube" style={{ fontSize: '28px', color: '#ef4444' }} />
+                      <i
+                        className={searchType === 'playlists' ? 'fa-solid fa-list-ul' : 'fa-brands fa-youtube'}
+                        style={{ fontSize: '28px', color: searchType === 'playlists' ? 'var(--accent-bright)' : '#ef4444' }}
+                      />
                       <span>
-                        Pesquise qualquer música, álbum ou playlist do YouTube ou cole um link para ouvir junto com a sala.
+                        {searchType === 'playlists'
+                          ? 'Cole o link de qualquer playlist do YouTube ou YouTube Music, ou pesquise pelo nome para adicionar todas as músicas de uma vez.'
+                          : 'Pesquise qualquer música, álbum ou cole um link de vídeo ou playlist do YouTube para ouvir junto com a sala.'}
                       </span>
                     </div>
                   )}

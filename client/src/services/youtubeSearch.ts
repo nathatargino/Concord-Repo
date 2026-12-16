@@ -8,6 +8,23 @@ export interface YouTubeSearchResult {
   viewCount?: string;
 }
 
+export interface YouTubePlaylistResult {
+  playlistId: string;
+  title: string;
+  author: string;
+  thumbnailUrl: string;
+  trackCount: number;
+  tracks: YouTubeSearchResult[];
+}
+
+export interface YouTubePlaylistSearchResult {
+  playlistId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  videoCount?: string;
+}
+
 const API_KEY_STORAGE_KEY = 'concord_yt_api_key';
 
 // In-memory cache with 10-minute TTL to preserve quota
@@ -16,6 +33,8 @@ interface CacheEntry {
   timestamp: number;
 }
 const searchCache = new Map<string, CacheEntry>();
+const playlistCache = new Map<string, { data: YouTubePlaylistResult; timestamp: number }>();
+const playlistSearchCache = new Map<string, { results: YouTubePlaylistSearchResult[]; timestamp: number }>();
 const CACHE_TTL_MS = 10 * 60 * 1000;
 import { SERVER_URL } from '../config';
 
@@ -137,19 +156,262 @@ export async function searchYouTube(
   return await searchViaFallback(q, cacheKey, signal);
 }
 
-function extractDirectVideoId(input: string): string | null {
-  if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
+export function extractDirectVideoId(input: string): string | null {
+  const trimmed = (input || '').trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
   const patterns = [
-    /(?:v=)([a-zA-Z0-9_-]{11})/,
+    /(?:[?&]v=)([a-zA-Z0-9_-]{11})/,
     /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
     /(?:embed\/)([a-zA-Z0-9_-]{11})/,
     /(?:shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:live\/)([a-zA-Z0-9_-]{11})/,
+    /(?:\/v\/)([a-zA-Z0-9_-]{11})/,
   ];
   for (const p of patterns) {
-    const match = input.match(p);
+    const match = trimmed.match(p);
     if (match) return match[1];
   }
   return null;
+}
+
+export function extractPlaylistId(input: string): string | null {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/[?&]list=([a-zA-Z0-9_-]{10,})/);
+  if (match) return match[1];
+  if (/^(PL|OLAK5uy_|RDCLAK5uy_|RD[A-Za-z0-9_-]{9,}|UU|LL|FL|EL)[a-zA-Z0-9_-]{8,}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
+export async function fetchYouTubePlaylist(
+  urlOrPlaylistId: string,
+  signal?: AbortSignal
+): Promise<YouTubePlaylistResult> {
+  const raw = (urlOrPlaylistId || '').trim();
+  const listId = extractPlaylistId(raw);
+  if (!listId) {
+    throw new Error('Link de playlist do YouTube inválido.');
+  }
+
+  const seedVideoId = extractDirectVideoId(raw);
+  const cacheKey = `${listId}::${seedVideoId || ''}`;
+  const cached = playlistCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  // 1st Priority: Concord Backend InnerTube Playlist Resolver
+  try {
+    const params = new URLSearchParams({ url: raw });
+    if (seedVideoId) params.set('v', seedVideoId);
+    const res = await fetch(`${SERVER_URL}/api/youtube/playlist?${params.toString()}`, { signal });
+    if (res.ok) {
+      const data: YouTubePlaylistResult = await res.json();
+      if (data && Array.isArray(data.tracks) && data.tracks.length > 0) {
+        const cleaned: YouTubePlaylistResult = {
+          ...data,
+          thumbnailUrl: data.thumbnailUrl || `https://i.ytimg.com/vi/${data.tracks[0].videoId}/mqdefault.jpg`,
+          tracks: data.tracks.map((t) => ({
+            ...t,
+            thumbnailUrl: `https://i.ytimg.com/vi/${t.videoId}/mqdefault.jpg`,
+          })),
+        };
+        playlistCache.set(cacheKey, { data: cleaned, timestamp: Date.now() });
+        return cleaned;
+      }
+    } else if (res.status === 400 || res.status === 404) {
+      // Try public fallback before surfacing the error
+      const errBody = await res.json().catch(() => null);
+      const fallback = await fetchPlaylistViaFallback(listId, signal);
+      if (fallback) {
+        playlistCache.set(cacheKey, { data: fallback, timestamp: Date.now() });
+        return fallback;
+      }
+      throw new Error(
+        errBody?.error || 'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.'
+      );
+    }
+  } catch (err: any) {
+    if (err?.name === 'AbortError') throw err;
+    // Try fallback on network errors
+    const fallback = await fetchPlaylistViaFallback(listId, signal);
+    if (fallback) {
+      playlistCache.set(cacheKey, { data: fallback, timestamp: Date.now() });
+      return fallback;
+    }
+    throw err instanceof Error ? err : new Error('Erro ao carregar playlist do YouTube.');
+  }
+
+  const fallback = await fetchPlaylistViaFallback(listId, signal);
+  if (fallback) {
+    playlistCache.set(cacheKey, { data: fallback, timestamp: Date.now() });
+    return fallback;
+  }
+
+  throw new Error('Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.');
+}
+
+async function fetchPlaylistViaFallback(
+  listId: string,
+  signal?: AbortSignal
+): Promise<YouTubePlaylistResult | null> {
+  // Optional YouTube Data API v3 fallback if user configured a key
+  const apiKey = getStoredYouTubeApiKey();
+  if (apiKey) {
+    try {
+      const [plMetaRes, itemsRes] = await Promise.all([
+        fetch(
+          `https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=${encodeURIComponent(listId)}&key=${apiKey}`,
+          { signal }
+        ),
+        fetch(
+          `https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${encodeURIComponent(listId)}&key=${apiKey}`,
+          { signal }
+        ),
+      ]);
+      if (itemsRes.ok) {
+        const itemsData = await itemsRes.json();
+        const metaData = plMetaRes.ok ? await plMetaRes.json() : null;
+        const plSnippet = metaData?.items?.[0]?.snippet;
+        const tracks: YouTubeSearchResult[] = (itemsData.items || [])
+          .map((item: any) => {
+            const vId = item?.snippet?.resourceId?.videoId;
+            return {
+              videoId: vId,
+              title: decodeHtmlEntities(item?.snippet?.title || ''),
+              thumbnailUrl: `https://i.ytimg.com/vi/${vId}/mqdefault.jpg`,
+              channelTitle: decodeHtmlEntities(
+                item?.snippet?.videoOwnerChannelTitle || item?.snippet?.channelTitle || 'YouTube'
+              ),
+            };
+          })
+          .filter(
+            (t: YouTubeSearchResult) =>
+              t.videoId &&
+              t.videoId.length === 11 &&
+              t.title &&
+              t.title !== 'Private video' &&
+              t.title !== 'Deleted video'
+          );
+        if (tracks.length > 0) {
+          return {
+            playlistId: listId,
+            title: decodeHtmlEntities(plSnippet?.title || 'Playlist do YouTube'),
+            author: decodeHtmlEntities(plSnippet?.channelTitle || 'YouTube'),
+            thumbnailUrl: tracks[0].thumbnailUrl,
+            trackCount: tracks.length,
+            tracks,
+          };
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+    }
+  }
+
+  const fallbackEndpoints = [
+    `https://api.piped.private.coffee/playlists/${encodeURIComponent(listId)}`,
+    `https://inv.tux.pizza/api/v1/playlists/${encodeURIComponent(listId)}`,
+    `https://invidious.jing.rocks/api/v1/playlists/${encodeURIComponent(listId)}`,
+  ];
+
+  for (const endpoint of fallbackEndpoints) {
+    try {
+      const res = await fetch(endpoint, { signal });
+      if (!res.ok) continue;
+      const data = await res.json();
+
+      // Piped format
+      if (Array.isArray(data?.relatedStreams)) {
+        const tracks: YouTubeSearchResult[] = data.relatedStreams
+          .map((it: any) => {
+            const vId = it.url ? String(it.url).replace('/watch?v=', '').slice(0, 11) : it.id;
+            return {
+              videoId: vId,
+              title: decodeHtmlEntities(it.title || ''),
+              thumbnailUrl: `https://i.ytimg.com/vi/${vId}/mqdefault.jpg`,
+              channelTitle: decodeHtmlEntities(it.uploaderName || 'YouTube'),
+              duration: it.duration ? formatDurationSeconds(it.duration) : undefined,
+            };
+          })
+          .filter((t: YouTubeSearchResult) => t.videoId && t.videoId.length === 11);
+
+        if (tracks.length > 0) {
+          return {
+            playlistId: listId,
+            title: decodeHtmlEntities(data.name || 'Playlist do YouTube'),
+            author: decodeHtmlEntities(data.uploader || 'YouTube'),
+            thumbnailUrl: tracks[0].thumbnailUrl,
+            trackCount: tracks.length,
+            tracks,
+          };
+        }
+      }
+
+      // Invidious format
+      if (Array.isArray(data?.videos)) {
+        const tracks: YouTubeSearchResult[] = data.videos
+          .map((it: any) => ({
+            videoId: it.videoId,
+            title: decodeHtmlEntities(it.title || ''),
+            thumbnailUrl: `https://i.ytimg.com/vi/${it.videoId}/mqdefault.jpg`,
+            channelTitle: decodeHtmlEntities(it.author || 'YouTube'),
+            duration: it.lengthSeconds ? formatDurationSeconds(it.lengthSeconds) : undefined,
+          }))
+          .filter((t: YouTubeSearchResult) => t.videoId && t.videoId.length === 11);
+
+        if (tracks.length > 0) {
+          return {
+            playlistId: listId,
+            title: decodeHtmlEntities(data.title || 'Playlist do YouTube'),
+            author: decodeHtmlEntities(data.author || 'YouTube'),
+            thumbnailUrl: tracks[0].thumbnailUrl,
+            trackCount: tracks.length,
+            tracks,
+          };
+        }
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+    }
+  }
+
+  return null;
+}
+
+export async function searchYouTubePlaylists(
+  query: string,
+  signal?: AbortSignal
+): Promise<YouTubePlaylistSearchResult[]> {
+  const q = query.trim();
+  if (!q) return [];
+
+  const cacheKey = q.toLowerCase();
+  const cached = playlistSearchCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return cached.results;
+  }
+
+  try {
+    const res = await fetch(
+      `${SERVER_URL}/api/youtube/search?q=${encodeURIComponent(q)}&type=playlist`,
+      { signal }
+    );
+    if (res.ok) {
+      const items: YouTubePlaylistSearchResult[] = await res.json();
+      if (Array.isArray(items)) {
+        playlistSearchCache.set(cacheKey, { results: items, timestamp: Date.now() });
+        return items;
+      }
+    }
+  } catch (err: any) {
+    if (err?.name === 'AbortError') throw err;
+    console.warn('[YouTube Playlist Search] Backend search failed:', err);
+  }
+
+  return [];
 }
 
 async function searchViaFallback(q: string, cacheKey: string, signal?: AbortSignal): Promise<YouTubeSearchResult[]> {

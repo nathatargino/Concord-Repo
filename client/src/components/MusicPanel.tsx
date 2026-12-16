@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { notifyInChat } from '../utils/systemMessage';
 import { useAppStore } from '../stores/useAppStore';
 import { YouTubeSearchModal } from './YouTubeSearchModal';
+import { extractPlaylistId, type YouTubePlaylistResult } from '../services/youtubeSearch';
 import styles from './MusicPanel.module.css';
 
 const DESKTOP_DOWNLOAD_URL = 'https://concord-repo.pages.dev/Concord-Setup.exe';
@@ -52,6 +53,14 @@ export const PLATFORMS: { id: Platform; label: string }[] = [
 
 interface Props {
   onRequestMusic: (url: string, title?: string, playNow?: boolean, requesterName?: string) => void;
+  onRequestPlaylist?: (payload: {
+    urlOrPlaylistId?: string;
+    tracks?: Array<{ videoId: string; title?: string }>;
+    playlistTitle?: string;
+    playNow?: boolean;
+    shuffle?: boolean;
+    clientRequestedBy?: string;
+  }) => void;
   onRemoveFromQueue: (token: number) => void;
   onReorderQueue: (oldIndex: number, newIndex: number) => void;
   onWatchSessionStart?: (data: { platform: 'netflix' | 'prime' | 'crunchyroll'; titleUrl: string; positionSeconds: number; isPlaying: boolean }) => void;
@@ -76,7 +85,7 @@ function extractVideoId(url: string): string | null {
   return null;
 }
 
-export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue, onReorderQueue, onWatchSessionStart, inVoice }) => {
+export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRequestPlaylist, onRemoveFromQueue, onReorderQueue, onWatchSessionStart, inVoice }) => {
   const [url, setUrl] = useState('');
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
@@ -272,18 +281,61 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
       notifyInChat('Você precisa estar em uma call de voz para adicionar vídeos.');
       return;
     }
-    if (!url.trim()) return;
-    const vId = extractVideoId(url.trim());
+    const trimmedUrl = url.trim();
+    if (!trimmedUrl) return;
     const myName = useAppStore.getState().myName;
+    const playlistId = extractPlaylistId(trimmedUrl);
+    const vId = extractVideoId(trimmedUrl);
+
+    if (playlistId && onRequestPlaylist) {
+      onRequestPlaylist({
+        urlOrPlaylistId: trimmedUrl,
+        playNow: false,
+        clientRequestedBy: myName,
+      });
+      setSelectedPlatform('youtube');
+      setUrl('');
+      return;
+    }
+
     if (vId) {
       cacheTrackMeta(vId, { requestedBy: myName });
       if (!currentVideoId || !isPlaying) {
         useAppStore.getState().setCurrentRequestedBy(myName);
       }
     }
-    onRequestMusic(url.trim(), undefined, false, myName);
+    onRequestMusic(trimmedUrl, undefined, false, myName);
     setSelectedPlatform('youtube');
     setUrl('');
+  };
+
+  const handleSelectSearchPlaylist = (playlist: YouTubePlaylistResult) => {
+    if (!inVoice) {
+      notifyInChat('Você precisa estar em uma call de voz para adicionar playlists.');
+      return;
+    }
+    if (!playlist.tracks.length) return;
+    const myName = useAppStore.getState().myName;
+    for (const t of playlist.tracks) {
+      cacheTrackMeta(t.videoId, { title: t.title, requestedBy: myName });
+    }
+    if (!currentVideoId || !isPlaying) {
+      useAppStore.getState().setCurrentRequestedBy(myName);
+      if (playlist.tracks[0]?.title) {
+        useAppStore.getState().setCurrentTrackTitle(playlist.tracks[0].title);
+      }
+    }
+    if (onRequestPlaylist) {
+      onRequestPlaylist({
+        tracks: playlist.tracks.map((t) => ({ videoId: t.videoId, title: t.title })),
+        playlistTitle: playlist.title,
+        playNow: false,
+        clientRequestedBy: myName,
+      });
+    } else {
+      onRequestMusic(`https://www.youtube.com/playlist?list=${playlist.playlistId}`, playlist.title, false, myName);
+    }
+    setSelectedPlatform('youtube');
   };
 
   const handleSelectSearchVideo = (videoId: string, title?: string) => {
@@ -414,7 +466,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
                 id="musicUrl"
                 type="url"
                 className={styles.mediaInput}
-                placeholder={inVoice ? "Cole a URL do YouTube..." : "Entre na call para colar links..."}
+                placeholder={inVoice ? "Cole link de vídeo ou playlist..." : "Entre na call para colar links..."}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
                 disabled={!inVoice}
@@ -627,6 +679,7 @@ export const MusicPanel: React.FC<Props> = ({ onRequestMusic, onRemoveFromQueue,
           setIsYouTubeSearchOpen(false);
         }}
         onSelectVideo={handleSelectSearchVideo}
+        onSelectPlaylist={handleSelectSearchPlaylist}
         isCurrentlyPlaying={isPlaying}
       />
     </div>

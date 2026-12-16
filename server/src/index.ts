@@ -16,6 +16,11 @@ import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'fs';
 import { registerThemeShopRoutes } from './themeShop';
+import {
+  fetchYouTubePlaylist,
+  parseYouTubeInput,
+  searchYouTubePlaylists,
+} from './youtubePlaylist';
 
 const app = express();
 const httpServer = createServer(app);
@@ -126,7 +131,18 @@ app.get('/api/turn/credentials', async (_req, res) => {
 // ─── YOUTUBE SEARCH ENDPOINT ──────────────────────────────────────
 app.get('/api/youtube/search', async (req, res) => {
   const q = (req.query.q as string || '').trim();
+  const type = (req.query.type as string || 'video').trim().toLowerCase();
   if (!q) return res.json([]);
+
+  if (type === 'playlist') {
+    try {
+      const playlists = await searchYouTubePlaylists(q);
+      return res.json(playlists);
+    } catch (err) {
+      console.error('[YouTube Playlist Search Error]', err);
+      return res.json([]);
+    }
+  }
 
   try {
     const body = {
@@ -185,6 +201,39 @@ app.get('/api/youtube/search', async (req, res) => {
   } catch (err) {
     console.error('[YouTube Search API Error]', err);
     return res.json([]);
+  }
+});
+
+// ─── YOUTUBE PLAYLIST RESOLVER ENDPOINT ───────────────────────────
+app.get('/api/youtube/playlist', async (req, res) => {
+  const rawInput = ((req.query.url as string) || (req.query.list as string) || '').trim();
+  const seedVideoId = ((req.query.v as string) || '').trim() || null;
+  const maxParam = Number(req.query.max);
+  const maxTracks = Number.isFinite(maxParam) && maxParam > 0 ? Math.min(200, Math.floor(maxParam)) : 150;
+
+  if (!rawInput) {
+    return res.status(400).json({ error: 'Informe um link ou ID de playlist do YouTube.' });
+  }
+
+  const parsed = parseYouTubeInput(rawInput);
+  if (!parsed.playlistId) {
+    return res.status(400).json({ error: 'Link de playlist do YouTube inválido.' });
+  }
+
+  try {
+    const playlist = await fetchYouTubePlaylist(rawInput, {
+      seedVideoId: seedVideoId || parsed.videoId,
+      maxTracks,
+    });
+    if (!playlist || playlist.tracks.length === 0) {
+      return res.status(404).json({
+        error: 'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.',
+      });
+    }
+    return res.json(playlist);
+  } catch (err) {
+    console.error('[YouTube Playlist API Error]', err);
+    return res.status(500).json({ error: 'Erro ao carregar playlist do YouTube.' });
   }
 });
 

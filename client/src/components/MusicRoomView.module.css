@@ -484,14 +484,22 @@
   margin: 0;
 }
 
-.emptyStageCta {
+.emptyStageActions {
   margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.emptyStageCta {
   background: var(--accent-primary);
   border: 1px solid var(--accent-border);
   color: var(--accent-contrast, #ffffff);
   font-size: 13.5px;
   font-weight: 600;
-  padding: 11px 20px;
+  padding: 11px 18px;
   border-radius: var(--radius-md);
   cursor: pointer;
   display: inline-flex;
@@ -504,6 +512,27 @@
 .emptyStageCta:hover {
   transform: translateY(-1px);
   background: var(--accent-hover);
+}
+
+.emptyStageSecondaryCta {
+  background: var(--surface-media-button, var(--surface-button, var(--bg-elevated)));
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 11px 16px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.emptyStageSecondaryCta:hover {
+  transform: translateY(-1px);
+  background: var(--surface-card-hover, var(--bg-elevated-hover));
+  border-color: var(--accent-border);
 }
 
 /* ── BOTTOM PLAYER DOCK ── */
@@ -1002,14 +1031,22 @@
   color: var(--accent-bright);
 }
 
-.emptyQueueBtn {
+.emptyQueueActions {
   margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.emptyQueueBtn {
   border: 1px solid var(--accent-border);
   background: var(--accent-soft);
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: var(--radius-md);
   cursor: pointer;
   display: inline-flex;
@@ -1035,7 +1072,161 @@
 .searchInputBox {
   padding: 12px 14px 10px;
   border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.searchModeRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.searchModeBtn {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-media-tabs, var(--surface-button, var(--bg-elevated)));
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.searchModeBtn:hover {
+  color: var(--text-primary);
+  background: var(--surface-card-hover, var(--bg-elevated-hover));
+}
+
+.searchModeBtnActive {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text-primary);
+}
+
+.playlistBackBtn {
+  align-self: flex-start;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-button, var(--bg-elevated));
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.playlistBackBtn:hover {
+  background: var(--surface-card-hover, var(--bg-elevated-hover));
+  border-color: var(--accent-border);
+}
+
+.playlistPreviewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.playlistPreviewTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.playlistThumbWrap {
+  position: relative;
+  width: 82px;
+  height: 54px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #000;
+  border: 1px solid var(--border-subtle);
+}
+
+.playlistCountBadge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.playlistBadgeLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--accent-bright);
+}
+
+.playlistPreviewTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.playlistPreviewActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+}
+
+.playlistShuffleBtn {
+  width: 34px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-media-button, var(--surface-button, var(--bg-elevated)));
+  color: var(--text-primary);
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.playlistShuffleBtn:hover {
+  background: var(--surface-card-hover, var(--bg-elevated-hover));
+  border-color: var(--accent-border);
+}
+
+.playlistFallbackThumb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  font-size: 18px;
 }
 
 .searchForm {

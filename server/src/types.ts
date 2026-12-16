@@ -92,6 +92,14 @@ export interface ClientToServerEvents {
   start_watching_screen: (broadcasterId: string) => void;
   stop_watching_screen: (broadcasterId: string) => void;
   request_music: (url: string, title?: string, playNow?: boolean, clientRequestedBy?: string) => void;
+  request_music_playlist: (payload: {
+    urlOrPlaylistId?: string;
+    tracks?: Array<{ videoId: string; title?: string }>;
+    playlistTitle?: string;
+    playNow?: boolean;
+    shuffle?: boolean;
+    clientRequestedBy?: string;
+  }) => void;
   music_ended: (token: number) => void;
   music_still_playing: (token: number) => void;
   join_voice: () => void;

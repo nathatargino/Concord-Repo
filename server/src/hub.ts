@@ -10,6 +10,7 @@ import {
   UserInfo,
   WatchSession,
 } from './types';
+import { fetchYouTubePlaylist, parseYouTubeInput } from './youtubePlaylist';
 
 type IoServer = Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
 type IoSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
@@ -328,6 +329,113 @@ function handleAdminReassignment(socketId: string, io: IoServer, room: RoomState
     }
     io.to(room.id).emit('room_info', toRoomInfo(room));
   }
+}
+
+const MAX_QUEUE_SIZE = 200;
+let lastMusicToken = 0;
+
+function nextMusicToken(): number {
+  const now = Date.now();
+  lastMusicToken = now > lastMusicToken ? now : lastMusicToken + 1;
+  return lastMusicToken;
+}
+
+function shuffleTracks<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function enqueuePlaylistTracks(
+  io: IoServer,
+  room: RoomState,
+  tracks: Array<{ videoId: string; title?: string }>,
+  options: {
+    requester: string;
+    playlistTitle?: string;
+    playNow?: boolean;
+    shuffle?: boolean;
+  }
+): number {
+  const sanitized = tracks
+    .map((t) => ({
+      videoId: extractVideoId(t.videoId || '') || '',
+      title: (t.title && t.title.trim()) || '',
+    }))
+    .filter((t) => Boolean(t.videoId));
+
+  if (sanitized.length === 0) return 0;
+
+  const ordered = options.shuffle ? shuffleTracks(sanitized) : sanitized;
+  const shouldStartImmediately =
+    Boolean(options.playNow) || room.currentMusicToken === null || !room.currentMusicVideoId;
+
+  let addedCount = 0;
+  let queueTracks = ordered;
+
+  if (shouldStartImmediately) {
+    const [first, ...rest] = ordered;
+    const firstToken = nextMusicToken();
+    const firstTitle = first.title || first.videoId;
+    clearMusicEndedVote(room);
+    room.currentMusicToken = firstToken;
+    room.currentMusicVideoId = first.videoId;
+    room.currentMusicStartTime = Date.now();
+    room.currentMusicTitle = firstTitle;
+    room.currentMusicRequestedBy = options.requester;
+    room.currentMusicPaused = false;
+    room.currentMusicPausedPosition = null;
+    io.to(room.id).emit('play_youtube', first.videoId, 0, firstToken, options.requester, firstTitle);
+    if (room.code) {
+      io.to(room.code).emit('play_youtube', first.videoId, 0, firstToken, options.requester, firstTitle);
+    }
+    addedCount += 1;
+    queueTracks = rest;
+  }
+
+  const availableSlots = Math.max(0, MAX_QUEUE_SIZE - room.musicQueue.length);
+  const toQueue = queueTracks.slice(0, availableSlots);
+
+  if (options.playNow && toQueue.length > 0) {
+    // Quando o usuário escolhe "Tocar Playlist Agora", coloca o restante da playlist logo no topo da fila
+    const items: MusicItem[] = toQueue.map((t) => ({
+      videoId: t.videoId,
+      token: nextMusicToken(),
+      requestedBy: options.requester,
+      title: t.title || t.videoId,
+    }));
+    room.musicQueue.unshift(...items);
+    if (room.musicQueue.length > MAX_QUEUE_SIZE) {
+      room.musicQueue.length = MAX_QUEUE_SIZE;
+    }
+    addedCount += items.length;
+  } else {
+    for (const t of toQueue) {
+      room.musicQueue.push({
+        videoId: t.videoId,
+        token: nextMusicToken(),
+        requestedBy: options.requester,
+        title: t.title || t.videoId,
+      });
+      addedCount += 1;
+    }
+  }
+
+  broadcastQueueUpdate(io, room);
+
+  if (!room.isMusicRoom) {
+    const plLabel = options.playlistTitle ? `"${options.playlistTitle}"` : 'uma playlist';
+    io.to(room.id).emit(
+      'toast_notification',
+      `${options.requester} adicionou ${plLabel} (${addedCount} ${addedCount === 1 ? 'música' : 'músicas'}) à fila`,
+      'info'
+    );
+  }
+
+  return addedCount;
 }
 
 function broadcastQueueUpdate(io: IoServer, room: RoomState) {
@@ -1607,7 +1715,35 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
         return;
       }
 
-      const videoId = extractVideoId(url);
+      const requester = (clientRequestedBy && clientRequestedBy.trim()) || user.name || 'Alguém';
+      const parsed = parseYouTubeInput(url);
+
+      // Se o usuário enviou um link puro de playlist (sem videoId específico), importa a playlist inteira automaticamente
+      if (!parsed.videoId && parsed.playlistId) {
+        try {
+          const playlist = await fetchYouTubePlaylist(url, { maxTracks: 150 });
+          if (!playlist || playlist.tracks.length === 0) {
+            socket.emit(
+              'toast_notification',
+              'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.',
+              'error'
+            );
+            return;
+          }
+          enqueuePlaylistTracks(io, room, playlist.tracks, {
+            requester,
+            playlistTitle: playlist.title,
+            playNow,
+          });
+          return;
+        } catch (err) {
+          console.error('[Hub] Failed to resolve playlist via request_music:', err);
+          socket.emit('toast_notification', 'Erro ao carregar playlist do YouTube.', 'error');
+          return;
+        }
+      }
+
+      const videoId = parsed.videoId || extractVideoId(url);
       if (!videoId) {
         socket.emit('toast_notification', 'URL do YouTube inválida', 'error');
         return;
@@ -1624,8 +1760,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
         }
       }
 
-      const token = Date.now();
-      const requester = (clientRequestedBy && clientRequestedBy.trim()) || user.name || 'Alguém';
+      const token = nextMusicToken();
       const item: MusicItem = { videoId, token, requestedBy: requester, title };
 
       if (playNow || room.currentMusicToken === null || !room.currentMusicVideoId) {
@@ -1646,11 +1781,71 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
           io.to(room.id).emit('toast_notification', `${requester} iniciou a reprodução de "${title || videoId}"`, 'info');
         }
       } else {
+        if (room.musicQueue.length >= MAX_QUEUE_SIZE) {
+          socket.emit('toast_notification', `A fila atingiu o limite máximo de ${MAX_QUEUE_SIZE} músicas.`, 'error');
+          return;
+        }
         room.musicQueue.push(item);
         broadcastQueueUpdate(io, room);
         if (!room.isMusicRoom) {
           io.to(room.id).emit('toast_notification', `${requester} adicionou "${title || videoId}" à fila`, 'info');
         }
+      }
+    });
+
+    // ─── REQUEST MUSIC PLAYLIST ────────────────────────────────────
+    socket.on('request_music_playlist', async (payload) => {
+      const room = getCurrentRoom();
+      if (!room || !payload) return;
+
+      const canControlMusic = room.isMusicRoom ? room.users.has(socket.id) : room.voiceUsers.has(socket.id);
+      if (!canControlMusic) {
+        socket.emit('toast_notification', 'Você precisa estar na call de voz para adicionar playlists.', 'error');
+        return;
+      }
+
+      const requester = (payload.clientRequestedBy && payload.clientRequestedBy.trim()) || user.name || 'Alguém';
+
+      // Caminho rápido: cliente já resolveu a playlist e enviou as faixas
+      if (Array.isArray(payload.tracks) && payload.tracks.length > 0) {
+        const added = enqueuePlaylistTracks(io, room, payload.tracks, {
+          requester,
+          playlistTitle: payload.playlistTitle,
+          playNow: payload.playNow,
+          shuffle: payload.shuffle,
+        });
+        if (added === 0) {
+          socket.emit('toast_notification', 'Nenhuma faixa válida encontrada na playlist.', 'error');
+        }
+        return;
+      }
+
+      // Caminho por URL/ID: resolve no servidor
+      const rawUrl = (payload.urlOrPlaylistId || '').trim();
+      if (!rawUrl) {
+        socket.emit('toast_notification', 'Informe o link de uma playlist do YouTube.', 'error');
+        return;
+      }
+
+      try {
+        const playlist = await fetchYouTubePlaylist(rawUrl, { maxTracks: 150 });
+        if (!playlist || playlist.tracks.length === 0) {
+          socket.emit(
+            'toast_notification',
+            'Não foi possível carregar essa playlist. Verifique se ela é pública ou não listada.',
+            'error'
+          );
+          return;
+        }
+        enqueuePlaylistTracks(io, room, playlist.tracks, {
+          requester,
+          playlistTitle: payload.playlistTitle || playlist.title,
+          playNow: payload.playNow,
+          shuffle: payload.shuffle,
+        });
+      } catch (err) {
+        console.error('[Hub] Failed to resolve playlist:', err);
+        socket.emit('toast_notification', 'Erro ao carregar playlist do YouTube.', 'error');
       }
     });
 
