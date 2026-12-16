@@ -181,6 +181,7 @@ html[data-theme-preset="minecraft"] [class*="_actionCard_"],
 html[data-theme-preset="minecraft"] [class*="_roomCard_"],
 html[data-theme-preset="minecraft"] [class*="_serverCard_"],
 html[data-theme-preset="minecraft"] [class*="_product_"],
+html[data-theme-preset="minecraft"] [class*="_comboBanner_"],
 html[data-theme-preset="minecraft"] [class*="_musicInfoCard_"] {
   background: #1E221E !important;
   border: 2px solid #0D100D !important;
@@ -195,6 +196,7 @@ html[data-theme-preset="minecraft"][data-theme="light"] [class*="_actionCard_"],
 html[data-theme-preset="minecraft"][data-theme="light"] [class*="_roomCard_"],
 html[data-theme-preset="minecraft"][data-theme="light"] [class*="_serverCard_"],
 html[data-theme-preset="minecraft"][data-theme="light"] [class*="_product_"],
+html[data-theme-preset="minecraft"][data-theme="light"] [class*="_comboBanner_"],
 html[data-theme-preset="minecraft"][data-theme="light"] [class*="_musicInfoCard_"] {
   background: #EFF3EE !important;
   border-color: #7E8A7C !important;
@@ -226,6 +228,7 @@ html[data-theme-preset="minecraft"][data-theme="light"] [class*="_product_"]:hov
 /* ── BOTÕES PRIMÁRIOS CLÁSSICOS DO MINECRAFT LAUNCHER (VERDE GRAMA + BEVEL 4px) ── */
 html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"],
 html[data-theme-preset="minecraft"] button[class*="_primaryButton_"],
+html[data-theme-preset="minecraft"] button[class*="_comboButton_"],
 html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"],
 html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"],
 html[data-theme-preset="minecraft"] button[class*="_joinBtn_"],
@@ -250,6 +253,7 @@ html[data-theme-preset="minecraft"] button[class*="_playPauseBtn_"] {
 
 html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"]:hover:not(:disabled),
 html[data-theme-preset="minecraft"] button[class*="_primaryButton_"]:hover:not(:disabled),
+html[data-theme-preset="minecraft"] button[class*="_comboButton_"]:hover:not(:disabled),
 html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"]:hover:not(:disabled),
 html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"]:hover:not(:disabled),
 html[data-theme-preset="minecraft"] button[class*="_joinBtn_"]:hover:not(:disabled),
@@ -268,6 +272,7 @@ html[data-theme-preset="minecraft"] button[class*="_playPauseBtn_"]:hover:not(:d
 /* Efeito físico de "afundar" ao clicar */
 html[data-theme-preset="minecraft"] button[class*="_primaryBtn_"]:not(:disabled):active,
 html[data-theme-preset="minecraft"] button[class*="_primaryButton_"]:not(:disabled):active,
+html[data-theme-preset="minecraft"] button[class*="_comboButton_"]:not(:disabled):active,
 html[data-theme-preset="minecraft"] button[class*="_confirmBtn_"]:not(:disabled):active,
 html[data-theme-preset="minecraft"] button[class*="_quickConnectBtn_"]:not(:disabled):active,
 html[data-theme-preset="minecraft"] button[class*="_joinBtn_"]:not(:disabled):active,

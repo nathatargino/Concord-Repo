@@ -7,6 +7,7 @@ import valorantNeonTheme from './shopAssets/valorant-neon.json';
 import viperValorantTheme from './shopAssets/viper-valorant.json';
 import panteraNegraNeonTheme from './shopAssets/pantera-negra-neon.json';
 import minecraftTheme from './shopAssets/minecraft.json';
+import gtaTheme from './shopAssets/gta.json';
 
 export type ShopProduct = {
   id: string;
@@ -34,6 +35,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
   { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 58%,#7347a8)', wallpaper: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1920&q=85', colors: { background: '#f2eafb', surface: 'rgba(249, 244, 255, .52)', elevated: 'rgba(255, 251, 255, .8)', accent: '#8355c7', accentAlt: '#bd6ca9', highlight: '#417eaa', text: '#2d1c3b', muted: '#695876' } },
   { id: cosmosTheme.id, name: cosmosTheme.name, description: cosmosTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', wallpaper: cosmosTheme.backgroundImage, colors: { ...cosmosTheme.preview.dark }, preset: cosmosTheme as ThemePreset },
   { id: oceanoTheme.id, name: oceanoTheme.name, description: oceanoTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', wallpaper: oceanoTheme.backgroundImage, colors: { ...oceanoTheme.preview.dark }, preset: oceanoTheme as ThemePreset },
+  { id: gtaTheme.id, name: gtaTheme.name, description: gtaTheme.description, price: 0, free: true, preview: 'linear-gradient(135deg,#180e28,#ec4899 52%,#f59e0b)', wallpaper: gtaTheme.backgroundImage, colors: { ...gtaTheme.preview.dark, elevated: 'rgba(30, 19, 46, .88)' }, preset: gtaTheme as ThemePreset },
   { id: nekoSakuraTheme.id, name: nekoSakuraTheme.name, description: nekoSakuraTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#1c1226,#9c3471 58%,#ff6bb5)', wallpaper: nekoSakuraTheme.backgroundImage, colors: { ...nekoSakuraTheme.preview.dark, elevated: 'rgba(46, 28, 64, .84)' }, preset: nekoSakuraTheme as ThemePreset },
   { id: winxTheme.id, name: winxTheme.name, description: winxTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#12102a,#6d28d9 58%,#ff5cc8)', wallpaper: winxTheme.backgroundImage, colors: { ...winxTheme.preview.dark, elevated: 'rgba(34, 24, 72, .84)' }, preset: winxTheme as ThemePreset },
   { id: valorantNeonTheme.id, name: valorantNeonTheme.name, description: valorantNeonTheme.description, price: 20, free: false, preview: 'linear-gradient(135deg,#120e24,#7c3aed 58%,#ff2e93)', wallpaper: valorantNeonTheme.backgroundImage, colors: { ...valorantNeonTheme.preview.dark, elevated: 'rgba(28, 18, 52, .84)' }, preset: valorantNeonTheme as ThemePreset },
