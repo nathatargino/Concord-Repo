@@ -30,6 +30,9 @@ const publicServerUrl = (process.env.PUBLIC_SERVER_URL || '').replace(/\/$/, '')
 const storageBucket = process.env.THEME_SHOP_STORAGE_BUCKET || 'theme-themes';
 const api = 'https://api.mercadopago.com';
 const cents = (amount: number) => Number((amount / 100).toFixed(2));
+const COMBO_DISCOUNT_PERCENT = 10;
+const applyComboDiscount = (rawCents: number) =>
+  Math.max(1, Math.round((rawCents * (100 - COMBO_DISCOUNT_PERCENT)) / 100));
 
 async function requireUser(req: Request, res: Response) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -81,24 +84,58 @@ export function registerThemeShopRoutes(app: Express) {
     const ids: string[] = Array.isArray(req.body?.productIds) ? [...new Set<string>(req.body.productIds.filter((id: unknown): id is string => typeof id === 'string'))] : [];
     const selected = ids.map((id) => products.find((product) => product.id === id));
     if (!selected.length || selected.some((product) => !product || product.free)) return res.status(400).json({ error: 'Selecione ao menos um tema pago válido.' });
-    const totalCents = selected.reduce((sum, product) => sum + (product?.price || 0), 0);
+    const validSelected = selected as ShopProduct[];
+
+    const { data: existingPurchases, error: purchasesError } = await admin
+      .from('theme_shop_purchases')
+      .select('product_id')
+      .eq('user_id', user.id);
+    if (purchasesError) return res.status(500).json({ error: 'Não foi possível verificar seus temas atuais.' });
+
+    const ownedIds = new Set((existingPurchases || []).map((row) => row.product_id));
+    const remainingPaidProducts = products.filter((product) => !product.free && !ownedIds.has(product.id));
+    const isBundleRequest = Boolean(req.body?.isBundle);
+    const billableProducts = isBundleRequest
+      ? validSelected.filter((product) => !ownedIds.has(product.id))
+      : validSelected;
+    if (!billableProducts.length) return res.status(400).json({ error: 'Você já possui todos os temas selecionados.' });
+
+    const billableIdSet = new Set(billableProducts.map((product) => product.id));
+    const coversAllRemainingPaid =
+      remainingPaidProducts.length > 0 &&
+      remainingPaidProducts.every((product) => billableIdSet.has(product.id));
+    const qualifiesForComboDiscount =
+      coversAllRemainingPaid && (isBundleRequest || billableProducts.length > 1);
+
+    const rawTotalCents = billableProducts.reduce((sum, product) => sum + product.price, 0);
+    const totalCents = qualifiesForComboDiscount ? applyComboDiscount(rawTotalCents) : rawTotalCents;
     const orderId = randomUUID();
-    const { error: insertError } = await admin.from('theme_shop_orders').insert({ id: orderId, user_id: user.id, product_ids: selected.map((product) => product!.id), amount_cents: totalCents, status: 'pending' });
+    const { error: insertError } = await admin.from('theme_shop_orders').insert({ id: orderId, user_id: user.id, product_ids: billableProducts.map((product) => product.id), amount_cents: totalCents, status: 'pending' });
     if (insertError) return res.status(500).json({ error: 'Não foi possível iniciar o pedido.' });
-    const checkoutDescription = selected.length > 1
-      ? `Combo Lojinha de Temas Concord (${selected.length} temas)`
-      : `Lojinha de Temas Concord: ${selected[0]!.name}`;
+    const checkoutDescription = qualifiesForComboDiscount
+      ? `Combo Lojinha de Temas Concord (${billableProducts.length} ${billableProducts.length === 1 ? 'tema' : 'temas'} • ${COMBO_DISCOUNT_PERCENT}% OFF)`
+      : billableProducts.length > 1
+        ? `Combo Lojinha de Temas Concord (${billableProducts.length} temas)`
+        : `Lojinha de Temas Concord: ${billableProducts[0].name}`;
     try {
       const response = await fetch(`${api}/v1/payments`, {
         method: 'POST', headers: { Authorization: `Bearer ${mpToken}`, 'Content-Type': 'application/json', 'X-Idempotency-Key': orderId },
-        body: JSON.stringify({ transaction_amount: cents(totalCents), description: checkoutDescription, payment_method_id: 'pix', payer: { email: user.email }, external_reference: orderId, notification_url: `${publicServerUrl}/api/theme-shop/webhook`, metadata: { order_id: orderId, user_id: user.id, product_ids: selected.map((product) => product!.id) } }),
+        body: JSON.stringify({ transaction_amount: cents(totalCents), description: checkoutDescription, payment_method_id: 'pix', payer: { email: user.email }, external_reference: orderId, notification_url: `${publicServerUrl}/api/theme-shop/webhook`, metadata: { order_id: orderId, user_id: user.id, product_ids: billableProducts.map((product) => product.id), combo_discount_percent: qualifiesForComboDiscount ? COMBO_DISCOUNT_PERCENT : 0 } }),
       });
       const payment = await response.json() as { id?: number; message?: string; point_of_interaction?: { transaction_data?: { qr_code?: string; qr_code_base64?: string; ticket_url?: string } } };
       if (!response.ok || !payment.id) throw new Error(payment.message || 'Mercado Pago recusou o pagamento.');
       const { error: updateError } = await admin.from('theme_shop_orders').update({ payment_id: String(payment.id) }).eq('id', orderId);
       if (updateError) throw updateError;
       const pix = payment.point_of_interaction?.transaction_data;
-      return res.status(201).json({ orderId, paymentId: String(payment.id), qrCode: pix?.qr_code, qrCodeBase64: pix?.qr_code_base64, ticketUrl: pix?.ticket_url });
+      return res.status(201).json({
+        orderId,
+        paymentId: String(payment.id),
+        amountCents: totalCents,
+        discountPercent: qualifiesForComboDiscount ? COMBO_DISCOUNT_PERCENT : 0,
+        qrCode: pix?.qr_code,
+        qrCodeBase64: pix?.qr_code_base64,
+        ticketUrl: pix?.ticket_url,
+      });
     } catch (error) {
       await admin.from('theme_shop_orders').update({ status: 'error' }).eq('id', orderId);
       return res.status(502).json({ error: error instanceof Error ? error.message : 'Falha ao gerar Pix.' });

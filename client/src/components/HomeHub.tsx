@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../stores/useAppStore';
 import { 
@@ -27,6 +27,7 @@ import styles from './HomeHub.module.css';
 import { ThemeEmblem } from '../themes/ThemeEmblem';
 import { SERVER_URL } from '../config';
 import { findLiveRoomInHub } from '../lib/roomLookup';
+import { buildMusicRoomInviteText, copyTextToClipboard } from '../utils/inviteMessage';
 import { ThemeShop } from './ThemeShop';
 
 export const HomeHub: React.FC = () => {
@@ -77,6 +78,7 @@ export const HomeHub: React.FC = () => {
   const [isMusicPromptModalOpen, setIsMusicPromptModalOpen] = useState(false);
   const [promptMusicRoomName, setPromptMusicRoomName] = useState('');
   const [isCreatingMusicRoom, setIsCreatingMusicRoom] = useState(false);
+  const overlayMouseDownRef = useRef(false);
 
   // Adicionar amigo input
   const [addFriendInput, setAddFriendInput] = useState('');
@@ -360,18 +362,15 @@ export const HomeHub: React.FC = () => {
       });
       refreshRecentRooms();
 
-      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
-      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-      const inviteUrl = `${baseUrl}/#/room/${roomId}?code=${generatedCode}&music=1`;
-      const inviteMessage = `Venha ouvir música comigo na Sala de Música ${finalRoomName} no Concord (válida por 14h)! Acesse:\n${inviteUrl}`;
+      const inviteMessage = buildMusicRoomInviteText({
+        id: roomId,
+        code: generatedCode,
+        name: finalRoomName,
+      });
 
       try {
-        if ((window as any).electron?.copyToClipboard) {
-          (window as any).electron.copyToClipboard(inviteMessage);
-        } else {
-          await navigator.clipboard.writeText(inviteMessage);
-        }
-        toast.success('Sala de Música criada e link de convite copiado!');
+        await copyTextToClipboard(inviteMessage);
+        toast.success('Sala de Música criada e convite copiado!');
       } catch {
         toast.success('Sala de Música criada com sucesso!');
       }
@@ -517,18 +516,24 @@ export const HomeHub: React.FC = () => {
   const handleCopyRoomLink = async (e: React.MouseEvent, room: { id: string; code: string; name?: string; isMusicRoom?: boolean }) => {
     e.stopPropagation();
     const isMusic = Boolean(room.isMusicRoom || room.code.toUpperCase().startsWith('MUS-'));
-    const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
-    const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-    const link = `${baseUrl}/#/room/${room.id}?code=${room.code}${isMusic ? '&music=1' : ''}`;
     try {
-      if ((window as any).electron?.copyToClipboard) {
-        (window as any).electron.copyToClipboard(link);
+      if (isMusic) {
+        const inviteMessage = buildMusicRoomInviteText({
+          id: room.id,
+          code: room.code,
+          name: room.name,
+        });
+        await copyTextToClipboard(inviteMessage);
+        toast.success('Convite da Sala de Música copiado!');
       } else {
-        await navigator.clipboard.writeText(link);
+        const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+        const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
+        const link = `${baseUrl}/#/room/${room.id}?code=${room.code}`;
+        await copyTextToClipboard(link);
+        toast.success('Link da sala copiado!');
       }
-      toast.success('Link da sala copiado!');
     } catch {
-      toast.error('Falha ao copiar link.');
+      toast.error('Falha ao copiar convite.');
     }
   };
 
@@ -1142,7 +1147,18 @@ export const HomeHub: React.FC = () => {
 
       {/* ── MODAL PROMPT: CRIAR SALA RÁPIDA (14h) ── */}
       {isPromptModalOpen && (
-        <div className={styles.modalOverlay} onClick={() => setIsPromptModalOpen(false)}>
+        <div
+          className={styles.modalOverlay}
+          onMouseDown={(e) => {
+            overlayMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (overlayMouseDownRef.current && e.target === e.currentTarget) {
+              setIsPromptModalOpen(false);
+            }
+            overlayMouseDownRef.current = false;
+          }}
+        >
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
               <div className={styles.modalIcon}>
@@ -1189,7 +1205,18 @@ export const HomeHub: React.FC = () => {
 
       {/* ── MODAL PROMPT: CRIAR SALA DE MÚSICA (14h) ── */}
       {isMusicPromptModalOpen && (
-        <div className={styles.modalOverlay} onClick={() => setIsMusicPromptModalOpen(false)}>
+        <div
+          className={styles.modalOverlay}
+          onMouseDown={(e) => {
+            overlayMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (overlayMouseDownRef.current && e.target === e.currentTarget) {
+              setIsMusicPromptModalOpen(false);
+            }
+            overlayMouseDownRef.current = false;
+          }}
+        >
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
               <div className={`${styles.modalIcon} ${styles.modalIconMusic}`}>

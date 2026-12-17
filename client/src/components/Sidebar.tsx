@@ -38,6 +38,7 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import type { ServerChannel, CustomRole } from '../types';
 import { notifyInChat } from '../utils/systemMessage';
+import { buildMusicRoomInviteText, copyTextToClipboard } from '../utils/inviteMessage';
 import { ManageRolesModal } from './ManageRolesModal';
 
 interface Props {
@@ -181,6 +182,7 @@ export const Sidebar: React.FC<Props> = ({
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
+  const modalOverlayMouseDownRef = useRef(false);
 
   const isEffectiveMusicRoom = Boolean(
     !isServer &&
@@ -997,17 +999,27 @@ export const Sidebar: React.FC<Props> = ({
                           className={styles.channelActionBtn}
                           onClick={async (e) => {
                             e.stopPropagation();
-                            const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
-                            const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-                            const link = `${baseUrl}/#/room/${r.id}?code=${r.code}${isMusic ? '&music=1' : ''}`;
-                            if ((window as any).electron?.copyToClipboard) {
-                              (window as any).electron.copyToClipboard(link);
-                            } else {
-                              await navigator.clipboard.writeText(link);
+                            try {
+                              if (isMusic) {
+                                const inviteMessage = buildMusicRoomInviteText({
+                                  id: r.id,
+                                  code: r.code,
+                                  name: r.name,
+                                });
+                                await copyTextToClipboard(inviteMessage);
+                                toast.success('Convite da Sala de Música copiado!');
+                              } else {
+                                const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
+                                const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
+                                const link = `${baseUrl}/#/room/${r.id}?code=${r.code}`;
+                                await copyTextToClipboard(link);
+                                toast.success('Link copiado!');
+                              }
+                            } catch {
+                              toast.error('Falha ao copiar convite.');
                             }
-                            toast.success('Link copiado!');
                           }}
-                          title="Copiar link"
+                          title={isMusic ? 'Copiar convite' : 'Copiar link'}
                         >
                           <i className="fa-regular fa-clone" />
                         </button>
@@ -1118,18 +1130,16 @@ export const Sidebar: React.FC<Props> = ({
                     className={styles.musicCopyBtn}
                     onClick={async () => {
                       if (!room) return;
-                      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
-                      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-                      const link = `${baseUrl}/#/room/${room.id}?code=${room.code}&music=1`;
+                      const inviteMessage = buildMusicRoomInviteText({
+                        id: room.id,
+                        code: room.code,
+                        name: room.name,
+                      });
                       try {
-                        if ((window as any).electron?.copyToClipboard) {
-                          (window as any).electron.copyToClipboard(link);
-                        } else {
-                          await navigator.clipboard.writeText(link);
-                        }
-                        toast.success('Link da Sala de Música copiado!');
+                        await copyTextToClipboard(inviteMessage);
+                        toast.success('Convite da Sala de Música copiado!');
                       } catch {
-                        toast.error('Falha ao copiar link.');
+                        toast.error('Falha ao copiar convite.');
                       }
                     }}
                   >
@@ -1718,7 +1728,18 @@ export const Sidebar: React.FC<Props> = ({
 
       {/* ── MODAL: CRIAR NOVO CANAL DE TEXTO ── */}
       {showCreateChannelModal && createPortal(
-        <div className={styles.modalOverlay} onClick={() => setShowCreateChannelModal(false)}>
+        <div
+          className={styles.modalOverlay}
+          onMouseDown={(e) => {
+            modalOverlayMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (modalOverlayMouseDownRef.current && e.target === e.currentTarget) {
+              setShowCreateChannelModal(false);
+            }
+            modalOverlayMouseDownRef.current = false;
+          }}
+        >
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.modalTitle}>Criar Canal de Texto</h3>
             <p className={styles.modalDesc}>
@@ -1761,7 +1782,18 @@ export const Sidebar: React.FC<Props> = ({
 
       {/* ── MODAL: RENOMEAR / EDITAR CANAL DE TEXTO ── */}
       {showEditChannelModal && editingChannel && createPortal(
-        <div className={styles.modalOverlay} onClick={() => setShowEditChannelModal(false)}>
+        <div
+          className={styles.modalOverlay}
+          onMouseDown={(e) => {
+            modalOverlayMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (modalOverlayMouseDownRef.current && e.target === e.currentTarget) {
+              setShowEditChannelModal(false);
+            }
+            modalOverlayMouseDownRef.current = false;
+          }}
+        >
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.modalTitle}>Renomear Canal de Texto</h3>
             <p className={styles.modalDesc}>
@@ -1804,7 +1836,18 @@ export const Sidebar: React.FC<Props> = ({
 
       {/* ── MODAL: CONFIGURAÇÕES DO SERVIDOR (LOGO E NOME) ── */}
       {showSettingsModal && createPortal(
-        <div className={styles.modalOverlay} onClick={() => setShowSettingsModal(false)}>
+        <div
+          className={styles.modalOverlay}
+          onMouseDown={(e) => {
+            modalOverlayMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (modalOverlayMouseDownRef.current && e.target === e.currentTarget) {
+              setShowSettingsModal(false);
+            }
+            modalOverlayMouseDownRef.current = false;
+          }}
+        >
           <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
             <h3 className={styles.modalTitle}>Configurações do Servidor</h3>
             <p className={styles.modalDesc}>
