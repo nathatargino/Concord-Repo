@@ -423,6 +423,45 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ---- Latest GitHub Release (Download & Versão Dinâmicos) ----
+    async function syncLatestDesktopRelease() {
+        const downloadBtn = document.getElementById('desktopDownloadBtn');
+        const versionText = document.getElementById('desktopVersionText');
+        if (!downloadBtn && !versionText) return;
+
+        const latestFallbackUrl = 'https://github.com/nathatargino/Concord-Repo/releases/latest/download/Concord-Setup.exe';
+        if (downloadBtn) {
+            downloadBtn.setAttribute('href', latestFallbackUrl);
+        }
+
+        try {
+            const response = await fetch('https://api.github.com/repos/nathatargino/Concord-Repo/releases/latest', {
+                headers: { Accept: 'application/vnd.github+json' }
+            });
+            if (!response.ok) return;
+
+            const release = await response.json();
+            if (versionText && typeof release?.tag_name === 'string' && release.tag_name.trim()) {
+                const cleanVersion = release.tag_name.trim().replace(/^v/i, '');
+                versionText.textContent = `Versão ${cleanVersion}`;
+            }
+
+            if (downloadBtn && Array.isArray(release?.assets)) {
+                const exeAsset =
+                    release.assets.find((asset) => /^Concord-Setup\.exe$/i.test(asset?.name || '')) ||
+                    release.assets.find((asset) => /\.exe$/i.test(asset?.name || ''));
+                if (exeAsset?.browser_download_url) {
+                    downloadBtn.setAttribute('href', exeAsset.browser_download_url);
+                }
+            }
+        } catch (err) {
+            // Mantém o redirecionamento permanente /releases/latest/download/Concord-Setup.exe
+            console.warn('Não foi possível consultar a última release no GitHub:', err);
+        }
+    }
+
+    syncLatestDesktopRelease();
+
     initAuth();
 
 });
