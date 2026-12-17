@@ -23,6 +23,7 @@ import { LoginModal } from './LoginModal';
 import toast from 'react-hot-toast';
 import { useThemePreferences } from '../themes';
 import { ThemeSettingsPanel } from './ThemeSettingsPanel';
+import { buildMusicRoomInviteText } from '../utils/inviteMessage';
 
 interface Props {
   onClose: () => void;
@@ -707,9 +708,12 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
   // ── AÇÕES DO SERVIDOR (PROTÓTIPO) ──
   const handleCopyInvite = () => {
     if (!room) return;
+    const isMusic = Boolean(room.isMusicRoom || room.code?.toUpperCase().startsWith('MUS-'));
     const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
     const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-    const inviteMessage = `Você foi convidado para ${(room.isServer || isServer) ? 'um servidor' : 'uma sala'} no Concord! Acesse o link abaixo para entrar:\n${baseUrl}\nCódigo de convite: ${room.code}`;
+    const inviteMessage = isMusic
+      ? buildMusicRoomInviteText({ id: room.id, code: room.code, name: room.name })
+      : `Você foi convidado para ${(room.isServer || isServer) ? 'um servidor' : 'uma sala'} no Concord! Acesse o link abaixo para entrar:\n${baseUrl}\nCódigo de convite: ${room.code}`;
 
     const triggerSuccess = () => {
       setInviteCopied(true);

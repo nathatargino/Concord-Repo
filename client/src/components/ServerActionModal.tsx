@@ -12,6 +12,7 @@ import {
   getOrCreatePersistentId 
 } from '../lib/supabase';
 import { findLiveRoomInHub } from '../lib/roomLookup';
+import { buildMusicRoomInviteText, copyTextToClipboard } from '../utils/inviteMessage';
 import toast from 'react-hot-toast';
 import styles from './ServerActionModal.module.css';
 import { SERVER_URL } from '../config';
@@ -41,6 +42,7 @@ export const ServerActionModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const overlayMouseDownRef = useRef(false);
 
   // Sync tab with store when modal opens
   React.useEffect(() => {
@@ -351,18 +353,15 @@ export const ServerActionModal: React.FC = () => {
       });
       refreshRecentRooms();
 
-      const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
-      const baseUrl = isElectron ? 'https://concord-repo.pages.dev' : window.location.origin;
-      const inviteUrl = `${baseUrl}/#/room/${roomId}?code=${generatedCode}&music=1`;
-      const inviteMessage = `Venha ouvir música comigo na Sala de Música ${targetRoomName} no Concord (válida por 14h)! Acesse:\n${inviteUrl}`;
+      const inviteMessage = buildMusicRoomInviteText({
+        id: roomId,
+        code: generatedCode,
+        name: targetRoomName,
+      });
 
       try {
-        if ((window as any).electron?.copyToClipboard) {
-          (window as any).electron.copyToClipboard(inviteMessage);
-        } else {
-          await navigator.clipboard.writeText(inviteMessage);
-        }
-        toast.success('Sala de Música criada e link copiado!');
+        await copyTextToClipboard(inviteMessage);
+        toast.success('Sala de Música criada e convite copiado!');
       } catch {
         toast.success('Sala de Música criada!');
       }
@@ -382,7 +381,18 @@ export const ServerActionModal: React.FC = () => {
   };
 
   return (
-    <div className={styles.overlay} onClick={closeActionModal}>
+    <div
+      className={styles.overlay}
+      onMouseDown={(e) => {
+        overlayMouseDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (overlayMouseDownRef.current && e.target === e.currentTarget) {
+          closeActionModal();
+        }
+        overlayMouseDownRef.current = false;
+      }}
+    >
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.header}>

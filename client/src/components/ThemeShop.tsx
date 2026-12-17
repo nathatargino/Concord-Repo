@@ -14,8 +14,8 @@ import type { ThemePreset } from '../themes/types';
 import toast from 'react-hot-toast';
 import styles from './ThemeShop.module.css';
 
-type Checkout = { orderId: string; qrCode?: string; qrCodeBase64?: string };
-type CheckoutTarget = { label: string; price: number; products: ShopProduct[]; isBundle?: boolean };
+type Checkout = { orderId: string; amountCents?: number; discountPercent?: number; qrCode?: string; qrCodeBase64?: string };
+type CheckoutTarget = { label: string; price: number; originalPrice?: number; products: ShopProduct[]; isBundle?: boolean };
 type PixModalState =
   | { stage: 'generating'; target: CheckoutTarget }
   | { stage: 'qr'; target: CheckoutTarget; checkout: Checkout; status: string }
@@ -23,6 +23,20 @@ type PixModalState =
 
 const products = SHOP_PRODUCTS;
 const themeFor = themeForShopProduct;
+const COMBO_DISCOUNT_PERCENT = 10;
+const applyComboDiscount = (rawCents: number) =>
+  rawCents > 0 ? Math.max(1, Math.round((rawCents * (100 - COMBO_DISCOUNT_PERCENT)) / 100)) : 0;
+
+let cachedPurchasesState: { userId: string; ids: string[] } | null = null;
+const readInitialPurchaseCache = (): { ids: string[]; hasCache: boolean } => {
+  try {
+    const storedUserId = typeof window !== 'undefined' ? localStorage.getItem('concord_user_id') : null;
+    if (storedUserId && cachedPurchasesState && cachedPurchasesState.userId === storedUserId) {
+      return { ids: cachedPurchasesState.ids, hasCache: true };
+    }
+  } catch { /* ignore storage access errors */ }
+  return { ids: [], hasCache: false };
+};
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100);
 
@@ -77,22 +91,35 @@ if (typeof window !== 'undefined') {
 }
 
 export const ThemeShop: React.FC = () => {
+  const initialPurchaseCache = useMemo(() => readInitialPurchaseCache(), []);
   const [filter, setFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [pixModal, setPixModal] = useState<PixModalState | null>(null);
-  const [purchased, setPurchased] = useState<string[]>([]);
+  const [purchased, setPurchased] = useState<string[]>(initialPurchaseCache.ids);
+  const [isLoadingPurchases, setIsLoadingPurchases] = useState<boolean>(!initialPurchaseCache.hasCache);
   const [libraryIds, setLibraryIds] = useState<string[]>(() => getCustomThemeIds());
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutAbortRef = useRef<AbortController | null>(null);
-  const loadPurchases = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
+  const loadPurchases = useCallback(async () => {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        cachedPurchasesState = null;
+        setPurchased([]);
+        return;
+      }
       const response = await fetch(`${SERVER_URL}/api/theme-shop/purchases`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-      if (response.ok) setPurchased((await response.json() as Array<{ product_id: string }>).map((item) => item.product_id));
+      if (response.ok) {
+        const ids = (await response.json() as Array<{ product_id: string }>).map((item) => item.product_id);
+        cachedPurchasesState = { userId: session.user.id, ids };
+        setPurchased(ids);
+      }
     } catch { /* Loja continua visível sem backend; compras aparecem ao reconectar. */ }
-  };
+    finally {
+      setIsLoadingPurchases(false);
+    }
+  }, []);
 
   const clearPreview = useCallback(() => stopThemePreview(), []);
   useEffect(() => {
@@ -131,13 +158,13 @@ export const ThemeShop: React.FC = () => {
     void poll();
     const interval = setInterval(poll, 5000);
     return () => { alive = false; clearInterval(interval); };
-  }, [activeOrderId]);
+  }, [activeOrderId, loadPurchases]);
 
   useEffect(() => () => {
     checkoutAbortRef.current?.abort();
   }, []);
 
-  useEffect(() => { void loadPurchases(); }, []);
+  useEffect(() => { void loadPurchases(); }, [loadPurchases]);
   useEffect(() => {
     const syncLibrary = () => setLibraryIds(getCustomThemeIds());
     syncLibrary();
@@ -157,6 +184,10 @@ export const ThemeShop: React.FC = () => {
   const remainingComboPrice = useMemo(
     () => remainingPaidProducts.reduce((sum, product) => sum + product.price, 0),
     [remainingPaidProducts]
+  );
+  const discountedComboPrice = useMemo(
+    () => applyComboDiscount(remainingComboPrice),
+    [remainingComboPrice]
   );
   const ownedPaidCount = paidProducts.length - remainingPaidProducts.length;
   const missingOwnedInLibrary = useMemo(
@@ -273,13 +304,20 @@ export const ThemeShop: React.FC = () => {
       const response = await fetch(`${SERVER_URL}/api/theme-shop/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ productIds: target.products.map((item) => item.id) }),
+        body: JSON.stringify({
+          productIds: target.products.map((item) => item.id),
+          isBundle: Boolean(target.isBundle),
+        }),
         signal: controller.signal,
       });
       const payload = await response.json() as Checkout & { error?: string };
       if (controller.signal.aborted) return;
       if (!response.ok) throw new Error(payload.error || 'Não foi possível iniciar o Pix.');
-      setPixModal({ stage: 'qr', target, checkout: payload, status: 'Aguardando confirmação do Pix…' });
+      const confirmedTarget =
+        typeof payload.amountCents === 'number'
+          ? { ...target, price: payload.amountCents }
+          : target;
+      setPixModal({ stage: 'qr', target: confirmedTarget, checkout: payload, status: 'Aguardando confirmação do Pix…' });
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
       setPixModal(null);
@@ -296,13 +334,19 @@ export const ThemeShop: React.FC = () => {
     startCheckout({ label: product.name, price: product.price, products: [product] }, product.id);
 
   const buyCombo = () => {
-    if (!remainingPaidProducts.length) return;
+    if (isLoadingPurchases || !remainingPaidProducts.length) return;
     const isFullCombo = remainingPaidProducts.length === paidProducts.length;
     const label = isFullCombo
-      ? `Combo Todos os Temas (${remainingPaidProducts.length} temas)`
-      : `Completar Coleção (${remainingPaidProducts.length} tema${remainingPaidProducts.length === 1 ? '' : 's'})`;
+      ? `Combo Todos os Temas (${remainingPaidProducts.length} temas • ${COMBO_DISCOUNT_PERCENT}% OFF)`
+      : `Completar Coleção (${remainingPaidProducts.length} tema${remainingPaidProducts.length === 1 ? '' : 's'} • ${COMBO_DISCOUNT_PERCENT}% OFF)`;
     void startCheckout(
-      { label, price: remainingComboPrice, products: remainingPaidProducts, isBundle: true },
+      {
+        label,
+        price: discountedComboPrice,
+        originalPrice: remainingComboPrice,
+        products: remainingPaidProducts,
+        isBundle: true,
+      },
       'combo-all'
     );
   };
@@ -319,21 +363,38 @@ export const ThemeShop: React.FC = () => {
       {previewing && <div className={styles.previewClock}><span>Testando {products.find((p) => p.id === previewing)?.name}</span><strong>{String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:{String(secondsLeft % 60).padStart(2, '0')}</strong><button onClick={clearPreview}>Encerrar teste</button></div>}
     </header>
     {paidProducts.length > 0 && (
-      <section className={styles.comboBanner} aria-label="Combo de todos os temas">
+      <section className={styles.comboBanner} aria-label="Combo de todos os temas" aria-busy={isLoadingPurchases}>
         <div className={styles.comboContent}>
-          <span className={styles.comboEyebrow}>
-            <i className="fa-solid fa-crown" />
-            <span>COMBO COMPLETO • {paidProducts.length} PAGOS + {freeProducts.length} GRÁTIS</span>
-          </span>
-          {remainingPaidProducts.length > 0 ? (
+          <div className={styles.comboEyebrowRow}>
+            <span className={styles.comboEyebrow}>
+              <i className="fa-solid fa-crown" />
+              <span>COMBO COMPLETO • {paidProducts.length} PAGOS + {freeProducts.length} GRÁTIS</span>
+            </span>
+            <span className={styles.comboDiscountPill}>
+              <i className="fa-solid fa-tag" />
+              <span>{COMBO_DISCOUNT_PERCENT}% OFF</span>
+            </span>
+          </div>
+          {isLoadingPurchases ? (
             <>
               <h2 className={styles.comboTitle}>
-                Tenha acesso a todos temas, por apenas {money(remainingComboPrice)}
+                Tenha acesso a todos temas, por apenas{' '}
+                <span className={styles.comboPriceInlineSkeleton} aria-label="Calculando preço" />
+              </h2>
+              <p className={styles.comboDesc}>
+                Verificando os temas da sua conta para calcular seu valor personalizado com {COMBO_DISCOUNT_PERCENT}% de desconto…
+              </p>
+            </>
+          ) : remainingPaidProducts.length > 0 ? (
+            <>
+              <h2 className={styles.comboTitle}>
+                Tenha acesso a todos temas, por apenas{' '}
+                <span className={styles.comboPriceReveal}>{money(discountedComboPrice)}</span>
               </h2>
               <p className={styles.comboDesc}>
                 {ownedPaidCount > 0
-                  ? `Você já possui ${ownedPaidCount} de ${paidProducts.length} temas pagos — pague apenas pelos ${remainingPaidProducts.length} restantes (valor total dos temas: ${money(totalComboPrice)}).`
-                  : `Desbloqueie todos os ${paidProducts.length} temas pagos de uma só vez em um único Pix, além de todos os temas gratuitos da lojinha.`}
+                  ? `Você já possui ${ownedPaidCount} de ${paidProducts.length} temas pagos — pague apenas pelos ${remainingPaidProducts.length} restantes com ${COMBO_DISCOUNT_PERCENT}% de desconto (de ${money(remainingComboPrice)} por ${money(discountedComboPrice)}).`
+                  : `Desbloqueie todos os ${paidProducts.length} temas pagos de uma só vez em um único Pix com ${COMBO_DISCOUNT_PERCENT}% de desconto (de ${money(totalComboPrice)} por ${money(discountedComboPrice)}), além de todos os temas gratuitos da lojinha.`}
               </p>
             </>
           ) : (
@@ -346,7 +407,7 @@ export const ThemeShop: React.FC = () => {
           )}
           <div className={styles.comboChips}>
             {paidProducts.map((item) => {
-              const isOwned = owned.has(item.id);
+              const isOwned = !isLoadingPurchases && owned.has(item.id);
               return (
                 <span key={item.id} className={`${styles.comboChip} ${isOwned ? styles.comboChipOwned : ''}`}>
                   <i className={styles.comboChipDot} style={{ background: item.colors.accent }} />
@@ -358,13 +419,41 @@ export const ThemeShop: React.FC = () => {
           </div>
         </div>
         <div className={styles.comboAction}>
-          {remainingPaidProducts.length > 0 ? (
+          {isLoadingPurchases ? (
+            <>
+              <div className={styles.comboPriceBox} role="status" aria-live="polite">
+                <span className={styles.comboPriceLabel}>
+                  Calculando seu preço
+                  <span className={styles.pixDots} aria-hidden="true"><i /><i /><i /></span>
+                </span>
+                <div className={styles.comboPriceSkeletonStack} aria-hidden="true">
+                  <span className={styles.comboOriginalSkeleton} />
+                  <span className={styles.comboPriceSkeleton} />
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.comboButton}
+                disabled
+                aria-busy="true"
+              >
+                <i className="fa-solid fa-spinner fa-spin" />
+                <span>Calculando preço…</span>
+              </button>
+            </>
+          ) : remainingPaidProducts.length > 0 ? (
             <>
               <div className={styles.comboPriceBox}>
                 <span className={styles.comboPriceLabel}>
-                  Soma de {remainingPaidProducts.length} {remainingPaidProducts.length === 1 ? 'tema pago' : 'temas pagos'}
+                  Combo de {remainingPaidProducts.length} {remainingPaidProducts.length === 1 ? 'tema pago' : 'temas pagos'}
                 </span>
-                <strong className={styles.comboPriceValue}>{money(remainingComboPrice)}</strong>
+                <div className={styles.comboPriceCompare}>
+                  <span className={styles.comboOriginalPrice}>{money(remainingComboPrice)}</span>
+                  <span className={styles.comboDiscountTag}>-{COMBO_DISCOUNT_PERCENT}%</span>
+                </div>
+                <strong className={`${styles.comboPriceValue} ${styles.comboPriceReveal}`}>
+                  {money(discountedComboPrice)}
+                </strong>
               </div>
               <button
                 type="button"
@@ -446,7 +535,7 @@ export const ThemeShop: React.FC = () => {
         </div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
           <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
-          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
+          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : isLoadingPurchases ? <button className={styles.primaryButton} disabled aria-busy="true"><i className="fa-solid fa-spinner fa-spin" /> Verificando…</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
         </div></div>
       </article>;
     })}</div>
@@ -488,6 +577,13 @@ export const ThemeShop: React.FC = () => {
             <div key="qr" className={styles.pixStage}>
               <span className={styles.eyebrow}>PAGAMENTO SEGURO</span>
               <h2 id="pix-title">Pague com Pix</h2>
+              <p className={styles.pixMeta}>
+                <strong>{pixModal.target.label}</strong> •{' '}
+                {pixModal.target.originalPrice && pixModal.target.originalPrice > pixModal.target.price && (
+                  <><span className={styles.comboOriginalPrice}>{money(pixModal.target.originalPrice)}</span>{' '}</>
+                )}
+                <strong>{money(pixModal.target.price)}</strong>
+              </p>
               {pixModal.checkout.qrCodeBase64 && (
                 <img className={styles.qr} src={`data:image/png;base64,${pixModal.checkout.qrCodeBase64}`} alt="QR Code Pix" />
               )}
