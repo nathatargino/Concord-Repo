@@ -1,7 +1,7 @@
 /// <reference types="youtube" />
 import { useCallback, useRef, useMemo, useEffect } from 'react';
 import { notifyInChat } from '../utils/systemMessage';
-import { useAppStore, canListenYouTube, isActiveMusicRoomState } from '../stores/useAppStore';
+import { useAppStore, canListenYouTube, isListeningMusicRoom } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 
 declare global {
@@ -539,7 +539,7 @@ export function useYouTube(
 
              const { ytVol, callMuted } = useAudioStore.getState();
              const appSt = useAppStore.getState();
-             const isMusicOnly = isActiveMusicRoomState(appSt);
+             const isMusicOnly = isListeningMusicRoom(appSt);
              const targetVol = (!isMusicOnly && callMuted) ? 0 : ytVol;
              // Force-unmute at the Electron audio pipeline level immediately on ready
              if (typeof (window as any).electron?.forceUnmute === 'function') {
@@ -769,7 +769,7 @@ export function useYouTube(
                 
                 const { ytVol, callMuted } = useAudioStore.getState();
                 const st = useAppStore.getState();
-                const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+                const effectiveMuted = !isListeningMusicRoom(st) && callMuted;
                 const targetVol = (effectiveMuted || st.isPiPActive || !canListenYouTube(st)) ? 0 : ytVol;
                 if (targetVol > 0) {
                   playerRef.current?.unMute();
@@ -866,7 +866,7 @@ export function useYouTube(
                       }
                       playerRef.current?.playVideo?.();
                       const { ytVol, callMuted } = useAudioStore.getState();
-                      const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+                      const effectiveMuted = !isListeningMusicRoom(st) && callMuted;
                       const targetVol = effectiveMuted ? 0 : ytVol;
                       if (targetVol > 0) {
                         playerRef.current?.unMute?.();
@@ -999,7 +999,7 @@ export function useYouTube(
 
       const { ytVol, callMuted } = useAudioStore.getState();
       const curState = useAppStore.getState();
-      const effectiveMuted = !isActiveMusicRoomState(curState) && callMuted;
+      const effectiveMuted = !isListeningMusicRoom(curState) && callMuted;
       const targetVol = (effectiveMuted || curState.isPiPActive || !canListenYouTube(curState)) ? 0 : ytVol;
       try {
         player.setVolume(targetVol);
@@ -1189,7 +1189,7 @@ export function useYouTube(
     if (!playerRef.current) return;
     const { ytVol, callMuted } = useAudioStore.getState();
     const st = useAppStore.getState();
-    const effectiveMuted = !isActiveMusicRoomState(st) && callMuted;
+    const effectiveMuted = !isListeningMusicRoom(st) && callMuted;
     const targetVol = (effectiveMuted || st.isPiPActive || !canListenYouTube(st)) ? 0 : ytVol;
     playerRef.current.setVolume(targetVol);
     

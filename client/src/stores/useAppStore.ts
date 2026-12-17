@@ -181,6 +181,12 @@ interface AppState {
     isServer: boolean;
   } | null;
   setActiveCallInfo: (info: { roomId: string; roomName: string; code: string; isServer: boolean; } | null) => void;
+  activeMusicRoomInfo: {
+    roomId: string;
+    roomName: string;
+    code: string;
+  } | null;
+  setActiveMusicRoomInfo: (info: { roomId: string; roomName: string; code: string } | null) => void;
 
   // Music
   musicQueue: MusicItem[];
@@ -576,6 +582,8 @@ export const useAppStore = create<AppState>((set) => ({
   setInVoice: (inVoice) => set({ inVoice }),
   activeCallInfo: null,
   setActiveCallInfo: (activeCallInfo) => set({ activeCallInfo }),
+  activeMusicRoomInfo: null,
+  setActiveMusicRoomInfo: (activeMusicRoomInfo) => set({ activeMusicRoomInfo }),
 
   // Music
   musicQueue: [],
@@ -678,6 +686,8 @@ export const useAppStore = create<AppState>((set) => ({
       users: [],
       messages: [],
       inVoice: false,
+      activeCallInfo: null,
+      activeMusicRoomInfo: null,
       musicQueue: [],
       currentVideoId: null,
       currentTrackTitle: null,
@@ -712,11 +722,21 @@ export function isActiveMusicRoomState(state: {
   );
 }
 
+export function isListeningMusicRoom(state: {
+  isMusicRoom: boolean;
+  room: RoomInfo | null;
+  activeRailContext: string;
+  activeMusicRoomInfo?: { roomId: string; roomName: string; code: string } | null;
+}): boolean {
+  return isActiveMusicRoomState(state) || Boolean(state.activeMusicRoomInfo);
+}
+
 export function canListenYouTube(state: {
   inVoice: boolean;
   isMusicRoom: boolean;
   room: RoomInfo | null;
   activeRailContext: string;
+  activeMusicRoomInfo?: { roomId: string; roomName: string; code: string } | null;
 }): boolean {
-  return state.inVoice || isActiveMusicRoomState(state);
+  return state.inVoice || isListeningMusicRoom(state);
 }

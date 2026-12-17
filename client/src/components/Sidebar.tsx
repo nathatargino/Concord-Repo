@@ -45,6 +45,7 @@ interface Props {
   onScreenShareClick: (userId: string) => void;
   onJoinVoice: () => void;
   onLeaveVoice: () => void;
+  onLeaveMusicRoom?: () => void;
   onStartScreenShare: () => void;
   onStopScreenShare: () => void;
   onAdminAction: (action: 'mute' | 'unmute' | 'kick_voice' | 'kick_room' | 'give_admin' | 'local_mute', targetId: string) => void;
@@ -61,6 +62,7 @@ export const Sidebar: React.FC<Props> = ({
   onScreenShareClick,
   onJoinVoice,
   onLeaveVoice,
+  onLeaveMusicRoom,
   onStartScreenShare,
   onStopScreenShare,
   onAdminAction,
@@ -1150,11 +1152,16 @@ export const Sidebar: React.FC<Props> = ({
                     type="button"
                     className={styles.musicLeaveBtn}
                     onClick={() => {
-                      setActiveRailContext('home');
-                      setHomeTab('hub');
-                      setActiveDmChat(null);
-                      useAppStore.getState().setRoom(null);
-                      navigate('/');
+                      if (onLeaveMusicRoom) {
+                        onLeaveMusicRoom();
+                      } else {
+                        setActiveRailContext('home');
+                        setHomeTab('hub');
+                        setActiveDmChat(null);
+                        useAppStore.getState().setActiveMusicRoomInfo(null);
+                        useAppStore.getState().setRoom(null);
+                        navigate('/');
+                      }
                     }}
                     title="Sair da Sala de Música"
                   >

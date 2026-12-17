@@ -151,3 +151,42 @@
 .disconnectBtn:hover {
   background: var(--danger-hover);
 }
+
+.musicBar {
+  border-color: var(--accent-border, var(--border-default));
+}
+
+.musicIconBadge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.musicIconPlaying {
+  animation: musicPulse 1.8s ease-in-out infinite;
+}
+
+.musicStatusLabel {
+  color: var(--accent-bright);
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes musicPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--accent-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}

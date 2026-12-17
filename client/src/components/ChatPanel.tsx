@@ -347,6 +347,7 @@ export function ChatPanel({
     setShowVideoPlayer,
     setIsYouTubeSearchOpen,
     inVoice,
+    activeMusicRoomInfo,
     watchSession,
     users,
     serverMembers,
@@ -3572,7 +3573,9 @@ export function ChatPanel({
                           height: '100%'
                         }}
                       >
-                        <div id="yt-host" className={styles.ytHostContainer} />
+                        {!activeMusicRoomInfo && (
+                          <div id="yt-host" className={styles.ytHostContainer} />
+                        )}
                       </div>
                       {isPiPActive && currentVideoId && (
                         <div className={styles.videoEmptyState} style={{ zIndex: 1, position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>

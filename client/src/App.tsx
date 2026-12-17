@@ -320,6 +320,11 @@ export default function App() {
       if (roomInfo.isMusicRoom) {
         store.setIsMusicRoom(true);
         store.setIsServer(false);
+        store.setActiveMusicRoomInfo({
+          roomId: roomInfo.id,
+          roomName: roomInfo.name || `Sala de Música ${roomInfo.code}`,
+          code: roomInfo.code,
+        });
         activeRoomMetaRef.current = { id: roomInfo.id, isMusicRoom: true };
       } else if (roomInfo.isServer) {
         store.setIsMusicRoom(false);
@@ -344,11 +349,31 @@ export default function App() {
     },
     onRoomError: (msg) => {
       console.warn('[Room] Error:', msg);
+      if (useAppStore.getState().activeMusicRoomInfo) {
+        yt.leaveVoiceLocally();
+        store.setActiveMusicRoomInfo(null);
+        store.setCurrentVideoId(null);
+        store.setCurrentTrackTitle(null);
+        store.setCurrentRequestedBy(null);
+        store.setIsPlaying(false);
+        store.setMusicQueue([]);
+        store.setIsMusicRoom(false);
+      }
       store.setRoom(null);
       navigate('/');
     },
     onKickedFromVoice: () => handleLeaveVoice(),
     onKickedFromRoom: () => {
+      if (useAppStore.getState().activeMusicRoomInfo) {
+        yt.leaveVoiceLocally();
+        store.setActiveMusicRoomInfo(null);
+        store.setCurrentVideoId(null);
+        store.setCurrentTrackTitle(null);
+        store.setCurrentRequestedBy(null);
+        store.setIsPlaying(false);
+        store.setMusicQueue([]);
+        store.setIsMusicRoom(false);
+      }
       store.setRoom(null);
       navigate('/');
     }
@@ -466,35 +491,10 @@ export default function App() {
   // ─── JOIN ROOM on mount ───────────────────────────────────────────
   useEffect(() => {
     if (!roomId) {
-      if (activeRoomMetaRef.current?.isMusicRoom) {
-        socket.emit('leave_room');
-        yt.leaveVoiceLocally();
-        store.setCurrentVideoId(null);
-        store.setCurrentTrackTitle(null);
-        store.setCurrentRequestedBy(null);
-        store.setIsPlaying(false);
-        store.setMusicQueue([]);
-        store.setIsMusicRoom(false);
-      }
-      activeRoomMetaRef.current = null;
+      // Navegar para Home / Amigos / DMs / Loja mantém tanto a call de voz quanto a Sala de Música tocando em segundo plano
       store.setActiveRailContext('home');
       return;
     }
-
-    // Se estava em uma Sala de Música diferente, encerra o player local antes de trocar de sala
-    if (activeRoomMetaRef.current?.isMusicRoom && activeRoomMetaRef.current.id !== roomId) {
-      yt.leaveVoiceLocally();
-      store.setCurrentVideoId(null);
-      store.setCurrentTrackTitle(null);
-      store.setCurrentRequestedBy(null);
-      store.setIsPlaying(false);
-      store.setMusicQueue([]);
-    }
-
-    store.setActiveRailContext(roomId);
-    store.clearMessages();
-    store.setUsers([]);
-    store.setServerMembers([]);
 
     const persistentId = getOrCreatePersistentId();
     const searchParams = new URLSearchParams(window.location.search);
@@ -526,6 +526,31 @@ export default function App() {
     const initialIconUrl = cachedServer?.icon_url || null;
     const initialIsOwner = cachedServer?.role === 'owner';
 
+    // Se estava em uma Sala de Música diferente e navegou para outra sala/servidor, encerra o player anterior antes de trocar
+    const existingMusicInfo = useAppStore.getState().activeMusicRoomInfo;
+    const isSameActiveMusicRoom = Boolean(
+      initialIsMusicRoom &&
+      existingMusicInfo &&
+      (existingMusicInfo.roomId === initialRoomId ||
+        existingMusicInfo.roomId === roomId ||
+        (existingMusicInfo.code && initialCode && existingMusicInfo.code.toUpperCase() === initialCode.toUpperCase()))
+    );
+    if (existingMusicInfo && !isSameActiveMusicRoom) {
+      socket.emit('leave_room');
+      yt.leaveVoiceLocally();
+      store.setActiveMusicRoomInfo(null);
+      store.setCurrentVideoId(null);
+      store.setCurrentTrackTitle(null);
+      store.setCurrentRequestedBy(null);
+      store.setIsPlaying(false);
+      store.setMusicQueue([]);
+    }
+
+    store.setActiveRailContext(roomId);
+    store.clearMessages();
+    store.setUsers([]);
+    store.setServerMembers([]);
+
     // Se o usuário estava em call em outra sala/servidor diferente (ou entrando em Sala de Música, que não possui call), desconectar da call anterior
     if (store.inVoice && (initialIsMusicRoom || (store.activeCallInfo && store.activeCallInfo.roomId !== initialRoomId && store.activeCallInfo.roomId !== roomId))) {
       handleLeaveVoice();
@@ -544,6 +569,11 @@ export default function App() {
       store.setActiveMediaTab('youtube');
       store.setActiveStreaming(null);
       store.setShowVideoPlayer(false);
+      store.setActiveMusicRoomInfo({
+        roomId: initialRoomId,
+        roomName: initialName,
+        code: initialCode,
+      });
     }
 
     if (initialIsServer) {
@@ -635,6 +665,13 @@ export default function App() {
             channels: isServer ? [{ id: 'ch-geral', name: 'geral' }] : undefined,
           });
           activeRoomMetaRef.current = { id: targetRoomId, isMusicRoom };
+          if (isMusicRoom) {
+            store.setActiveMusicRoomInfo({
+              roomId: targetRoomId,
+              roomName: targetName,
+              code: targetCode,
+            });
+          }
         }
 
         if (isServer || (!isMusicRoom && (targetCode.toUpperCase().startsWith('SRV-') || targetRoomId.toLowerCase().startsWith('srv-') || dbRoom?.is_server))) {
@@ -927,10 +964,41 @@ export default function App() {
     }
   };
 
+  const handleLeaveMusicRoom = (options?: { skipNavigate?: boolean }) => {
+    const wasViewingMusicRoom = !isHome && isActiveMusicRoomState(useAppStore.getState());
+    socket.emit('leave_room');
+    yt.leaveVoiceLocally();
+    store.setActiveMusicRoomInfo(null);
+    store.setCurrentVideoId(null);
+    store.setCurrentTrackTitle(null);
+    store.setCurrentRequestedBy(null);
+    store.setIsPlaying(false);
+    store.setMusicQueue([]);
+    store.setIsMusicRoom(false);
+    activeRoomMetaRef.current = null;
+    if (!options?.skipNavigate && wasViewingMusicRoom) {
+      store.setActiveRailContext('home');
+      store.setHomeTab('hub');
+      store.setActiveDmChat(null);
+      store.setRoom(null);
+      navigate('/');
+    }
+  };
 
   const isPipRoute = window.location.hash.startsWith('#/pip');
   const isHome = !roomId || store.activeRailContext === 'home';
   const isActiveMusicRoom = !isHome && isActiveMusicRoomState(store);
+  const hasPersistentMusicRoom = Boolean(store.activeMusicRoomInfo);
+  const mountMusicRoom = isActiveMusicRoom || hasPersistentMusicRoom;
+  const isAwayFromVoiceCall =
+    store.inVoice &&
+    (isHome ||
+      store.activeRailContext === 'home' ||
+      (store.activeCallInfo &&
+        store.activeCallInfo.roomId !== roomId &&
+        store.activeCallInfo.roomId !== store.room?.id &&
+        (!store.room?.code || store.activeCallInfo.code?.toUpperCase() !== store.room.code.toUpperCase())));
+  const isAwayFromMusicRoom = hasPersistentMusicRoom && !isActiveMusicRoom;
 
   if (isPipRoute) {
     return <PiPPlayer />;
@@ -965,6 +1033,7 @@ export default function App() {
           }}
           onJoinVoice={handleJoinVoice}
           onLeaveVoice={handleLeaveVoice}
+          onLeaveMusicRoom={() => handleLeaveMusicRoom()}
           onStartScreenShare={screenShare.startScreenShare}
           onStopScreenShare={screenShare.stopScreenShare}
           onCreateChannel={(name) => socket.emit('create_channel', name)}
@@ -998,8 +1067,15 @@ export default function App() {
           <HomeHub />
         </div>
 
-        {isActiveMusicRoom ? (
-          <div className={styles.chatSection} style={{ display: 'flex' }}>
+        {mountMusicRoom && (
+          <div
+            className={styles.chatSection}
+            style={
+              isActiveMusicRoom
+                ? { display: 'flex' }
+                : { position: 'absolute', top: '-9999px', left: '-9999px', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none', overflow: 'hidden' }
+            }
+          >
             <MusicRoomView
               onRequestMusic={(url, title, playNow, requesterName) => {
                 const reqName = requesterName || store.myName || undefined;
@@ -1026,7 +1102,9 @@ export default function App() {
               onUnlockAudio={yt.unlock}
             />
           </div>
-        ) : (
+        )}
+
+        {!isActiveMusicRoom && (
           <>
             <div
               className={styles.chatSection}
@@ -1133,10 +1211,12 @@ export default function App() {
       <ConfirmModal />
       {store.isApplyingUpdate && <ModernUpdateOverlay />}
 
-      {/* ── 3. FLOATING CALL OVERLAY BAR (PERSISTENTE NA NAVEGAÇÃO FORA DA SALA DA CALL) ── */}
-      {store.inVoice && (isHome || store.activeRailContext === 'home' || (store.activeCallInfo && store.activeCallInfo.roomId !== roomId && store.activeCallInfo.roomId !== store.room?.id && (!store.room?.code || store.activeCallInfo.code?.toUpperCase() !== store.room.code.toUpperCase()))) && (
+      {/* ── 3. FLOATING OVERLAY BAR (PERSISTENTE NA NAVEGAÇÃO FORA DA CALL OU SALA DE MÚSICA) ── */}
+      {(isAwayFromVoiceCall || isAwayFromMusicRoom) && (
         <FloatingCallBar
           onLeaveVoice={handleLeaveVoice}
+          onLeaveMusicRoom={() => handleLeaveMusicRoom()}
+          onMusicAction={(action) => socket.emit('music_action', action)}
           onToggleMic={() => {
             const next = !useAudioStore.getState().micMuted;
             useAudioStore.getState().setMicMuted(next);

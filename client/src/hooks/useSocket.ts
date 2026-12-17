@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import toast from 'react-hot-toast';
-import { useAppStore, canListenYouTube, isActiveMusicRoomState } from '../stores/useAppStore';
+import { useAppStore, canListenYouTube, isListeningMusicRoom } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import { playLeaveSound, playScreenShareStartSound, playScreenShareStopSound } from '../utils/soundEffects';
 import { showNativeChatNotification } from '../utils/nativeNotification';
@@ -269,12 +269,16 @@ export function useSocket(callbacks: SocketCallbacks) {
         socket.emit('set_username', savedName, savedAvatar || null, savedTag || undefined, persistentId, savedUserId);
       }
 
-      // If there's already a room in the store, re-join it after reconnect with full params
-      const currentRoom = useAppStore.getState().room;
+      // If there's already a room in the store (or a persistent music room), re-join it after reconnect with full params
+      const appState = useAppStore.getState();
+      const currentRoom = appState.room;
       if (currentRoom) {
-        const isMusic = Boolean(useAppStore.getState().isMusicRoom || currentRoom.isMusicRoom || currentRoom.code?.toUpperCase().startsWith('MUS-'));
-        const isServer = !isMusic && Boolean(useAppStore.getState().isServer || currentRoom.isServer);
+        const isMusic = Boolean(appState.isMusicRoom || currentRoom.isMusicRoom || currentRoom.code?.toUpperCase().startsWith('MUS-'));
+        const isServer = !isMusic && Boolean(appState.isServer || currentRoom.isServer);
         socket.emit('join_room', currentRoom.id, persistentId, currentRoom.code, isServer, currentRoom.name, savedAvatar || null, isMusic);
+      } else if (appState.activeMusicRoomInfo) {
+        const musicInfo = appState.activeMusicRoomInfo;
+        socket.emit('join_room', musicInfo.roomId, persistentId, musicInfo.code, false, musicInfo.roomName, savedAvatar || null, true);
       }
     });
 
@@ -485,7 +489,7 @@ export function useSocket(callbacks: SocketCallbacks) {
 
     socket.on('receive_message', (userName, message, timestamp, type, url, filename, channelId, avatarUrl, isHistory, sentAt, roomId, customRole) => {
       const appState = useAppStore.getState();
-      if (isActiveMusicRoomState(appState)) return;
+      if (isListeningMusicRoom(appState)) return;
       const isSystem = userName === 'Sistema' || (type as string) === 'system' || (typeof message === 'string' && message.startsWith('O usuário ') && message.includes(' executou o comando /'));
       const targetRoomId = roomId || appState.room?.id || appState.room?.code;
 
@@ -690,7 +694,7 @@ export function useSocket(callbacks: SocketCallbacks) {
     //     (o próprio usuário escolhe entrar)
     //  4. Se o usuário NÃO está em voz → apenas atualiza o store (sem ação)
     socket.on('watch_session_sync', (session) => {
-      if (isActiveMusicRoomState(useAppStore.getState())) {
+      if (isListeningMusicRoom(useAppStore.getState())) {
         store.setWatchSession(null);
         return;
       }
@@ -868,7 +872,7 @@ export function useSocket(callbacks: SocketCallbacks) {
     });
 
     socket.on('toast_notification', (msg, type) => {
-      if (isActiveMusicRoomState(useAppStore.getState())) {
+      if (isListeningMusicRoom(useAppStore.getState())) {
         const lowerMsg = String(msg || '').toLowerCase();
         // Na Sala de Música, o feedback de adição/reprodução fica no próprio item e no contador da fila,
         // sem empilhar toasts flutuantes sobre o player central.
