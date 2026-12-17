@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { useAppStore } from '../stores/useAppStore';
+import { useAppStore, isActiveMusicRoomState } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import {
   searchYouTube,
@@ -187,6 +187,7 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   useEffect(() => {
     if (!currentVideoId) return;
     const interval = setInterval(() => {
+      if (!isActiveMusicRoomState(useAppStore.getState())) return;
       if (isDraggingSeek || Date.now() < seekLockRef.current) return;
       const ytCur = getYtCurrentTime();
       const ytDur = getYtDuration();
@@ -423,6 +424,7 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   // Atalho de teclado Ctrl+K / Cmd+K para abrir e focar a busca de músicas rapidamente
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isActiveMusicRoomState(useAppStore.getState())) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setRightTab('search');
