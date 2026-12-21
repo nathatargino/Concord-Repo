@@ -1448,3 +1448,410 @@
     border-top: 1px solid var(--border-subtle);
   }
 }
+
+/* ── VOTE-SKIP INTERACTIVE CARD ── */
+.skipVoteCard {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  width: min(440px, calc(100% - 28px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(18, 20, 26, 0.92);
+  border: 1px solid var(--accent-border, rgba(88, 101, 242, 0.55));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: voteCardIn 0.22s ease-out;
+}
+
+@keyframes voteCardIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.skipVoteHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skipVoteTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skipVoteBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: var(--accent-bright, #7c8cff);
+}
+
+.skipVoteTimer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.skipVoteDesc {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e5e7eb;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.skipVoteTrack {
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+.skipVoteProgressWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skipVoteProgressBar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.skipVoteProgressFill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00d4ff, #7c5cff);
+  transition: width 0.25s ease;
+}
+
+.skipVoteMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.skipVoteActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.skipVoteBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.skipVoteBtn:active {
+  transform: scale(0.97);
+}
+
+.skipVoteYesBtn {
+  background: rgba(35, 165, 90, 0.2);
+  border-color: rgba(35, 165, 90, 0.55);
+  color: #4ade80;
+}
+
+.skipVoteYesBtn:hover {
+  background: rgba(35, 165, 90, 0.34);
+}
+
+.skipVoteNoBtn {
+  background: rgba(242, 63, 67, 0.16);
+  border-color: rgba(242, 63, 67, 0.45);
+  color: #f87171;
+}
+
+.skipVoteNoBtn:hover {
+  background: rgba(242, 63, 67, 0.3);
+}
+
+.skipVoteBtnSelected {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28) inset;
+  filter: brightness(1.15);
+}
+
+.transportBtnVoting {
+  color: #fbbf24 !important;
+  border-color: rgba(251, 191, 36, 0.5) !important;
+  background: rgba(251, 191, 36, 0.12) !important;
+}
+
+/* ── FLOATING SHORT CHAT & EMOJIS OVERLAY ── */
+.floatingMessagesLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.floatingBubble {
+  position: absolute;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: min(320px, 72%);
+  padding: 7px 13px 7px 7px;
+  border-radius: 999px;
+  background: rgba(19, 21, 27, 0.86);
+  border: 1px solid rgba(124, 92, 255, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  color: #f3f4f6;
+  will-change: transform, opacity;
+  animation: floatUpMessage 8.5s cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+}
+
+.floatingBubbleEmoji {
+  background: rgba(19, 21, 27, 0.72);
+  border-color: rgba(0, 212, 255, 0.45);
+  padding: 6px 14px 6px 7px;
+}
+
+@keyframes floatUpMessage {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.86);
+  }
+  8% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  84% {
+    opacity: 0.96;
+    transform: translateY(-225px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-280px) scale(0.95);
+  }
+}
+
+.floatingAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(0, 212, 255, 0.65);
+  background: linear-gradient(135deg, #00d4ff, #7c5cff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.floatingAvatarImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.floatingAvatarFallback {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.floatingContent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.floatingAuthor {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #93c5fd;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.floatingText {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f9fafb;
+  line-height: 1.25;
+  word-break: break-word;
+}
+
+.floatingEmojiText {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+/* ── FLOATING COMPOSER BAR ── */
+.floatingComposerBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--surface-panel, var(--bg-secondary));
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 15;
+}
+
+.quickEmojiRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.quickEmojiBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-button, var(--bg-elevated));
+  color: var(--text-primary);
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.quickEmojiBtn:hover {
+  transform: translateY(-2px) scale(1.06);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.quickEmojiBtn:active {
+  transform: scale(0.95);
+}
+
+.emojiPickerWrap {
+  position: relative;
+}
+
+.emojiPickerToggleBtn {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.emojiPickerToggleActive {
+  color: var(--accent-bright);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.floatingEmojiPopover {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  z-index: 40;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.floatingForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.floatingInput {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app, #1e1f22);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.floatingInput:focus {
+  border-color: var(--accent-primary, #5865f2);
+}
+
+.floatingInput::placeholder {
+  color: var(--text-muted);
+}
+
+.floatingSendBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent-primary, #5865f2);
+  color: #ffffff;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+}
+
+.floatingSendBtn:hover:not(:disabled) {
+  background: var(--accent-hover, #4752c4);
+  transform: scale(1.05);
+}
+
+.floatingSendBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .floatingComposerBar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

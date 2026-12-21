@@ -7,10 +7,24 @@ interface Props {
 }
 
 interface UpdateStatusInfo {
-  status: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error' | 'disabled';
+  status:
+    | 'idle'
+    | 'checking'
+    | 'available'
+    | 'downloading'
+    | 'downloaded'
+    | 'not-available'
+    | 'store-update-available'
+    | 'store-update-required'
+    | 'error'
+    | 'disabled';
   version?: string;
   percent?: number;
   message?: string;
+  updateKind?: 'ota' | 'native' | 'store';
+  mandatory?: boolean;
+  storeDeepLink?: string;
+  storeWebUrl?: string;
 }
 
 const STATUS_MESSAGES = [
@@ -98,13 +112,20 @@ export const DiscordLoadingScreen: React.FC<Props> = ({ isReady, onFinished }) =
         setUpdateSettled(false);
         if (!installTriggeredRef.current) {
           installTriggeredRef.current = true;
+          const delayMs = next.updateKind === 'ota' ? 450 : 700;
           setTimeout(() => {
             if (!disposed) {
               electron.installUpdate?.();
             }
-          }, 700);
+          }, delayMs);
         }
-      } else if (next.status === 'not-available' || next.status === 'error' || next.status === 'disabled') {
+      } else if (
+        next.status === 'not-available' ||
+        next.status === 'store-update-available' ||
+        next.status === 'store-update-required' ||
+        next.status === 'error' ||
+        next.status === 'disabled'
+      ) {
         clearCheckTimeout();
         setUpdateSettled(true);
       }
@@ -112,28 +133,18 @@ export const DiscordLoadingScreen: React.FC<Props> = ({ isReady, onFinished }) =
 
     const unsubscribe = electron.onUpdateStatus(handleStatus);
 
-    Promise.resolve(electron.isWindowsStore?.() ?? false)
-      .then((isStore: boolean) => {
-        if (disposed) return;
-        if (isStore) {
-          clearCheckTimeout();
-          setUpdateState({ status: 'disabled' });
-          setUpdateSettled(true);
-          return;
-        }
-        return electron.getUpdateStatus().then((initial: UpdateStatusInfo) => {
-          if (disposed) return;
-          if (initial?.status === 'idle') {
-            electron.checkForUpdates?.();
-          } else {
-            handleStatus(initial);
-          }
-        });
-      })
-      .catch(() => {
-        clearCheckTimeout();
-        if (!disposed) setUpdateSettled(true);
-      });
+    // Tanto GitHub quanto Microsoft Store participam do fluxo unificado de verificação OTA na abertura
+    electron.getUpdateStatus().then((initial: UpdateStatusInfo) => {
+      if (disposed) return;
+      if (initial?.status === 'idle') {
+        electron.checkForUpdates?.();
+      } else {
+        handleStatus(initial);
+      }
+    }).catch(() => {
+      clearCheckTimeout();
+      if (!disposed) setUpdateSettled(true);
+    });
 
     return () => {
       disposed = true;
@@ -173,8 +184,12 @@ export const DiscordLoadingScreen: React.FC<Props> = ({ isReady, onFinished }) =
     statusText = `Baixando atualização${versionSuffix}: ${pct}%`;
     subText = 'O Concord será atualizado e reiniciado automaticamente';
   } else if (updateState.status === 'downloaded') {
-    statusText = `Atualização${versionSuffix} pronta! Reiniciando...`;
-    subText = 'Instalando a nova versão em segundo plano';
+    statusText = updateState.updateKind === 'ota'
+      ? `Atualização${versionSuffix} pronta! Aplicando...`
+      : `Atualização${versionSuffix} pronta! Reiniciando...`;
+    subText = updateState.updateKind === 'ota'
+      ? 'Carregando a nova versão do Concord em instantes'
+      : 'Instalando a nova versão em segundo plano';
   }
 
   const showDeterminateBar =

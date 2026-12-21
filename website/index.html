@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/png" href="assets/logo-light.png?v=4">
+    <link rel="icon" type="image/png" href="assets/logo-light.png?v=5">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="auth.css">
     <script>
@@ -22,18 +22,52 @@
                 return;
             }
             if (h.indexOf('access_token=') !== -1 || s.indexOf('code=') !== -1) {
+                var authOrigin = '';
                 try {
-                    fetch('http://127.0.0.1:54321/auth/token', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ hash: h, search: s })
-                    }).catch(function() {});
-                } catch(err) {}
+                    authOrigin = sessionStorage.getItem('concord_auth_origin') || '';
+                    sessionStorage.removeItem('concord_auth_origin');
+                } catch (e) {}
 
-                var deepLink = 'concord://auth/callback' + s + h;
-                try {
-                    window.location.href = deepLink;
-                } catch(e) {}
+                // Se o login foi iniciado no próprio website (login.html / register.html),
+                // conclui o login na Web sem redirecionar para o app desktop.
+                if (authOrigin === 'website') {
+                    return;
+                }
+
+                // Se foi aberto como popup pelo Web App, devolve os tokens via postMessage e fecha
+                if (window.opener && !window.opener.closed) {
+                    try {
+                        window.opener.postMessage({ type: 'concord-oauth-callback', hash: h, search: s }, '*');
+                        setTimeout(function() { try { window.close(); } catch (e) {} }, 300);
+                        return;
+                    } catch (e) {}
+                }
+
+                // Tenta entregar ao Concord Desktop APENAS se o app desktop estiver aberto aguardando login.
+                // Caso contrário (usuário na Web sem desktop), redireciona para o Concord Web App (nunca concord://).
+                var webAppUrl = 'https://concord-repo.pages.dev/' + s + h;
+                var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, 700) : null;
+
+                fetch('http://127.0.0.1:54321/auth/token', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ hash: h, search: s }),
+                    signal: ctrl ? ctrl.signal : undefined
+                })
+                    .then(function(res) { return res.ok ? res.json() : { ok: false }; })
+                    .then(function(data) {
+                        if (timer) clearTimeout(timer);
+                        if (data && data.ok) {
+                            try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
+                            return;
+                        }
+                        window.location.replace(webAppUrl);
+                    })
+                    .catch(function() {
+                        if (timer) clearTimeout(timer);
+                        window.location.replace(webAppUrl);
+                    });
             }
         })();
     </script>

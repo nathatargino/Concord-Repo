@@ -44,6 +44,35 @@ export interface MusicItem {
   title?: string;
 }
 
+export interface MusicSkipVoteState {
+  roomId: string;
+  roomName: string;
+  token: number;
+  trackTitle: string;
+  initiatedBy: string;
+  initiatedBySocketId: string;
+  yesCount: number;
+  noCount: number;
+  totalEligible: number;
+  requiredVotes: number;
+  percent: number;
+  expiresAt: number;
+  yesVoterIds: string[];
+  noVoterIds: string[];
+  isNew?: boolean;
+}
+
+export interface MusicFloatingMessage {
+  id: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatarUrl?: string | null;
+  text: string;
+  isEmojiOnly: boolean;
+  createdAt: number;
+}
+
 export interface WatchSession {
   roomId: string;
   platform: 'netflix' | 'prime' | 'crunchyroll';

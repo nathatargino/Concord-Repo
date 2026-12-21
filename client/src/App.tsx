@@ -13,6 +13,7 @@ import { supabase, saveMyServer, saveRecentRoom, findRoomInSupabase, isUuid, syn
 import { initSocialRealtime } from './lib/socialRealtime';
 import { applyThemePreferences } from './utils/theme';
 import { CUSTOM_THEMES_KEY, ensureKnownThemePreset, isThemePresetId, mergeStoredCustomThemes } from './themes/registry';
+import { clearPurchasedThemeCache, syncPurchasedThemesToLibrary } from './themes/purchasedSync';
 import type { UserInfo } from './types';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -36,6 +37,7 @@ import { FloatingCallBar } from './components/FloatingCallBar';
 import { DiscordLoadingScreen } from './components/DiscordLoadingScreen';
 import { ConfirmModal } from './components/ConfirmModal';
 import { ModernUpdateOverlay } from './components/ModernUpdateOverlay';
+import { UpdateBanner } from './components/UpdateBanner';
 
 import styles from './App.module.css';
 
@@ -68,6 +70,25 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const rawMicStreamRef = useRef<MediaStream | null>(null);
   const activeRoomMetaRef = useRef<{ id: string; isMusicRoom: boolean } | null>(null);
+  const lastMusicVolRef = useRef<number>(Math.max(1, useAudioStore.getState().ytVol || 75));
+  const lastMusicMuteToggleAtRef = useRef<number>(0);
+
+  const toggleMusicRoomAudioMute = useCallback(() => {
+    const now = Date.now();
+    if (now - lastMusicMuteToggleAtRef.current < 220) return;
+    lastMusicMuteToggleAtRef.current = now;
+
+    const audioState = useAudioStore.getState();
+    if (audioState.ytVol > 0) {
+      lastMusicVolRef.current = audioState.ytVol;
+      audioState.setYtVol(0);
+      playMuteSound();
+    } else {
+      const restoreVol = lastMusicVolRef.current > 0 ? lastMusicVolRef.current : 75;
+      audioState.setYtVol(restoreVol);
+      playUnmuteSound();
+    }
+  }, []);
 
   // Tela de abertura: no Electron exibe sempre ao abrir (verificando atualizações); na Web, uma vez ao dia
   const [showDailyLoading, setShowDailyLoading] = useState(() => {
@@ -101,6 +122,13 @@ export default function App() {
       socket.emit('music_ended', token);
     }, [])
   );
+
+  // Confirma saúde do boot OTA para o processo principal do Electron (desarma watchdog de rollback)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (window as any).electronAPI?.notifyOtaHealthy) {
+      (window as any).electronAPI.notifyOtaHealthy();
+    }
+  }, []);
 
   // Auto-unlock audio on any user interaction anywhere on screen.
   // On the web, the browser's autoplay policy keeps freshly-created <audio>
@@ -382,6 +410,9 @@ export default function App() {
   // Sync audio volumes and screen share audio when stores change
   useEffect(() => {
     const unsubAudio = useAudioStore.subscribe((state, prevState) => {
+      if (state.ytVol > 0) {
+        lastMusicVolRef.current = state.ytVol;
+      }
       audio.applyMicSettings();
       audio.applyRemoteSettings();
       audio.applyNoiseSuppressionSettings();
@@ -418,6 +449,29 @@ export default function App() {
     };
   }, [audio, yt, rtc, socket]);
 
+  // Listener de ações de votação de música vindas diretamente da notificação nativa do Windows (Sim / Não)
+  useEffect(() => {
+    const electron = typeof window !== 'undefined' ? (window as any).electronAPI || (window as any).electron : null;
+    if (!electron?.onMusicSkipVoteAction) return;
+
+    const unsub = electron.onMusicSkipVoteAction((data: { roomId: string; token: number; vote: 'yes' | 'no' }) => {
+      if (!data || (data.vote !== 'yes' && data.vote !== 'no')) return;
+      socket.emit('music_skip_vote', {
+        vote: data.vote,
+        roomId: data.roomId || useAppStore.getState().activeMusicRoomInfo?.roomId || useAppStore.getState().room?.id,
+        token: data.token,
+      });
+      toast.success(
+        data.vote === 'yes' ? 'Voto "Sim, pular" registrado!' : 'Voto "Não pular" registrado!',
+        { id: 'music-vote-feedback' }
+      );
+    });
+
+    return () => {
+      unsub?.();
+    };
+  }, [socket]);
+
   // ─── GLOBAL SHORTCUTS (ELECTRON) ─────────────────────────────────
   useEffect(() => {
     const electron = (window as any).electron;
@@ -433,7 +487,18 @@ export default function App() {
 
     if (electron.onGlobalShortcut) {
       const unsub = electron.onGlobalShortcut((action: 'toggle-mic' | 'toggle-deafen') => {
-        if (isActiveMusicRoomState(useAppStore.getState())) return;
+        const appState = useAppStore.getState();
+        const inMusicMode =
+          isActiveMusicRoomState(appState) ||
+          (!appState.inVoice && Boolean(appState.activeMusicRoomInfo));
+
+        if (inMusicMode) {
+          if (action === 'toggle-deafen') {
+            toggleMusicRoomAudioMute();
+          }
+          return;
+        }
+
         if (action === 'toggle-mic') {
           const currentMuted = useAudioStore.getState().micMuted;
           const nextMuted = !currentMuted;
@@ -458,7 +523,28 @@ export default function App() {
       });
       return unsub;
     }
-  }, [socket]);
+  }, [socket, toggleMusicRoomAudioMute]);
+
+  // Atalho Ctrl+Shift+D na Sala de Música para mutar/desmutar o áudio da música (Web + Desktop focado)
+  useEffect(() => {
+    const handleMusicMuteShortcut = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey) return;
+      if (e.key.toLowerCase() !== 'd') return;
+
+      const appState = useAppStore.getState();
+      const inMusicMode =
+        isActiveMusicRoomState(appState) ||
+        (!appState.inVoice && Boolean(appState.activeMusicRoomInfo));
+      if (!inMusicMode) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMusicRoomAudioMute();
+    };
+
+    window.addEventListener('keydown', handleMusicMuteShortcut, true);
+    return () => window.removeEventListener('keydown', handleMusicMuteShortcut, true);
+  }, [toggleMusicRoomAudioMute]);
 
   // ─── SCREEN SHARE SYSTEM ─────────────────────────────────────────
   const screenShare = useScreenShare(
@@ -759,6 +845,7 @@ export default function App() {
           } catch {}
           const { username: finalName, avatarUrl: finalAvatar } = await syncProfileAfterAuth(user);
           await syncCloudUserData(user.id);
+          void syncPurchasedThemesToLibrary({ userId: user.id });
           await store.refreshServers();
           if (finalName && finalName.trim()) {
             store.setMyName(finalName.trim());
@@ -791,6 +878,23 @@ export default function App() {
     };
 
     syncUserProfile();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        clearPurchasedThemeCache();
+        return;
+      }
+      if (session?.access_token && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) {
+        void syncPurchasedThemesToLibrary({
+          accessToken: session.access_token,
+          userId: session.user?.id,
+        });
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -1088,6 +1192,20 @@ export default function App() {
               onMusicAction={(action) => {
                 socket.emit('music_action', action);
               }}
+              onMusicSkipVote={(vote, roomIdOverride, tokenOverride) => {
+                socket.emit('music_skip_vote', {
+                  vote,
+                  roomId: roomIdOverride || store.room?.id || store.activeMusicRoomInfo?.roomId,
+                  token: tokenOverride,
+                });
+              }}
+              onSendFloatingMessage={(text, clientId) => {
+                socket.emit('send_music_floating_message', {
+                  text,
+                  roomId: store.room?.id || store.activeMusicRoomInfo?.roomId,
+                  clientId,
+                });
+              }}
               onMusicSeek={(time) => {
                 socket.emit('music_seek', time);
                 yt.seekTo(time);
@@ -1209,6 +1327,7 @@ export default function App() {
       />
 
       <ConfirmModal />
+      <UpdateBanner isLoadingScreenVisible={showDailyLoading} />
       {store.isApplyingUpdate && <ModernUpdateOverlay />}
 
       {/* ── 3. FLOATING OVERLAY BAR (PERSISTENTE NA NAVEGAÇÃO FORA DA CALL OU SALA DE MÚSICA) ── */}
@@ -1217,6 +1336,13 @@ export default function App() {
           onLeaveVoice={handleLeaveVoice}
           onLeaveMusicRoom={() => handleLeaveMusicRoom()}
           onMusicAction={(action) => socket.emit('music_action', action)}
+          onMusicSkipVote={(vote, roomIdOverride, tokenOverride) => {
+            socket.emit('music_skip_vote', {
+              vote,
+              roomId: roomIdOverride || store.activeMusicRoomInfo?.roomId || store.room?.id,
+              token: tokenOverride,
+            });
+          }}
           onToggleMic={() => {
             const next = !useAudioStore.getState().micMuted;
             useAudioStore.getState().setMicMuted(next);

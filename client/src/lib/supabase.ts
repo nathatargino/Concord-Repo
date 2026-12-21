@@ -120,11 +120,88 @@ if (typeof window !== 'undefined') {
 
 let sessionRestorationPromise: Promise<void> | null = null;
 
+// Captura imediata do callback OAuth na Web ANTES que o HashRouter altere window.location.hash
+const initialWebOAuthCapture = (() => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    const isRecovery = hash.includes('type=recovery') || search.includes('type=recovery');
+    if (isRecovery) return null;
+
+    const hashQuery = hash.startsWith('#') ? hash.slice(1) : hash;
+    const hashParams = new URLSearchParams(hashQuery.includes('=') ? hashQuery : '');
+    const searchParams = new URLSearchParams(search);
+
+    const access_token = hashParams.get('access_token') || searchParams.get('access_token');
+    const refresh_token = hashParams.get('refresh_token') || searchParams.get('refresh_token');
+    const code = searchParams.get('code') || hashParams.get('code');
+    const error = hashParams.get('error') || searchParams.get('error');
+    const error_description = hashParams.get('error_description') || searchParams.get('error_description');
+
+    if ((access_token && refresh_token) || code || error || error_description) {
+      return { access_token, refresh_token, code, error, error_description };
+    }
+  } catch {}
+  return null;
+})();
+
+export async function consumeWebOAuthCallbackPayload(payload: { hash?: string; search?: string }): Promise<boolean> {
+  try {
+    const hash = payload.hash || '';
+    const search = payload.search || '';
+    const hashQuery = hash.startsWith('#') ? hash.slice(1) : hash;
+    const hashParams = new URLSearchParams(hashQuery.includes('=') ? hashQuery : '');
+    const searchParams = new URLSearchParams(search);
+
+    const access_token = hashParams.get('access_token') || searchParams.get('access_token');
+    const refresh_token = hashParams.get('refresh_token') || searchParams.get('refresh_token');
+    const code = searchParams.get('code') || hashParams.get('code');
+
+    if (access_token && refresh_token) {
+      const { data, error } = await supabase.auth.setSession({ access_token, refresh_token });
+      return Boolean(!error && data?.user);
+    }
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      return Boolean(!error && data?.user);
+    }
+  } catch (err) {
+    console.warn('[Supabase] Falha ao processar callback OAuth Web:', err);
+  }
+  return false;
+}
+
 export async function ensureSupabaseSessionRestored(): Promise<void> {
   if (typeof window === 'undefined') return;
   if (!sessionRestorationPromise) {
     sessionRestorationPromise = (async () => {
       try {
+        // 1. Processar callback OAuth na Web capturado antes do HashRouter sobrescrever o hash
+        if (initialWebOAuthCapture) {
+          const { access_token, refresh_token, code, error, error_description } = initialWebOAuthCapture;
+          if (!error && !error_description) {
+            if (access_token && refresh_token) {
+              await supabase.auth.setSession({ access_token, refresh_token }).catch(() => {});
+            } else if (code) {
+              await supabase.auth.exchangeCodeForSession(code).catch(() => {});
+            }
+          }
+          // Limpa tokens sensíveis da URL e restaura a rota original salva antes do redirect
+          try {
+            let returnHash = '#/';
+            try {
+              const saved = sessionStorage.getItem('concord_oauth_return_path');
+              sessionStorage.removeItem('concord_oauth_return_path');
+              if (saved && saved.startsWith('#/')) {
+                returnHash = saved;
+              }
+            } catch {}
+            window.history.replaceState(null, '', `${window.location.pathname}${returnHash}`);
+          } catch {}
+        }
+
+        // 2. Restaurar sessão segura do Electron (DPAPI safeStorage) caso necessário
         const electron = (window as any).electron;
         if (electron?.loadSecureToken) {
           const { data: { session: existingSession } } = await supabase.auth.getSession();
@@ -139,7 +216,7 @@ export async function ensureSupabaseSessionRestored(): Promise<void> {
           }
         }
       } catch (err) {
-        console.warn('[Supabase] Falha ao restaurar sessão segura do Electron:', err);
+        console.warn('[Supabase] Falha ao restaurar sessão:', err);
       }
     })();
   }
@@ -2438,6 +2515,15 @@ export async function getOrCreateDirectChatInSupabase(
   }
 }
 
+export const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas para mensagens temporárias em servidores e DMs
+
+export function isWithinMessageTtl(timestampOrIso?: number | string | null): boolean {
+  if (timestampOrIso === undefined || timestampOrIso === null) return true;
+  const ts = typeof timestampOrIso === 'number' ? timestampOrIso : new Date(timestampOrIso).getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return true;
+  return Date.now() - ts < MESSAGE_TTL_MS;
+}
+
 export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<DirectMessage[]> {
   const storeState = useAppStore.getState();
   const activeChat = storeState.activeDmChat;
@@ -2460,14 +2546,23 @@ export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<D
       const raw = localStorage.getItem(k);
       if (raw) {
         const parsed: DirectMessage[] = JSON.parse(raw);
+        const freshParsed: DirectMessage[] = [];
         let modified = false;
         for (let idx = 0; idx < parsed.length; idx++) {
           const item = parsed[idx];
-          if (!item || typeof item !== 'object') continue;
+          if (!item || typeof item !== 'object') {
+            modified = true;
+            continue;
+          }
+          if (!isWithinMessageTtl(item.createdAt)) {
+            modified = true;
+            continue;
+          }
           if (!item.id) {
             item.id = `dm-legacy-${new Date(item.createdAt || Date.now()).getTime()}-${idx}`;
             modified = true;
           }
+          freshParsed.push(item);
           const isDuplicate = localList.some(m =>
             (m.id && item.id && m.id === item.id) ||
             ((m.id?.startsWith?.('opt-') || item.id?.startsWith?.('opt-')) &&
@@ -2481,7 +2576,7 @@ export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<D
         }
         if (modified) {
           try {
-            localStorage.setItem(k, JSON.stringify(parsed));
+            localStorage.setItem(k, JSON.stringify(freshParsed));
           } catch {}
         }
       }
@@ -2495,10 +2590,12 @@ export async function fetchDirectMessagesFromSupabase(chatId: string): Promise<D
   }
 
   try {
+    const cutoffIso = new Date(Date.now() - MESSAGE_TTL_MS).toISOString();
     const { data, error } = await supabase
       .from('direct_messages')
       .select('*')
       .eq('chat_id', chatId)
+      .gte('created_at', cutoffIso)
       .order('created_at', { ascending: true })
       .limit(100);
 
@@ -3595,11 +3692,17 @@ export async function fetchChannelMessages(roomId: string, channelId?: string | 
       const rawCode = localStorage.getItem(getLocalMessageCacheKey(roomCode, channelId));
       if (rawCode) cached = JSON.parse(rawCode);
     }
+    const freshCached = cached.filter((m) => m && isWithinMessageTtl(m.created_at));
+    if (freshCached.length !== cached.length) {
+      cached = freshCached;
+      localStorage.setItem(cacheKey, JSON.stringify(freshCached));
+    }
   } catch {}
 
   if (!supabaseUrl || !supabaseAnonKey) return cached;
 
   try {
+    const cutoffIso = new Date(Date.now() - MESSAGE_TTL_MS).toISOString();
     // Resolver quarto/servidor para obter o ID canônico
     let dbRoom = await findRoomInSupabase(roomId);
     if (!dbRoom && roomCode) {
@@ -3619,7 +3722,8 @@ export async function fetchChannelMessages(roomId: string, channelId?: string | 
       let q = supabase
         .from('messages')
         .select('*')
-        .in('room_id', roomIdsToMatch);
+        .in('room_id', roomIdsToMatch)
+        .gte('created_at', cutoffIso);
       if (filterByChannel) {
         if (channelId && isUuid(channelId)) {
           q = q.eq('channel_id', channelId);
@@ -3644,12 +3748,14 @@ export async function fetchChannelMessages(roomId: string, channelId?: string | 
       return cached;
     }
 
+    const freshData = (data as DbMessage[]).filter((m) => isWithinMessageTtl(m.created_at));
+
     // Salva no cache local
-    localStorage.setItem(cacheKey, JSON.stringify(data));
+    localStorage.setItem(cacheKey, JSON.stringify(freshData));
     if (roomCode && roomCode !== roomId) {
-      localStorage.setItem(getLocalMessageCacheKey(roomCode, channelId), JSON.stringify(data));
+      localStorage.setItem(getLocalMessageCacheKey(roomCode, channelId), JSON.stringify(freshData));
     }
-    return data as DbMessage[];
+    return freshData;
   } catch (err) {
     console.warn('[Supabase] Erro ao buscar histórico de mensagens:', err);
     return cached;
@@ -3685,11 +3791,11 @@ export async function saveMessageToSupabase(
     created_at: new Date().toISOString(),
   };
 
-  // Salva no cache local imediatamente
+  // Salva no cache local imediatamente (mantendo apenas mensagens das últimas 24h)
   try {
     const cacheKey = getLocalMessageCacheKey(roomId, channelId);
     const raw = localStorage.getItem(cacheKey);
-    const list: DbMessage[] = raw ? JSON.parse(raw) : [];
+    const list: DbMessage[] = (raw ? JSON.parse(raw) : []).filter((m: DbMessage) => m && isWithinMessageTtl(m.created_at));
     list.push(newMsg);
     localStorage.setItem(cacheKey, JSON.stringify(list.slice(-300)));
   } catch {}

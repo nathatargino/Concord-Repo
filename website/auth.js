@@ -233,6 +233,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Google Sign In (tela de login)
     document.getElementById('googleSignIn')?.addEventListener('click', async () => {
         try {
+            try { sessionStorage.setItem('concord_auth_origin', 'website'); } catch (e) {}
             const { data, error } = await supabaseClient.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
@@ -241,11 +242,13 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (error) {
+                try { sessionStorage.removeItem('concord_auth_origin'); } catch (e) {}
                 const form = document.getElementById('loginForm');
                 if (form) showAuthMessage(form, 'Erro ao conectar com Google. Tente novamente.', true);
             }
             // Se der certo, o Supabase redireciona automaticamente para o Google
         } catch (err) {
+            try { sessionStorage.removeItem('concord_auth_origin'); } catch (e) {}
             const form = document.getElementById('loginForm');
             if (form) showAuthMessage(form, 'Erro de conexão. Tente novamente.', true);
         }
@@ -254,6 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Google Sign Up (tela de registro)
     document.getElementById('googleSignUp')?.addEventListener('click', async () => {
         try {
+            try { sessionStorage.setItem('concord_auth_origin', 'website'); } catch (e) {}
             const { data, error } = await supabaseClient.auth.signInWithOAuth({
                 provider: 'google',
                 options: {
@@ -262,11 +266,13 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (error) {
+                try { sessionStorage.removeItem('concord_auth_origin'); } catch (e) {}
                 const form = document.getElementById('registerForm');
                 if (form) showAuthMessage(form, 'Erro ao conectar com Google. Tente novamente.', true);
             }
             // Se der certo, o Supabase redireciona automaticamente para o Google
         } catch (err) {
+            try { sessionStorage.removeItem('concord_auth_origin'); } catch (e) {}
             const form = document.getElementById('registerForm');
             if (form) showAuthMessage(form, 'Erro de conexão. Tente novamente.', true);
         }

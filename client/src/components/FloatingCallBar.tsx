@@ -8,6 +8,7 @@ interface FloatingCallBarProps {
   onLeaveVoice: () => void;
   onLeaveMusicRoom?: () => void;
   onMusicAction?: (action: 'play' | 'pause' | 'skip') => void;
+  onMusicSkipVote?: (vote: 'yes' | 'no', roomId?: string, token?: number) => void;
   onToggleMic?: () => void;
   onToggleDeafen?: () => void;
 }
@@ -16,6 +17,7 @@ export const FloatingCallBar: React.FC<FloatingCallBarProps> = ({
   onLeaveVoice,
   onLeaveMusicRoom,
   onMusicAction,
+  onMusicSkipVote,
   onToggleMic,
   onToggleDeafen,
 }) => {
@@ -28,6 +30,7 @@ export const FloatingCallBar: React.FC<FloatingCallBarProps> = ({
     currentTrackTitle,
     trackMetaCache,
     isPlaying,
+    musicSkipVote,
     setActiveRailContext,
     setIsMusicRoom,
     setIsServer,
@@ -180,6 +183,36 @@ export const FloatingCallBar: React.FC<FloatingCallBarProps> = ({
         </div>
 
         <div className={styles.actions}>
+          {musicSkipVote && musicSkipVote.roomId === activeMusicRoomInfo.roomId && (
+            <div className={styles.voteQuickGroup} title={`Votação para pular (${musicSkipVote.yesCount}/${musicSkipVote.requiredVotes})`}>
+              <span className={styles.voteQuickLabel}>
+                Pular? {musicSkipVote.yesCount}/{musicSkipVote.requiredVotes}
+              </span>
+              <button
+                type="button"
+                className={`${styles.voteQuickBtn} ${styles.voteQuickYes}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMusicSkipVote?.('yes', musicSkipVote.roomId, musicSkipVote.token);
+                }}
+                title="Votar Sim para pular"
+              >
+                Sim
+              </button>
+              <button
+                type="button"
+                className={`${styles.voteQuickBtn} ${styles.voteQuickNo}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMusicSkipVote?.('no', musicSkipVote.roomId, musicSkipVote.token);
+                }}
+                title="Votar Não"
+              >
+                Não
+              </button>
+            </div>
+          )}
+
           {currentVideoId && (
             <>
               <button

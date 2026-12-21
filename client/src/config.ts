@@ -22,4 +22,19 @@ export const SERVER_URL: string = (() => {
 
 export const SOCKET_URL: string = SERVER_URL;
 
-console.log('[Concord Config] Active SERVER_URL:', SERVER_URL, '| PROD mode:', import.meta.env.PROD);
+declare const __APP_WEB_VERSION__: string | undefined;
+declare const __APP_PROTOCOL_VERSION__: number | undefined;
+declare const __APP_STORE_PRODUCT_ID__: string | undefined;
+
+export const APP_WEB_VERSION: string =
+  typeof __APP_WEB_VERSION__ === 'string' && __APP_WEB_VERSION__ ? __APP_WEB_VERSION__ : '1.0.0';
+export const APP_PROTOCOL_VERSION: number =
+  typeof __APP_PROTOCOL_VERSION__ === 'number' ? __APP_PROTOCOL_VERSION__ : 1;
+export const MICROSOFT_STORE_PRODUCT_ID: string =
+  typeof __APP_STORE_PRODUCT_ID__ === 'string' && __APP_STORE_PRODUCT_ID__
+    ? __APP_STORE_PRODUCT_ID__
+    : '9NKKNDB9VNJ9';
+export const MICROSOFT_STORE_DEEP_LINK = `ms-windows-store://pdp/?productid=${MICROSOFT_STORE_PRODUCT_ID}`;
+export const MICROSOFT_STORE_WEB_URL = `https://apps.microsoft.com/detail/${MICROSOFT_STORE_PRODUCT_ID}`;
+
+console.log('[Concord Config] Active SERVER_URL:', SERVER_URL, '| PROD mode:', import.meta.env.PROD, '| Web v' + APP_WEB_VERSION, '| Protocol v' + APP_PROTOCOL_VERSION);

@@ -8,7 +8,6 @@ import path from 'node:path';
 type ShopProduct = { id: string; name: string; description: string; price: number; free: boolean; preview: string; filePath: string };
 const products: ShopProduct[] = [
   { id: 'aurora-gratis', name: 'Aurora Boreal', description: 'Azuis noturnos, verde aurora e superfícies suaves.', price: 0, free: true, preview: 'linear-gradient(135deg,#10252a,#176b61 55%,#b7f7d3)', filePath: 'aurora-gratis.json' },
-  { id: 'lavanda-gratis', name: 'Lavanda', description: 'Uma paleta clara e tranquila em lilás e ameixa.', price: 0, free: true, preview: 'linear-gradient(135deg,#f7efff,#c2a9f3 55%,#7347a8)', filePath: 'lavanda-gratis.json' },
   { id: 'cosmos-premium', name: 'Cosmos', description: 'Nebulosa profunda, detalhes ciano e contraste refinado.', price: 0, free: true, preview: 'linear-gradient(135deg,#0c1029,#777bff 58%,#4de2df)', filePath: 'cosmos-premium.json' },
   { id: 'oceano-premium', name: 'Oceano', description: 'Azul profundo e turquesa para uma interface serena.', price: 0, free: true, preview: 'linear-gradient(135deg,#081d2a,#21abc3 58%,#73e4d3)', filePath: 'oceano-premium.json' },
   { id: 'gta-gratis', name: 'GTA', description: 'Pôr do sol de Vice City & Los Santos com dourado, magenta neon, verde grana e vidro fosco sobre arte exclusiva.', price: 0, free: true, preview: 'linear-gradient(135deg,#180e28,#ec4899 52%,#f59e0b)', filePath: 'tema-gta.json' },
@@ -170,7 +169,8 @@ export function registerThemeShopRoutes(app: Express) {
     if (!user || !admin) return;
     const { data, error } = await admin.from('theme_shop_purchases').select('product_id,created_at').eq('user_id', user.id);
     if (error) return res.status(500).json({ error: 'Não foi possível carregar suas compras.' });
-    return res.json(data || []);
+    const activeIds = new Set(products.map((p) => p.id));
+    return res.json((data || []).filter((row) => activeIds.has(row.product_id)));
   });
 
   app.get('/api/theme-shop/download/:productId', async (req, res) => {

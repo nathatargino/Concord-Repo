@@ -44,19 +44,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 22px 14px;
+  padding: 13px 18px 11px;
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
 
 .headerTitle {
   font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .headerIcon {
@@ -82,73 +82,181 @@
   background: var(--bg-hover);
 }
 
-/* Tabs */
-.tabs {
-  display: flex;
-  padding: 6px 18px 0;
-  gap: 4px;
+/* Primary Mode Switch (Criar vs Entrar) */
+.modeSwitchBar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 18px;
   background: var(--bg-surface-subtle);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
-.tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.tabBtn {
-  padding: 10px 10px;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
+.modeSwitchBtn {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
   color: var(--text-muted);
   font-weight: 600;
   font-size: 12.5px;
-  white-space: nowrap;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.modeSwitchBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
+}
+
+.modeSwitchActive {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  color: var(--accent-bright);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+}
+
+/* Create Type Picker Cards (inside Criar) */
+.createTypeSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.createTypeGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.typeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+}
+
+.typeCard:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.typeCardIcon {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
   display: flex;
   align-items: center;
-  gap: 6px;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  justify-content: center;
+  font-size: 12.5px;
 }
 
-.tabBtn:hover {
+.typeCardIconRoom {
+  background: rgba(35, 165, 90, 0.16);
+  color: #4ade80;
+}
+
+.typeCardIconMusic {
+  background: rgba(192, 132, 252, 0.18);
+  color: #e879f9;
+}
+
+.typeCardTitle {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--text-primary);
+  line-height: 1.15;
 }
 
-.tabBtn.active {
-  color: var(--accent-bright);
-  border-bottom-color: var(--accent-primary);
+.typeCardBadge {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.typeCardActive {
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 1px var(--accent-ring);
+}
+
+.typeCardActiveRoom {
+  background: rgba(35, 165, 90, 0.12);
+  border-color: rgba(74, 222, 128, 0.65);
+  box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.25);
+}
+
+.typeCardActiveMusic {
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.16), rgba(219, 39, 119, 0.12));
+  border-color: rgba(232, 121, 249, 0.65);
+  box-shadow: 0 0 0 1px rgba(232, 121, 249, 0.25);
+}
+
+@media (max-width: 480px) {
+  .modeSwitchBar {
+    grid-template-columns: 1fr;
+  }
+  .createTypeGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Content Body */
 .body {
-  padding: 20px 22px;
+  padding: 14px 18px 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 11px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
 .description {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-muted);
-  line-height: 1.5;
+  line-height: 1.4;
+  margin: 0;
 }
 
 .formGroup {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
 }
 
 .label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
@@ -157,12 +265,12 @@
 
 .input {
   width: 100%;
-  padding: 10px 13px;
+  padding: 8px 12px;
   background: var(--bg-input);
   border: 1px solid var(--border-default);
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 13.5px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -176,17 +284,17 @@
 .logoUploadArea {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px;
+  gap: 12px;
+  padding: 9px 11px;
   background: var(--bg-surface-subtle);
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px dashed var(--border-default);
 }
 
 .logoPreview {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
   background: var(--bg-surface);
   display: flex;
   align-items: center;
@@ -194,7 +302,7 @@
   overflow: hidden;
   border: 1px solid var(--border-default);
   color: var(--text-muted);
-  font-size: 18px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 
@@ -238,19 +346,19 @@
   background: var(--accent-soft);
   border: 1px solid var(--accent-border);
   border-radius: 10px;
-  padding: 16px;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 .tempRoomTitle {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--accent-bright);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .musicRoomCard {
@@ -273,23 +381,26 @@
 
 .tempRoomFeatures {
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 2px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  margin: 2px 0 0 0;
+  padding: 0;
 }
 
 .tempRoomFeatures li {
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: var(--text-main);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  line-height: 1.25;
 }
 
 .tempRoomFeatures li i {
   color: var(--success-color);
-  font-size: 11px;
+  font-size: 10px;
+  flex-shrink: 0;
 }
 
 /* Error Message */
@@ -297,9 +408,9 @@
   background: var(--danger-soft);
   border: 1px solid var(--danger-border);
   color: var(--danger-text);
-  padding: 10px 13px;
+  padding: 8px 12px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 12.5px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -310,10 +421,10 @@
   background: var(--accent-primary);
   border: none;
   color: var(--accent-contrast);
-  padding: 11px 18px;
+  padding: 9px 16px;
   border-radius: 9px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 13.5px;
   cursor: pointer;
   display: flex;
   align-items: center;

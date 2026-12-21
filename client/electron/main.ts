@@ -15,6 +15,11 @@ try {
 } catch {}
 
 import { autoUpdater } from 'electron-updater';
+import {
+    OtaBundleManager,
+    STORE_DEEP_LINK,
+    STORE_WEB_URL,
+} from './otaUpdater';
 // removed url import
 
 // In a CommonJS build we don't have import.meta.url, but we are writing TS mapped to commonjs usually for electron, or ESM if packaged cleanly.
@@ -243,6 +248,66 @@ let previousBounds: Electron.Rectangle | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 const appStartTime = Date.now();
+let otaManager: OtaBundleManager | null = null;
+let otaWatchdogTimer: NodeJS.Timeout | null = null;
+let updateCheckInterval: NodeJS.Timeout | null = null;
+
+function ensureOtaManager(): OtaBundleManager {
+    if (!otaManager) {
+        otaManager = new OtaBundleManager({
+            userDataDir: app.getPath('userData'),
+            bundledDistDir: path.join(__dirname, '../dist'),
+            nativeVersion: app.getVersion(),
+            log: (msg: string) => {
+                try {
+                    fs.appendFileSync(logFile, `${msg}\n`);
+                } catch {}
+            },
+        });
+    }
+    return otaManager;
+}
+
+function clearOtaWatchdog(): void {
+    if (otaWatchdogTimer) {
+        clearTimeout(otaWatchdogTimer);
+        otaWatchdogTimer = null;
+    }
+}
+
+function armOtaWatchdog(): void {
+    clearOtaWatchdog();
+    const mgr = ensureOtaManager();
+    if (!mgr.isPendingConfirmation()) return;
+    otaWatchdogTimer = setTimeout(() => {
+        otaWatchdogTimer = null;
+        if (mgr.isPendingConfirmation()) {
+            const rolledBack = mgr.rollbackPending('watchdog-timeout-20s');
+            if (rolledBack && mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.reloadIgnoringCache();
+            }
+        }
+    }, 20_000);
+}
+
+async function openMicrosoftStorePage(deepLink?: string, webUrl?: string): Promise<boolean> {
+    const targetDeep = deepLink || STORE_DEEP_LINK;
+    const targetWeb = webUrl || STORE_WEB_URL;
+    try {
+        await shell.openExternal(targetDeep);
+        return true;
+    } catch (err: any) {
+        try {
+            fs.appendFileSync(logFile, `[Store] Falha ao abrir deep-link ${targetDeep}: ${err?.message || err}. Tentando URL web.\n`);
+        } catch {}
+        try {
+            await shell.openExternal(targetWeb);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+}
 
 // Streaming Instances & Fullscreen State (Must be declared before createWindow event listeners)
 type StreamingService = 'netflix' | 'prime' | 'crunchyroll';
@@ -288,12 +353,10 @@ function createTray() {
                     showMainWindow();
                 }
             },
-            ...(!isWindowsStore ? [{
+            ...(!isDev ? [{
                 label: 'Verificar atualizações',
                 click: () => {
-                    if (!isDev && !isWindowsStore) {
-                        autoUpdater.checkForUpdates().catch(() => {});
-                    }
+                    runUnifiedUpdateCheck(true).catch(() => {});
                 }
             }] : []),
             { type: 'separator' },
@@ -364,40 +427,88 @@ function setupAutoLaunch() {
 
 function startLocalServer(): Promise<number> {
     return new Promise((resolve) => {
+        const mimeTypes: Record<string, string> = {
+            '.html': 'text/html; charset=utf-8',
+            '.js': 'application/javascript; charset=utf-8',
+            '.mjs': 'application/javascript; charset=utf-8',
+            '.css': 'text/css; charset=utf-8',
+            '.svg': 'image/svg+xml',
+            '.png': 'image/png',
+            '.jpg': 'image/jpeg',
+            '.jpeg': 'image/jpeg',
+            '.webp': 'image/webp',
+            '.avif': 'image/avif',
+            '.gif': 'image/gif',
+            '.json': 'application/json; charset=utf-8',
+            '.ico': 'image/x-icon',
+            '.wasm': 'application/wasm',
+            '.woff': 'font/woff',
+            '.woff2': 'font/woff2',
+            '.ttf': 'font/ttf',
+            '.otf': 'font/otf',
+            '.mp3': 'audio/mpeg',
+            '.wav': 'audio/wav',
+            '.ogg': 'audio/ogg',
+            '.mp4': 'video/mp4',
+            '.webm': 'video/webm',
+            '.map': 'application/json; charset=utf-8',
+        };
+
         const server = http.createServer((req, res) => {
-            let urlPath = req.url === '/' ? '/index.html' : req.url;
-            urlPath = urlPath?.split('?')[0] || '/index.html';
-            
-            const absolutePath = path.join(__dirname, '../dist', urlPath);
-            fs.readFile(absolutePath, (err, data) => {
-                if (err) {
-                    fs.readFile(path.join(__dirname, '../dist/index.html'), (err2, data2) => {
-                        if (err2) {
-                            res.writeHead(404); res.end('Not found');
-                            return;
-                        }
-                        res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(data2);
+            const activeRoot = path.resolve(
+                otaManager ? otaManager.getActiveDistDir() : path.join(__dirname, '../dist')
+            );
+
+            let urlPath = req.url === '/' || !req.url ? '/index.html' : req.url;
+            urlPath = urlPath.split('?')[0] || '/index.html';
+            try {
+                urlPath = decodeURIComponent(urlPath);
+            } catch {}
+
+            const cleanRel = urlPath.replace(/^\/+/, '') || 'index.html';
+            const resolvedPath = path.resolve(activeRoot, cleanRel);
+            const isInsideRoot =
+                resolvedPath === activeRoot || resolvedPath.startsWith(activeRoot + path.sep);
+            const targetPath = isInsideRoot ? resolvedPath : path.join(activeRoot, 'index.html');
+
+            const serveIndex = () => {
+                fs.readFile(path.join(activeRoot, 'index.html'), (err2, data2) => {
+                    if (err2) {
+                        res.writeHead(404);
+                        res.end('Not found');
+                        return;
+                    }
+                    res.writeHead(200, {
+                        'Content-Type': 'text/html; charset=utf-8',
+                        'Cache-Control': 'no-store, no-cache, must-revalidate',
                     });
+                    res.end(data2);
+                });
+            };
+
+            fs.readFile(targetPath, (err, data) => {
+                if (err) {
+                    serveIndex();
                     return;
                 }
-                
-                const ext = path.extname(absolutePath).toLowerCase();
-                let mime = 'text/plain';
-                if (ext === '.html') mime = 'text/html';
-                else if (ext === '.js' || ext === '.mjs') mime = 'application/javascript';
-                else if (ext === '.css') mime = 'text/css';
-                else if (ext === '.svg') mime = 'image/svg+xml';
-                else if (ext === '.png') mime = 'image/png';
-                else if (ext === '.jpg' || ext === '.jpeg') mime = 'image/jpeg';
-                else if (ext === '.webp') mime = 'image/webp';
-                else if (ext === '.json') mime = 'application/json';
-                else if (ext === '.ico') mime = 'image/x-icon';
 
-                res.writeHead(200, { 'Content-Type': mime });
+                const ext = path.extname(targetPath).toLowerCase();
+                const mime = mimeTypes[ext] || 'application/octet-stream';
+                const isHtml = ext === '.html';
+                const isHashedAsset = cleanRel.startsWith('assets/');
+
+                res.writeHead(200, {
+                    'Content-Type': mime,
+                    'Cache-Control': isHtml
+                        ? 'no-store, no-cache, must-revalidate'
+                        : isHashedAsset
+                            ? 'public, max-age=31536000, immutable'
+                            : 'no-cache',
+                });
                 res.end(data);
             });
         });
-        
+
         server.listen(0, '127.0.0.1', () => {
             resolve((server.address() as any).port);
         });
@@ -500,11 +611,24 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
         fs.appendFileSync(logFile, `[Renderer] ${message}\n`);
     });
 
+    mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+        fs.appendFileSync(logFile, `[Main] did-fail-load: code=${errorCode}, desc=${errorDescription}, url=${validatedURL}\n`);
+        if (!isDev && otaManager && otaManager.isPendingConfirmation()) {
+            const rolledBack = otaManager.rollbackPending(`did-fail-load:${errorCode}`);
+            if (rolledBack && mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.reloadIgnoringCache();
+            }
+        }
+    });
+
     mainWindow.webContents.on('render-process-gone', (event, details) => {
         fs.appendFileSync(logFile, `[Main] render-process-gone: reason=${details.reason}, exitCode=${details.exitCode}\n`);
         console.error('[Main] render-process-gone:', details);
+        if (!isDev && details.reason !== 'clean-exit' && otaManager && otaManager.isPendingConfirmation()) {
+            otaManager.rollbackPending(`render-process-gone:${details.reason}`);
+        }
         if (details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.reload();
+            mainWindow.webContents.reloadIgnoringCache();
         }
     });
 
@@ -550,12 +674,47 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
         }
     });
 
-    mainWindow!.webContents.on('before-input-event', (_e, input) => {
+    mainWindow!.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown') return;
+
         if (input.key === 'Escape' && isStreamingFullscreen) {
             leaveStreamingFullscreen();
         }
         if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
             mainWindow?.webContents.toggleDevTools();
+        }
+
+        // Atalhos de zoom (Ctrl + / Ctrl = / Ctrl Numpad+, Ctrl -, Ctrl 0) — suporte completo a ABNT2 e Numpad
+        const hasZoomModifier = (input.control || input.meta) && !input.alt;
+        if (hasZoomModifier && mainWindow && !mainWindow.isDestroyed()) {
+            const wc = mainWindow.webContents;
+            const isZoomIn =
+                input.key === '+' ||
+                input.key === '=' ||
+                input.code === 'Equal' ||
+                input.code === 'NumpadAdd';
+            const isZoomOut =
+                input.key === '-' ||
+                input.key === '_' ||
+                input.code === 'Minus' ||
+                input.code === 'NumpadSubtract';
+            const isZoomReset =
+                input.key === '0' ||
+                input.code === 'Digit0' ||
+                input.code === 'Numpad0';
+
+            if (isZoomIn) {
+                event.preventDefault();
+                const next = Math.min(3, Math.round((wc.getZoomLevel() + 0.5) * 10) / 10);
+                wc.setZoomLevel(next);
+            } else if (isZoomOut) {
+                event.preventDefault();
+                const next = Math.max(-3, Math.round((wc.getZoomLevel() - 0.5) * 10) / 10);
+                wc.setZoomLevel(next);
+            } else if (isZoomReset) {
+                event.preventDefault();
+                wc.setZoomLevel(0);
+            }
         }
     });
 
@@ -573,16 +732,31 @@ function createWindow(showWindow = !process.argv.includes('--hidden')) {
     });
 }
 
-type UpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error' | 'disabled';
+type UpdatePhase =
+    | 'idle'
+    | 'checking'
+    | 'available'
+    | 'downloading'
+    | 'downloaded'
+    | 'not-available'
+    | 'store-update-available'
+    | 'store-update-required'
+    | 'error'
+    | 'disabled';
+
 interface UpdateStatusState {
     status: UpdatePhase;
     version?: string;
     percent?: number;
     message?: string;
+    updateKind?: 'ota' | 'native' | 'store';
+    mandatory?: boolean;
+    storeDeepLink?: string;
+    storeWebUrl?: string;
 }
 
 let currentUpdateStatus: UpdateStatusState = {
-    status: isDev || isWindowsStore ? 'disabled' : 'idle',
+    status: isDev ? 'disabled' : 'idle',
 };
 let autoUpdaterListenersAttached = false;
 
@@ -596,95 +770,260 @@ function publishUpdateStatus(next: UpdateStatusState, targetWindow: BrowserWindo
     }
 }
 
+function attachNativeAutoUpdaterListeners(): void {
+    if (isDev || isWindowsStore || autoUpdaterListenersAttached) return;
+    autoUpdaterListenersAttached = true;
+
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('checking-for-update', () => {
+        if (currentUpdateStatus.updateKind !== 'ota') {
+            publishUpdateStatus({ status: 'checking', updateKind: 'native', message: 'Verificando atualizações...' });
+        }
+    });
+    autoUpdater.on('update-available', (info) => {
+        const version = info.version || '';
+        publishUpdateStatus({
+            status: 'available',
+            updateKind: 'native',
+            version,
+            percent: 0,
+            message: `Atualização v${version} encontrada! Baixando...`,
+        });
+    });
+    autoUpdater.on('update-not-available', () => {
+        if (currentUpdateStatus.status !== 'downloaded') {
+            publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' });
+        }
+    });
+    autoUpdater.on('error', (err) => {
+        fs.appendFileSync(logFile, `autoUpdater error: ${err}\n`);
+        if (currentUpdateStatus.status !== 'downloaded') {
+            publishUpdateStatus({
+                status: 'error',
+                updateKind: 'native',
+                message: 'Erro ao verificar atualizações: ' + (err?.message || err),
+            });
+        }
+    });
+    autoUpdater.on('download-progress', (progressObj) => {
+        const percent = Math.round(progressObj.percent || 0);
+        publishUpdateStatus({
+            status: 'downloading',
+            updateKind: 'native',
+            version: currentUpdateStatus.version,
+            percent,
+            message: `Baixando atualização: ${percent}%`,
+        });
+    });
+    autoUpdater.on('update-downloaded', (info) => {
+        const version = info.version || '';
+        publishUpdateStatus({
+            status: 'downloaded',
+            updateKind: 'native',
+            version,
+            percent: 100,
+            message: `Versão ${version} baixada! Clique em "Reiniciar para Atualizar".`,
+        });
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('update-downloaded', version);
+        }
+
+        try {
+            new Notification({
+                title: 'Nova atualização pronta para instalar',
+                body: `A versão ${version} do Concord foi baixada e está pronta para ser instalada.`
+            }).show();
+        } catch {}
+    });
+}
+
+async function runUnifiedUpdateCheck(manual = false, targetWindow: BrowserWindowType | null = mainWindow): Promise<void> {
+    if (isDev) {
+        publishUpdateStatus({ status: 'disabled', message: 'Atualizações desabilitadas no modo de desenvolvimento.' }, targetWindow);
+        return;
+    }
+
+    if (currentUpdateStatus.status === 'downloading') {
+        publishUpdateStatus(currentUpdateStatus, targetWindow);
+        return;
+    }
+
+    if (currentUpdateStatus.status === 'downloaded') {
+        publishUpdateStatus(currentUpdateStatus, targetWindow);
+        if (targetWindow && !targetWindow.isDestroyed()) {
+            targetWindow.webContents.send('update-downloaded', currentUpdateStatus.version || '');
+        }
+        return;
+    }
+
+    const mgr = ensureOtaManager();
+    publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' }, targetWindow);
+
+    const outcome = await mgr.checkAndStageUpdate({
+        forceRefresh: manual,
+        onAvailable: (manifest) => {
+            publishUpdateStatus({
+                status: 'available',
+                updateKind: 'ota',
+                version: manifest.webVersion,
+                percent: 0,
+                message: `Atualização v${manifest.webVersion} encontrada! Baixando...`,
+            }, targetWindow);
+        },
+        onProgress: (percent, manifest) => {
+            publishUpdateStatus({
+                status: 'downloading',
+                updateKind: 'ota',
+                version: manifest.webVersion,
+                percent,
+                message: `Baixando atualização v${manifest.webVersion}: ${percent}%`,
+            }, targetWindow);
+        },
+    });
+
+    const storeDeepLink = outcome.manifest?.storeDeepLink || STORE_DEEP_LINK;
+    const storeWebUrl = outcome.manifest?.storeWebUrl || STORE_WEB_URL;
+
+    if (outcome.kind === 'ota-staged' && outcome.stagedVersion) {
+        const version = outcome.stagedVersion;
+        publishUpdateStatus({
+            status: 'downloaded',
+            updateKind: 'ota',
+            version,
+            percent: 100,
+            message: `Versão ${version} pronta! Clique para atualizar agora.`,
+            storeDeepLink,
+            storeWebUrl,
+        }, targetWindow);
+        if (targetWindow && !targetWindow.isDestroyed()) {
+            targetWindow.webContents.send('update-downloaded', version);
+        }
+        try {
+            new Notification({
+                title: 'Nova atualização pronta para aplicar',
+                body: `A versão ${version} do Concord foi baixada e está pronta para ser aplicada.`
+            }).show();
+        } catch {}
+        return;
+    }
+
+    if (outcome.kind === 'native-required') {
+        const targetVer = outcome.manifest?.latestNativeVersion || outcome.manifest?.webVersion || '';
+        if (isWindowsStore) {
+            publishUpdateStatus({
+                status: 'store-update-required',
+                updateKind: 'store',
+                mandatory: true,
+                version: targetVer,
+                storeDeepLink,
+                storeWebUrl,
+                message: `Atualização obrigatória (v${targetVer}) disponível na Microsoft Store.`,
+            }, targetWindow);
+        } else {
+            attachNativeAutoUpdaterListeners();
+            autoUpdater.checkForUpdates().catch((err) => {
+                fs.appendFileSync(logFile, `Native required autoUpdater error: ${err}\n`);
+                publishUpdateStatus({
+                    status: 'error',
+                    updateKind: 'native',
+                    message: 'Erro ao baixar atualização nativa: ' + (err?.message || err),
+                }, targetWindow);
+            });
+        }
+        return;
+    }
+
+    if (outcome.kind === 'up-to-date') {
+        if (outcome.nativeUpdateAvailable) {
+            const targetVer = outcome.manifest?.latestNativeVersion || outcome.manifest?.webVersion || '';
+            if (isWindowsStore) {
+                publishUpdateStatus({
+                    status: 'store-update-available',
+                    updateKind: 'store',
+                    mandatory: false,
+                    version: targetVer,
+                    storeDeepLink,
+                    storeWebUrl,
+                    message: `Atualização do aplicativo (v${targetVer}) disponível na Microsoft Store.`,
+                }, targetWindow);
+                return;
+            }
+            // No GitHub (NSIS), sincroniza também o binário nativo caso haja nova versão nativa
+            attachNativeAutoUpdaterListeners();
+            autoUpdater.checkForUpdates().catch((err) => {
+                fs.appendFileSync(logFile, `Native sync autoUpdater error: ${err}\n`);
+                publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' }, targetWindow);
+            });
+            return;
+        }
+
+        publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' }, targetWindow);
+        return;
+    }
+
+    // Fallback: se o manifesto OTA ainda não estiver disponível na release (ou falhar)
+    if (!isWindowsStore) {
+        attachNativeAutoUpdaterListeners();
+        autoUpdater.checkForUpdates().catch((err) => {
+            fs.appendFileSync(logFile, `Fallback autoUpdater error: ${err}\n`);
+            publishUpdateStatus({
+                status: 'error',
+                updateKind: 'native',
+                message: 'Erro ao verificar atualizações: ' + (err?.message || err),
+            }, targetWindow);
+        });
+        return;
+    }
+
+    if (outcome.kind === 'error') {
+        publishUpdateStatus({
+            status: 'error',
+            updateKind: 'ota',
+            message: 'Erro ao verificar atualizações: ' + (outcome.errorMessage || 'falha de rede'),
+        }, targetWindow);
+    } else {
+        publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' }, targetWindow);
+    }
+}
+
 function initAutoUpdater(window: BrowserWindowType) {
     if (isDev) {
         publishUpdateStatus({ status: 'disabled', message: 'Atualizações desabilitadas no modo de desenvolvimento.' }, window);
         return;
     }
 
-    if (isWindowsStore) {
-        fs.appendFileSync(logFile, 'Running under Microsoft Store / WindowsApps. autoUpdater disabled.\n');
-        publishUpdateStatus({ status: 'disabled', message: 'Atualizações gerenciadas automaticamente pela Microsoft Store.' }, window);
-        return;
-    }
-
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
-
-    if (!autoUpdaterListenersAttached) {
-        autoUpdaterListenersAttached = true;
-
-        autoUpdater.on('checking-for-update', () => {
-            publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' });
-        });
-        autoUpdater.on('update-available', (info) => {
-            const version = info.version || '';
-            publishUpdateStatus({
-                status: 'available',
-                version,
-                percent: 0,
-                message: `Atualização v${version} encontrada! Baixando...`,
-            });
-        });
-        autoUpdater.on('update-not-available', () => {
-            publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' });
-        });
-        autoUpdater.on('error', (err) => {
-            fs.appendFileSync(logFile, `autoUpdater error: ${err}\n`);
-            publishUpdateStatus({
-                status: 'error',
-                message: 'Erro ao verificar atualizações: ' + (err?.message || err),
-            });
-        });
-        autoUpdater.on('download-progress', (progressObj) => {
-            const percent = Math.round(progressObj.percent || 0);
-            publishUpdateStatus({
-                status: 'downloading',
-                version: currentUpdateStatus.version,
-                percent,
-                message: `Baixando atualização: ${percent}%`,
-            });
-        });
-        autoUpdater.on('update-downloaded', (info) => {
-            const version = info.version || '';
-            publishUpdateStatus({
-                status: 'downloaded',
-                version,
-                percent: 100,
-                message: `Versão ${version} baixada! Clique em "Reiniciar para Atualizar".`,
-            });
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('update-downloaded', version);
-            }
-
-            try {
-                new Notification({
-                    title: 'Nova atualização pronta para instalar',
-                    body: `A versão ${version} do Concord foi baixada e está pronta para ser instalada.`
-                }).show();
-            } catch {}
-        });
+    if (!isWindowsStore) {
+        attachNativeAutoUpdaterListeners();
+    } else {
+        fs.appendFileSync(logFile, 'Running under Microsoft Store / WindowsApps. Unified OTA + Store update orchestration enabled.\n');
     }
 
     if (currentUpdateStatus.status !== 'downloading' && currentUpdateStatus.status !== 'downloaded') {
-        publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' }, window);
-        autoUpdater.checkForUpdates().catch(err => {
-            fs.appendFileSync(logFile, `Initial autoUpdater.checkForUpdates error: ${err}\n`);
-            publishUpdateStatus({ status: 'error', message: 'Erro ao verificar atualizações: ' + (err?.message || err) }, window);
+        runUnifiedUpdateCheck(false, window).catch((err) => {
+            fs.appendFileSync(logFile, `Initial unified update check error: ${err}\n`);
         });
     }
 
-    // Verificar atualizações a cada 1 hora em segundo plano
-    setInterval(() => {
-        if (currentUpdateStatus.status !== 'downloading' && currentUpdateStatus.status !== 'downloaded') {
-            autoUpdater.checkForUpdates().catch(() => {});
-        }
-    }, 60 * 60 * 1000);
+    // Verificar atualizações a cada 30 minutos em segundo plano (GitHub e Microsoft Store)
+    if (!updateCheckInterval) {
+        updateCheckInterval = setInterval(() => {
+            if (currentUpdateStatus.status !== 'downloading' && currentUpdateStatus.status !== 'downloaded') {
+                runUnifiedUpdateCheck(false).catch(() => {});
+            }
+        }, 30 * 60 * 1000);
+    }
 
-    fs.appendFileSync(logFile, 'initAutoUpdater Finished!\n');
+    fs.appendFileSync(logFile, 'initAutoUpdater (Unified OTA + Native/Store) Finished!\n');
 }
 // Local Loopback Server for OAuth & Password Recovery Callback (port 54321)
 let authLoopbackServer: http.Server | null = null;
+let awaitingDesktopGoogleAuthUntil = 0;
+
+function isAwaitingDesktopGoogleAuth(): boolean {
+    return Date.now() < awaitingDesktopGoogleAuthUntil;
+}
 
 function startAuthLoopbackServer() {
     if (authLoopbackServer) return;
@@ -702,6 +1041,23 @@ function startAuthLoopbackServer() {
                         const hash = data.hash || '';
                         const search = data.search || '';
                         const isRecovery = hash.includes('type=recovery') || search.includes('type=recovery') || (data.type === 'recovery');
+                        const reqOrigin = String(req.headers.origin || '');
+                        const isFromOwnLoopback =
+                            reqOrigin.startsWith('http://127.0.0.1:54321') ||
+                            reqOrigin.startsWith('http://localhost:54321') ||
+                            !reqOrigin;
+
+                        // Não rouba logins iniciados no navegador Web quando o Desktop está apenas aberto em segundo plano
+                        if (!isRecovery && !isFromOwnLoopback && !isAwaitingDesktopGoogleAuth()) {
+                            res.writeHead(200, {
+                                'Content-Type': 'application/json',
+                                'Access-Control-Allow-Origin': '*'
+                            });
+                            res.end(JSON.stringify({ ok: false, awaiting: false }));
+                            return;
+                        }
+
+                        awaitingDesktopGoogleAuthUntil = 0;
                         const pathPrefix = isRecovery ? 'reset-password' : 'auth/callback';
                         const fullUrl = `concord://${pathPrefix}${search}${hash}`;
                         
@@ -711,7 +1067,7 @@ function startAuthLoopbackServer() {
                             'Content-Type': 'application/json',
                             'Access-Control-Allow-Origin': '*'
                         });
-                        res.end(JSON.stringify({ ok: true }));
+                        res.end(JSON.stringify({ ok: true, awaiting: true }));
                     } catch (err) {
                         res.writeHead(400);
                         res.end();
@@ -904,10 +1260,42 @@ if (!gotTheLock) {
   process.exit(0);
 }
 
+function handleMusicVoteDeepLink(rawUrl: string): boolean {
+    if (!rawUrl || !rawUrl.toLowerCase().startsWith('concord://music-vote')) return false;
+    try {
+        const normalized = rawUrl.replace(/^concord:\/\//i, 'https://concord.internal/');
+        const parsed = new URL(normalized);
+        const roomId = parsed.searchParams.get('roomId') || '';
+        const token = Number(parsed.searchParams.get('token') || 0);
+        const vote = (parsed.searchParams.get('vote') || '').toLowerCase();
+        fs.appendFileSync(logFile, `[MusicVote] Action from native Windows notification: roomId=${roomId}, token=${token}, vote=${vote}\n`);
+
+        if (vote === 'yes' || vote === 'no') {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('music-skip-vote-action', {
+                    roomId,
+                    token,
+                    vote: vote as 'yes' | 'no',
+                });
+            }
+            return true;
+        }
+        // Clique no corpo da notificação apenas traz a janela para frente
+        showMainWindow();
+        return true;
+    } catch (err: any) {
+        fs.appendFileSync(logFile, `[MusicVote] Failed to parse deep link: ${err?.message || err}\n`);
+        return false;
+    }
+}
+
 app.on('second-instance', (_event, commandLine, _workingDirectory) => {
   fs.appendFileSync(logFile, `[second-instance] commandLine=${JSON.stringify(commandLine)}\n`);
-  showMainWindow();
   const rawUrl = extractDeepLinkUrl(commandLine);
+  if (rawUrl && handleMusicVoteDeepLink(rawUrl)) {
+      return;
+  }
+  showMainWindow();
   if (rawUrl) {
       sendDeepLinkToRenderer(rawUrl);
   }
@@ -916,6 +1304,7 @@ app.on('second-instance', (_event, commandLine, _workingDirectory) => {
 app.on('open-url', (event, url) => {
   event.preventDefault();
   fs.appendFileSync(logFile, `[open-url] url=${url}\n`);
+  if (handleMusicVoteDeepLink(url)) return;
   sendDeepLinkToRenderer(url);
 });
 
@@ -1170,10 +1559,12 @@ app.whenReady().then(async () => {
     }
 
     if (!isDev) {
+        ensureOtaManager();
         startLocalServer().then(port => {
             localServerPort = port;
-            fs.appendFileSync(logFile, `[Main] Local server on port ${port}\n`);
+            fs.appendFileSync(logFile, `[Main] Local server on port ${port} (dist: ${otaManager?.getActiveDistDir()})\n`);
             createWindow();
+            armOtaWatchdog();
         });
     } else {
         createWindow();
@@ -1202,22 +1593,56 @@ app.on('activate', () => {
 
 ipcMain.handle('open-google-auth', async (_event, authUrl: string) => {
     try {
+        awaitingDesktopGoogleAuthUntil = Date.now() + 10 * 60 * 1000;
         fs.appendFileSync(logFile, `[GoogleAuth] Opening external browser: ${authUrl.substring(0, 100)}\n`);
         await shell.openExternal(authUrl);
         return { success: true };
     } catch (err: any) {
+        awaitingDesktopGoogleAuthUntil = 0;
         fs.appendFileSync(logFile, `[GoogleAuth] Error opening browser: ${err.message}\n`);
         return { success: false, error: err.message };
     }
 });
 
 ipcMain.on('cancel-google-auth', () => {
+    awaitingDesktopGoogleAuthUntil = 0;
     fs.appendFileSync(logFile, `[GoogleAuth] Canceled by user\n`);
 });
 
 // Basic IPC handlers
 ipcMain.handle('get-app-version', () => {
+    if (!isDev) {
+        return ensureOtaManager().getActiveWebVersion();
+    }
     return app.getVersion();
+});
+
+ipcMain.handle('get-version-info', () => {
+    if (!isDev) {
+        return ensureOtaManager().getVersionInfo(isWindowsStore);
+    }
+    return {
+        webVersion: app.getVersion(),
+        nativeVersion: app.getVersion(),
+        isWindowsStore,
+        isOtaActive: false,
+        stagedOtaVersion: null,
+        storeProductId: '9NKKNDB9VNJ9',
+        storeDeepLink: STORE_DEEP_LINK,
+        storeWebUrl: STORE_WEB_URL,
+    };
+});
+
+ipcMain.on('ota-boot-healthy', () => {
+    clearOtaWatchdog();
+    if (!isDev && otaManager) {
+        otaManager.markBootHealthy();
+    }
+});
+
+ipcMain.handle('open-store-update', async () => {
+    const manifest = otaManager?.getLastManifest();
+    return openMicrosoftStorePage(manifest?.storeDeepLink, manifest?.storeWebUrl);
 });
 
 ipcMain.handle('get-initial-deep-link', () => {
@@ -1317,6 +1742,97 @@ ipcMain.on('show-chat-notification', async (_event, data: {
         notification.show();
     } catch (err) {
         fs.appendFileSync(logFile, `[Notification] Error showing notification: ${err}\n`);
+    }
+});
+
+function escapeXml(raw: string): string {
+    return String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+// Native Windows Toast Notification with Interactive "Sim" / "Não" Buttons for Music Skip Vote
+ipcMain.on('show-music-vote-notification', (_event, data: {
+    roomId: string;
+    roomName?: string;
+    token: number;
+    trackTitle: string;
+    initiatedBy: string;
+    yesCount: number;
+    requiredVotes: number;
+    totalEligible: number;
+}) => {
+    try {
+        if (!data || !data.roomId) return;
+
+        const roomTitle = data.roomName ? `Votação • ${data.roomName}` : 'Votação para pular música';
+        const shortTrack = (data.trackTitle || 'Música atual').length > 72
+            ? `${data.trackTitle.slice(0, 69)}...`
+            : (data.trackTitle || 'Música atual');
+        const line1 = `${data.initiatedBy || 'Alguém'} quer pular "${shortTrack}"`;
+        const line2 = `Votos: ${data.yesCount}/${data.requiredVotes} (30% ou dono da sala)`;
+
+        if (process.platform === 'win32') {
+            const roomEnc = encodeURIComponent(data.roomId);
+            const tokenEnc = encodeURIComponent(String(data.token || 0));
+            const openArgs = `concord://music-vote?roomId=${roomEnc}&token=${tokenEnc}&vote=open`;
+            const yesArgs = `concord://music-vote?roomId=${roomEnc}&token=${tokenEnc}&vote=yes`;
+            const noArgs = `concord://music-vote?roomId=${roomEnc}&token=${tokenEnc}&vote=no`;
+
+            const logoCandidates = [
+                path.join(process.resourcesPath || '', 'app.asar.unpacked', 'dist', 'logo.png'),
+                path.join(__dirname, isDev ? '../public/logo.png' : '../dist/logo.png'),
+                path.join(__dirname, '../public/logo.png'),
+            ];
+            let logoTag = '';
+            for (const c of logoCandidates) {
+                if (fs.existsSync(c)) {
+                    const fileUri = `file:///${c.replace(/\\/g, '/')}`;
+                    logoTag = `<image placement="appLogoOverride" src="${escapeXml(fileUri)}" />`;
+                    break;
+                }
+            }
+
+            const toastXml = `
+<toast duration="long" activationType="protocol" launch="${escapeXml(openArgs)}">
+  <visual>
+    <binding template="ToastGeneric">
+      ${logoTag}
+      <text>${escapeXml(roomTitle)}</text>
+      <text>${escapeXml(line1)}</text>
+      <text>${escapeXml(line2)}</text>
+    </binding>
+  </visual>
+  <actions>
+    <action content="Sim, pular" activationType="protocol" arguments="${escapeXml(yesArgs)}" />
+    <action content="Não" activationType="protocol" arguments="${escapeXml(noArgs)}" />
+  </actions>
+</toast>`.trim();
+
+            try {
+                const notif = new Notification({ toastXml });
+                notif.show();
+                return;
+            } catch (xmlErr: any) {
+                fs.appendFileSync(logFile, `[MusicVote] toastXml failed, falling back to standard Notification: ${xmlErr?.message || xmlErr}\n`);
+            }
+        }
+
+        const iconPath = path.join(__dirname, isDev ? '../public/logo.png' : '../dist/logo.png');
+        const fallbackNotif = new Notification({
+            title: roomTitle,
+            body: `${line1}\n${line2}`,
+            icon: fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined,
+        });
+        fallbackNotif.on('click', () => {
+            showMainWindow();
+        });
+        fallbackNotif.show();
+    } catch (err: any) {
+        fs.appendFileSync(logFile, `[MusicVote] Error showing vote notification: ${err?.message || err}\n`);
     }
 });
 
@@ -1641,29 +2157,37 @@ ipcMain.on('check-for-updates', () => {
         publishUpdateStatus({ status: 'disabled', message: 'Atualizações desabilitadas no modo de desenvolvimento.' });
         return;
     }
-    if (isWindowsStore) {
-        publishUpdateStatus({ status: 'disabled', message: 'Atualizações gerenciadas automaticamente pela Microsoft Store.' });
-        return;
-    }
-    if (currentUpdateStatus.status === 'downloaded') {
-        publishUpdateStatus(currentUpdateStatus);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('update-downloaded', currentUpdateStatus.version || '');
-        }
-        return;
-    }
-    if (currentUpdateStatus.status === 'checking' || currentUpdateStatus.status === 'downloading') {
-        publishUpdateStatus(currentUpdateStatus);
-        return;
-    }
-    publishUpdateStatus({ status: 'checking', message: 'Verificando atualizações...' });
-    autoUpdater.checkForUpdates().catch((err) => {
+    runUnifiedUpdateCheck(true).catch((err) => {
         publishUpdateStatus({ status: 'error', message: 'Erro ao verificar atualizações: ' + (err?.message || err) });
     });
 });
 
 ipcMain.on('install-update', () => {
-    if (isWindowsStore || isDev) return;
+    if (isDev) return;
+
+    // 1. Atualização de Store (deep-link para Microsoft Store)
+    if (currentUpdateStatus.updateKind === 'store') {
+        openMicrosoftStorePage(currentUpdateStatus.storeDeepLink, currentUpdateStatus.storeWebUrl).catch(() => {});
+        return;
+    }
+
+    // 2. Atualização OTA do Frontend (funciona tanto no GitHub quanto na Microsoft Store!)
+    const mgr = ensureOtaManager();
+    if (currentUpdateStatus.updateKind === 'ota' || mgr.getStagedVersion()) {
+        const res = mgr.activateStaged();
+        if (res.activated) {
+            fs.appendFileSync(logFile, `[OTA] Applying staged OTA v${res.version} via reloadIgnoringCache()...\n`);
+            publishUpdateStatus({ status: 'not-available', message: 'O aplicativo está atualizado.' });
+            armOtaWatchdog();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.reloadIgnoringCache();
+            }
+            return;
+        }
+    }
+
+    // 3. Atualização Nativa (NSIS no GitHub)
+    if (isWindowsStore) return;
     fs.appendFileSync(logFile, 'install-update called. Performing silent background update via quitAndInstall(true, true).\n');
     isQuitting = true;
     try {

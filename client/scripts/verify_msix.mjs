@@ -110,8 +110,8 @@ if (!fs.existsSync(packageJsonPath)) {
             logFail(`appx.applicationId esperado "App", recebido: "${appx.applicationId}"`);
         }
 
-        // BackgroundColor
-        if (appx.backgroundColor && /^#[0-9a-fA-F]{6}$/.test(appx.backgroundColor)) {
+        // BackgroundColor (supports 'transparent' for unplated taskbar icons or #RRGGBB)
+        if (appx.backgroundColor && (appx.backgroundColor === 'transparent' || /^#[0-9a-fA-F]{6}$/.test(appx.backgroundColor))) {
             logPass(`appx.backgroundColor: "${appx.backgroundColor}"`);
         } else {
             logFail(`appx.backgroundColor inválido: "${appx.backgroundColor}"`);
@@ -149,6 +149,11 @@ console.log('\n[2/2] Verificando existência e dimensões dos assets PNG em clie
 
 const requiredAssets = [
     { name: 'Square44x44Logo.png', width: 44, height: 44 },
+    { name: 'Square44x44Logo.targetsize-16_altform-unplated.png', width: 16, height: 16 },
+    { name: 'Square44x44Logo.targetsize-24_altform-unplated.png', width: 24, height: 24 },
+    { name: 'Square44x44Logo.targetsize-32_altform-unplated.png', width: 32, height: 32 },
+    { name: 'Square44x44Logo.targetsize-48_altform-unplated.png', width: 48, height: 48 },
+    { name: 'Square44x44Logo.targetsize-256_altform-unplated.png', width: 256, height: 256 },
     { name: 'Square150x150Logo.png', width: 150, height: 150 },
     { name: 'StoreLogo.png', width: 50, height: 50 },
     { name: 'LargeTile.png', width: 310, height: 310 },

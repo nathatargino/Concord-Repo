@@ -116,10 +116,13 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
   const [isLeaving, setIsLeaving] = useState(false);
   const [showLeaveConfirmModal, setShowLeaveConfirmModal] = useState(false);
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  const [nativeVersion, setNativeVersion] = useState<string | null>(null);
   const [isWindowsStore, setIsWindowsStore] = useState(false);
   const [updateMessage, setUpdateMessage] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateDownloaded, setUpdateDownloaded] = useState(false);
+  const [updateKind, setUpdateKind] = useState<'ota' | 'native' | 'store' | undefined>(undefined);
+  const [storeUpdateAvailable, setStoreUpdateAvailable] = useState(false);
   const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
   const [autoLaunch, setAutoLaunch] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -140,45 +143,62 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
       if ((window as any).electron.setModalActive) {
         (window as any).electron.setModalActive(true);
       }
-      (window as any).electron.getAppVersion?.().then((v: string) => setAppVersion(v));
-      (window as any).electron.isWindowsStore?.().then((isStore: boolean) => setIsWindowsStore(Boolean(isStore)));
-      (window as any).electron.getUpdateStatus?.().then((st: { status?: string; message?: string }) => {
+      if ((window as any).electron.getVersionInfo) {
+        (window as any).electron.getVersionInfo().then((info: any) => {
+          if (!info) return;
+          setAppVersion(info.webVersion || null);
+          setNativeVersion(info.nativeVersion || null);
+          setIsWindowsStore(Boolean(info.isWindowsStore));
+        }).catch(() => {});
+      } else {
+        (window as any).electron.getAppVersion?.().then((v: string) => setAppVersion(v));
+        (window as any).electron.isWindowsStore?.().then((isStore: boolean) => setIsWindowsStore(Boolean(isStore)));
+      }
+      const applyUpdateStatus = (st: { status?: string; message?: string; updateKind?: 'ota' | 'native' | 'store' }) => {
         if (!st) return;
         if (st.message) setUpdateMessage(st.message);
-        if (st.status === 'downloaded') {
+        if (st.updateKind) setUpdateKind(st.updateKind);
+        if (st.status === 'checking') {
+          setIsCheckingUpdates(true);
+        } else if (st.status === 'downloaded') {
           setUpdateDownloaded(true);
           setUpdateAvailable(false);
+          setStoreUpdateAvailable(false);
           setIsCheckingUpdates(false);
         } else if (st.status === 'available' || st.status === 'downloading') {
           setUpdateAvailable(true);
           setUpdateDownloaded(false);
+          setStoreUpdateAvailable(false);
+          setIsCheckingUpdates(false);
+        } else if (st.status === 'store-update-available' || st.status === 'store-update-required') {
+          setStoreUpdateAvailable(true);
+          setUpdateAvailable(false);
+          setUpdateDownloaded(false);
+          setIsCheckingUpdates(false);
+        } else if (st.status === 'not-available' || st.status === 'error' || st.status === 'disabled') {
+          setUpdateAvailable(false);
+          setUpdateDownloaded(false);
+          setStoreUpdateAvailable(false);
           setIsCheckingUpdates(false);
         }
-      }).catch(() => {});
+      };
+      (window as any).electron.getUpdateStatus?.().then(applyUpdateStatus).catch(() => {});
       (window as any).electron.getAutoLaunch?.().then((enabled: boolean) => setAutoLaunch(Boolean(enabled))).catch(() => {});
+      const unsubStatus = (window as any).electron.onUpdateStatus?.(applyUpdateStatus);
       const unsub = (window as any).electron.onUpdateMessage?.((msg: string) => {
         setUpdateMessage(msg);
-        setIsCheckingUpdates(false);
-        if (msg.includes('baixada') || msg.includes('pronta para') || msg.includes('Reiniciar')) {
-          setUpdateDownloaded(true);
-          setUpdateAvailable(false);
-        } else if (msg.includes('encontrada') || msg.includes('disponível') || msg.includes('Baixando')) {
-          setUpdateAvailable(true);
-          setUpdateDownloaded(false);
-        } else if (msg.includes('atualizado') || msg.includes('gerenciadas')) {
-          setUpdateAvailable(false);
-          setUpdateDownloaded(false);
-        }
       });
       const unsubDownloaded = (window as any).electron.onUpdateDownloaded?.((_ver: string) => {
         setUpdateDownloaded(true);
         setUpdateAvailable(false);
+        setStoreUpdateAvailable(false);
         setIsCheckingUpdates(false);
       });
       return () => {
         if ((window as any).electron.setModalActive) {
           (window as any).electron.setModalActive(false);
         }
+        unsubStatus?.();
         unsub?.();
         unsubDownloaded?.();
       };
@@ -1383,15 +1403,22 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
               <div className={styles.systemSection}>
                 <div className={styles.systemInfo}>
                   <span className={styles.systemLabel}>
-                    Concord Desktop v{appVersion} {isWindowsStore ? '(Microsoft Store)' : ''}
+                    Concord Desktop v{appVersion}
+                    {nativeVersion && nativeVersion !== appVersion ? ` · Core v${nativeVersion}` : ''}
+                    {isWindowsStore ? ' (Microsoft Store)' : ''}
                   </span>
                   <span className={styles.systemStatusText}>
-                    {isWindowsStore
-                      ? 'Atualizações gerenciadas automaticamente pela Microsoft Store'
-                      : (updateMessage || (updateDownloaded ? 'Atualização pronta para instalar!' : updateAvailable ? 'Baixando atualização...' : 'Aplicativo atualizado'))}
+                    {updateMessage ||
+                      (updateDownloaded
+                        ? 'Atualização pronta para aplicar!'
+                        : updateAvailable
+                          ? 'Baixando atualização...'
+                          : storeUpdateAvailable
+                            ? 'Atualização disponível na Microsoft Store'
+                            : 'Aplicativo atualizado')}
                   </span>
                 </div>
-                {isWindowsStore ? null : updateDownloaded ? (
+                {updateDownloaded ? (
                   <button
                     type="button"
                     className={styles.updateAppBtn}
@@ -1400,12 +1427,24 @@ export const ProfileModal: React.FC<Props> = ({ onClose, onUpdate, onUpdateServe
                       handleClose();
                       setTimeout(() => {
                         (window as any).electron?.installUpdate?.();
-                      }, 1200);
+                      }, updateKind === 'ota' ? 350 : 1200);
                     }}
-                    title="Reiniciar o Concord e aplicar a nova versão"
+                    title="Aplicar a nova versão do Concord"
                   >
                     <i className="fa-solid fa-rotate-right"></i>
-                    <span>Reiniciar para Atualizar</span>
+                    <span>{updateKind === 'ota' ? 'Atualizar Agora' : 'Reiniciar para Atualizar'}</span>
+                  </button>
+                ) : storeUpdateAvailable ? (
+                  <button
+                    type="button"
+                    className={styles.updateAppBtn}
+                    onClick={() => {
+                      (window as any).electron?.openStoreUpdate?.();
+                    }}
+                    title="Abrir a página do Concord na Microsoft Store para atualizar"
+                  >
+                    <i className="fa-brands fa-microsoft"></i>
+                    <span>Atualizar na Store</span>
                   </button>
                 ) : updateAvailable ? (
                   <button

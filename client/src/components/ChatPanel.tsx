@@ -21,6 +21,7 @@ import {
   deleteDmConversation,
   deleteDmMessage,
   isUuid,
+  isWithinMessageTtl,
 } from '../lib/supabase';
 import { playChimeSound } from '../hooks/useAudio';
 import { CrunchyrollIcon, NetflixIcon, PrimeIcon, YouTubeIcon } from './MusicPanel';
@@ -1544,11 +1545,32 @@ export function ChatPanel({
     });
   }, [isDmMode, activeDmChat, dmMessages, messages, isServer, activeChannelId, room?.id, room?.code, systemNotificationsEnabled]);
 
-  // Filtrar por busca (se houver texto na pesquisa)
+  // Expiração automática em tempo real (24h) para mensagens de servidor e DMs enquanto o app está aberto
+  useEffect(() => {
+    const pruneExpired = () => {
+      setDmMessages((prev) => {
+        const next = prev.filter((m) => isWithinMessageTtl(m.createdAt));
+        return next.length === prev.length ? prev : next;
+      });
+
+      const currentMsgs = useAppStore.getState().messages;
+      const freshMsgs = currentMsgs.filter((m) => !m.sentAt || isWithinMessageTtl(m.sentAt));
+      if (freshMsgs.length !== currentMsgs.length) {
+        useAppStore.getState().setMessages(freshMsgs);
+      }
+    };
+
+    pruneExpired();
+    const timer = setInterval(pruneExpired, 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Filtrar por busca (se houver texto na pesquisa) e garantir TTL de 24h
   const displayedMessages = useMemo(() => {
+    const fresh = channelMessages.filter((m) => !m.sentAt || isWithinMessageTtl(m.sentAt));
     const trimmed = searchQuery.trim().toLowerCase();
-    if (!trimmed) return channelMessages;
-    return channelMessages.filter(
+    if (!trimmed) return fresh;
+    return fresh.filter(
       (m) =>
         m.message.toLowerCase().includes(trimmed) ||
         m.userName.toLowerCase().includes(trimmed)
@@ -2432,6 +2454,14 @@ export function ChatPanel({
                           ? `Bem-vindo ao #${activeChannel.name}! Seja o primeiro a falar!`
                           : 'Nenhuma mensagem ainda. Diga oi!'}
                       </p>
+                      {(isServer || isDmMode) && (
+                        <p className={styles.emptyTtlNotice}>
+                          <i className="fa-regular fa-clock" />
+                          <span>
+                            Mensagens temporárias: as mensagens duram 24h e desaparecem automaticamente.
+                          </span>
+                        </p>
+                      )}
                     </>
                   )}
                 </div>

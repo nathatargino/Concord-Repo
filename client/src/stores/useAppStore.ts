@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatMessage, MusicItem, RoomInfo, ServerChannel, ServerMember, UserInfo, WatchSession } from '../types';
+import type { ChatMessage, MusicFloatingMessage, MusicItem, MusicSkipVoteState, RoomInfo, ServerChannel, ServerMember, UserInfo, WatchSession } from '../types';
 import { 
   getRecentRooms, 
   getSavedUserTag, 
@@ -238,9 +238,30 @@ interface AppState {
   screenViewers: Array<{ id: string; name: string }>;
   setScreenViewers: (viewers: Array<{ id: string; name: string }>) => void;
 
-  // Modern Update Screen
+  // Music Room Vote-Skip & Floating Messages
+  musicSkipVote: MusicSkipVoteState | null;
+  setMusicSkipVote: (vote: MusicSkipVoteState | null) => void;
+  musicFloatingMessages: MusicFloatingMessage[];
+  addMusicFloatingMessage: (msg: MusicFloatingMessage) => void;
+  removeMusicFloatingMessage: (id: string) => void;
+  clearMusicFloatingMessages: () => void;
+
+  // Modern Update Screen & Client Outdated State
   isApplyingUpdate: boolean;
   setIsApplyingUpdate: (v: boolean) => void;
+  clientOutdated: {
+    reason: 'protocol' | 'native' | 'web';
+    message: string;
+    minProtocolVersion: number;
+    clientProtocolVersion?: number;
+    latestWebVersion?: string;
+    minNativeVersion?: string;
+    storeProductId: string;
+    storeDeepLink: string;
+    storeWebUrl: string;
+    blocking: boolean;
+  } | null;
+  setClientOutdated: (payload: AppState['clientOutdated']) => void;
 
   // Full Room Cleanup
   resetRoomState: () => void;
@@ -704,10 +725,29 @@ export const useAppStore = create<AppState>((set) => ({
       amSharing: false,
       isScreenSharing: false,
       screenViewers: [],
+      musicSkipVote: null,
+      musicFloatingMessages: [],
     }),
+
+  musicSkipVote: null,
+  setMusicSkipVote: (musicSkipVote) => set({ musicSkipVote }),
+  musicFloatingMessages: [],
+  addMusicFloatingMessage: (msg) =>
+    set((s) => {
+      if (s.musicFloatingMessages.some((m) => m.id === msg.id)) return s;
+      const next = [...s.musicFloatingMessages, msg];
+      return { musicFloatingMessages: next.length > 24 ? next.slice(-24) : next };
+    }),
+  removeMusicFloatingMessage: (id) =>
+    set((s) => ({
+      musicFloatingMessages: s.musicFloatingMessages.filter((m) => m.id !== id),
+    })),
+  clearMusicFloatingMessages: () => set({ musicFloatingMessages: [] }),
 
   isApplyingUpdate: false,
   setIsApplyingUpdate: (isApplyingUpdate) => set({ isApplyingUpdate }),
+  clientOutdated: null,
+  setClientOutdated: (clientOutdated) => set({ clientOutdated }),
 }));
 
 export function isActiveMusicRoomState(state: {
