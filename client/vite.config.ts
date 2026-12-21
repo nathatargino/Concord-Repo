@@ -1,10 +1,22 @@
 // @ts-nocheck
+import fs from 'fs'
+import path from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import electron from 'vite-plugin-electron'
 
+const clientPkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'))
+const releaseMeta = fs.existsSync(path.resolve(__dirname, 'release-meta.json'))
+  ? JSON.parse(fs.readFileSync(path.resolve(__dirname, 'release-meta.json'), 'utf8'))
+  : {}
+
 export default defineConfig({
   base: '/',
+  define: {
+    __APP_WEB_VERSION__: JSON.stringify(clientPkg.version || '1.0.0'),
+    __APP_PROTOCOL_VERSION__: JSON.stringify(Number(releaseMeta.protocolVersion || 1)),
+    __APP_STORE_PRODUCT_ID__: JSON.stringify(releaseMeta.storeProductId || '9NKKNDB9VNJ9'),
+  },
   plugins: [
     react(),
     {

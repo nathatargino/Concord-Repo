@@ -31,6 +31,7 @@ electron_1.ipcRenderer.invoke('get-initial-deep-link').then((url) => {
 }).catch(() => { });
 const electronBridge = {
     getAppVersion: () => electron_1.ipcRenderer.invoke('get-app-version'),
+    getVersionInfo: () => electron_1.ipcRenderer.invoke('get-version-info'),
     isWindowsStore: () => electron_1.ipcRenderer.invoke('is-windows-store'),
     checkForUpdates: () => electron_1.ipcRenderer.send('check-for-updates'),
     getUpdateStatus: () => electron_1.ipcRenderer.invoke('get-update-status'),
@@ -42,6 +43,8 @@ const electronBridge = {
         };
     },
     installUpdate: () => electron_1.ipcRenderer.send('install-update'),
+    openStoreUpdate: () => electron_1.ipcRenderer.invoke('open-store-update'),
+    notifyOtaHealthy: () => electron_1.ipcRenderer.send('ota-boot-healthy'),
     onUpdateDownloaded: (callback) => {
         const subscription = (_event, version) => callback(version);
         electron_1.ipcRenderer.on('update-downloaded', subscription);
@@ -136,6 +139,14 @@ const electronBridge = {
     getScreenSources: () => electron_1.ipcRenderer.invoke('get-screen-sources'),
     selectScreenSource: (data) => electron_1.ipcRenderer.invoke('select-screen-source', data),
     showNotification: (options) => electron_1.ipcRenderer.send('show-chat-notification', options),
+    showMusicVoteNotification: (options) => electron_1.ipcRenderer.send('show-music-vote-notification', options),
+    onMusicSkipVoteAction: (cb) => {
+        const subscription = (_event, data) => cb(data);
+        electron_1.ipcRenderer.on('music-skip-vote-action', subscription);
+        return () => {
+            electron_1.ipcRenderer.removeListener('music-skip-vote-action', subscription);
+        };
+    },
     openGoogleAuth: (url) => electron_1.ipcRenderer.invoke('open-google-auth', url),
     cancelGoogleAuth: () => electron_1.ipcRenderer.send('cancel-google-auth'),
     getKeybinds: () => electron_1.ipcRenderer.invoke('get-keybinds'),

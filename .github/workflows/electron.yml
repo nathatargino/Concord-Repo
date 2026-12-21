@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      skip_msstore:
+        description: 'Pular envio automático para a Microsoft Store'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -62,6 +68,17 @@ jobs:
           EVS_PASSWD: ${{ secrets.EVS_PASSWD || 'Chosen@123' }}
           VITE_GIPHY_API_KEY: ${{ secrets.VITE_GIPHY_API_KEY || 'gD2L1Yb68ZOGLLvErUw4BMuyLIdgyVzx' }}
         run: pnpm --filter client run electron:ci
+
+      - name: Build OTA Web Bundle & Manifest
+        shell: bash
+        env:
+          MSSTORE_APP_ID: ${{ secrets.MSSTORE_APP_ID || '9NKKNDB9VNJ9' }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [[ "$TAG" == v* ]]; then
+            export OTA_VERSION="${TAG#v}"
+          fi
+          pnpm --filter client run build:web-bundle
 
       - name: List release artifacts
         shell: bash
@@ -131,13 +148,74 @@ jobs:
           BLOCKMAP=$(find client/release -maxdepth 1 -name "*.exe.blockmap" | head -1)
           LATESTYML=$(find client/release -maxdepth 1 -name "latest.yml" | head -1)
           MSIX=$(find client/release -maxdepth 1 \( -name "*.msix" -o -name "*.appx" -o -name "*.msixbundle" -o -name "*.appxbundle" \) | head -1)
+          WEBBUNDLE=$(find client/release -maxdepth 1 -name "concord-web-bundle.zip" | head -1)
+          WEBMANIFEST=$(find client/release -maxdepth 1 -name "web-manifest.json" | head -1)
 
           echo "EXE: $EXE"
           echo "BLOCKMAP: $BLOCKMAP"
           echo "LATEST.YML: $LATESTYML"
           echo "MSIX: $MSIX"
+          echo "WEB BUNDLE: $WEBBUNDLE"
+          echo "WEB MANIFEST: $WEBMANIFEST"
 
-          [ -n "$EXE" ]       && upload_with_retry "$EXE"
-          [ -n "$BLOCKMAP" ]  && upload_with_retry "$BLOCKMAP"
-          [ -n "$LATESTYML" ] && upload_with_retry "$LATESTYML"
-          [ -n "$MSIX" ]      && upload_with_retry "$MSIX"
+          [ -n "$EXE" ]         && upload_with_retry "$EXE"
+          [ -n "$BLOCKMAP" ]    && upload_with_retry "$BLOCKMAP"
+          [ -n "$LATESTYML" ]   && upload_with_retry "$LATESTYML"
+          [ -n "$MSIX" ]        && upload_with_retry "$MSIX"
+          [ -n "$WEBBUNDLE" ]   && upload_with_retry "$WEBBUNDLE"
+          [ -n "$WEBMANIFEST" ] && upload_with_retry "$WEBMANIFEST"
+
+      - name: Check Microsoft Store CI secrets
+        id: msstore_check
+        shell: pwsh
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+        run: |
+          $skip = "${{ inputs.skip_msstore }}" -eq "true"
+          $hasAll = (-not [string]::IsNullOrWhiteSpace($env:MSSTORE_TENANT_ID)) -and
+                    (-not [string]::IsNullOrWhiteSpace($env:MSSTORE_SELLER_ID)) -and
+                    (-not [string]::IsNullOrWhiteSpace($env:MSSTORE_CLIENT_ID)) -and
+                    (-not [string]::IsNullOrWhiteSpace($env:MSSTORE_CLIENT_SECRET))
+          if ($skip) {
+            Write-Host "::notice::Envio para Microsoft Store ignorado via input skip_msstore=true."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "enabled=false"
+          } elseif ($hasAll) {
+            Write-Host "Credenciais da Microsoft Store detectadas. Publicação automática habilitada!"
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "enabled=true"
+          } else {
+            Write-Host "::warning::Secrets da Microsoft Store (MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID, MSSTORE_CLIENT_SECRET) não configurados. Consulte docs/microsoft-store-ci-setup.md para ativar o envio automático do MSIX."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "enabled=false"
+          }
+
+      - name: Setup Microsoft Store Developer CLI
+        if: steps.msstore_check.outputs.enabled == 'true'
+        uses: microsoft/microsoft-store-apppublisher@v1.4
+
+      - name: Publish MSIX to Microsoft Store
+        if: steps.msstore_check.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          MSSTORE_APP_ID: ${{ secrets.MSSTORE_APP_ID || '9NKKNDB9VNJ9' }}
+        run: |
+          $msix = Get-ChildItem -Path client/release -Filter "*.msix" | Select-Object -First 1
+          if (-not $msix) {
+            throw "Pacote .msix não encontrado em client/release para publicação na Microsoft Store."
+          }
+
+          Write-Host "Configurando credenciais msstore para AppId $env:MSSTORE_APP_ID..."
+          msstore reconfigure `
+            --tenantId "$env:MSSTORE_TENANT_ID" `
+            --sellerId "$env:MSSTORE_SELLER_ID" `
+            --clientId "$env:MSSTORE_CLIENT_ID" `
+            --clientSecret "$env:MSSTORE_CLIENT_SECRET"
+
+          Write-Host "Publicando $($msix.FullName) na Microsoft Store (AppId: $env:MSSTORE_APP_ID)..."
+          msstore publish "$($msix.FullName)" --appId "$env:MSSTORE_APP_ID"
+          Write-Host "Submissão na Microsoft Store enviada com sucesso!"

@@ -2,6 +2,7 @@ import type { ThemeMode, ThemePreferences, ThemeTokens } from './types';
 import {
   CUSTOM_THEMES_CHANGED_EVENT,
   DEFAULT_THEME_PRESET_ID,
+  RETIRED_THEME_IDS,
   getAllThemePresets,
   getThemePreset,
   isThemePresetId,
@@ -171,8 +172,10 @@ let storageListenerRegistered = false;
 
 export function initTheme(): ThemeMode {
   snapshotInitialized = false;
+  const rawStoredPreset = readStorage(THEME_PRESET_KEY);
+  const needsFallbackPersist = Boolean(rawStoredPreset && (RETIRED_THEME_IDS.has(rawStoredPreset) || !isThemePresetId(rawStoredPreset)));
   const prefs = getThemePreferences();
-  applyThemePreferences(prefs, false);
+  applyThemePreferences(prefs, needsFallbackPersist);
   if (!storageListenerRegistered && typeof window !== 'undefined') {
     storageListenerRegistered = true;
     window.addEventListener('storage', (e: StorageEvent) => {

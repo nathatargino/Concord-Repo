@@ -1,8 +1,13 @@
 import { Server, Socket } from 'socket.io';
 import {
+  ClientMeta,
+  ClientOutdatedPayload,
   ClientToServerEvents,
   InterServerEvents,
+  MusicFloatingMessage,
   MusicItem,
+  MusicSkipVoteEndedPayload,
+  MusicSkipVoteState,
   RoomInfo,
   ServerChannel,
   ServerToClientEvents,
@@ -18,7 +23,47 @@ type IoSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEv
 // ─── ROOM MANAGER ──────────────────────────────────────────────────────────────
 
 const ROOM_DURATION_MS = 14 * 60 * 60 * 1000; // 14 hours
+const MESSAGE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours — mensagens temporárias em servidores e DMs
 const ROOM_CODE_LENGTH = 6;
+
+function isMessageWithin24h(sentAt?: number | string | null): boolean {
+  if (sentAt === undefined || sentAt === null) return true;
+  const ts = typeof sentAt === 'number' ? sentAt : new Date(sentAt).getTime();
+  if (!Number.isFinite(ts) || ts <= 0) return true;
+  return Date.now() - ts < MESSAGE_TTL_MS;
+}
+
+function pruneExpiredRoomMessages(room: RoomState): void {
+  if (!room.messageHistory.length) return;
+  const cutoff = Date.now() - MESSAGE_TTL_MS;
+  room.messageHistory = room.messageHistory.filter((m) => !m.sentAt || m.sentAt >= cutoff);
+}
+const MIN_PROTOCOL_VERSION = Math.max(1, Number(process.env.MIN_PROTOCOL_VERSION || 1));
+const HUB_STORE_PRODUCT_ID = process.env.STORE_PRODUCT_ID || '9NKKNDB9VNJ9';
+
+function buildOutdatedPayload(clientProtocolVersion: number | undefined, blocking: boolean): ClientOutdatedPayload {
+  return {
+    reason: 'protocol',
+    message: blocking
+      ? 'Sua versão do Concord está desatualizada e incompatível com as chamadas de voz atuais. Atualize o aplicativo para entrar na call com seus amigos.'
+      : 'Há uma nova atualização importante do Concord disponível. Atualize para evitar problemas em chamadas de voz.',
+    minProtocolVersion: MIN_PROTOCOL_VERSION,
+    clientProtocolVersion,
+    storeProductId: HUB_STORE_PRODUCT_ID,
+    storeDeepLink: `ms-windows-store://pdp/?productid=${HUB_STORE_PRODUCT_ID}`,
+    storeWebUrl: `https://apps.microsoft.com/detail/${HUB_STORE_PRODUCT_ID}`,
+    blocking,
+  };
+}
+
+function isProtocolOutdated(meta?: ClientMeta): boolean {
+  if (MIN_PROTOCOL_VERSION <= 1) {
+    // Enquanto o protocolo mínimo for 1, apenas bloqueia se o cliente reportar explicitamente < 1
+    return typeof meta?.protocolVersion === 'number' && meta.protocolVersion < MIN_PROTOCOL_VERSION;
+  }
+  const clientProto = typeof meta?.protocolVersion === 'number' ? meta.protocolVersion : 0;
+  return clientProto < MIN_PROTOCOL_VERSION;
+}
 
 export interface StoredMessage {
   userName: string;
@@ -30,6 +75,17 @@ export interface StoredMessage {
   channelId?: string;
   avatarUrl?: string | null;
   sentAt?: number;
+}
+
+export interface MusicSkipVoteInternal {
+  token: number;
+  trackTitle: string;
+  initiatedBy: string;
+  initiatedBySocketId: string;
+  yesVoters: Map<string, string>; // voterKey -> socketId
+  noVoters: Map<string, string>;  // voterKey -> socketId
+  expiresAt: number;
+  timer: NodeJS.Timeout | null;
 }
 
 export interface RoomState {
@@ -59,6 +115,7 @@ export interface RoomState {
   currentMusicPausedPosition: number | null;
   currentMusicEndedVoters: Set<string>;
   musicEndedTimer?: NodeJS.Timeout | null;
+  skipVote?: MusicSkipVoteInternal | null;
   watchSession: WatchSession | null;
   messageHistory: StoredMessage[];
   knownMembers?: Map<string, any>;
@@ -442,6 +499,94 @@ function broadcastQueueUpdate(io: IoServer, room: RoomState) {
   io.to(room.id).emit('music_queue_update', [...room.musicQueue]);
 }
 
+const MUSIC_SKIP_VOTE_DURATION_MS = 25_000;
+const MUSIC_SKIP_THRESHOLD_RATIO = 0.30;
+const FLOATING_MSG_RATE_LIMIT_MS = 350;
+const lastFloatingMessageAt = new Map<string, number>();
+
+function isRoomOwnerForMusic(room: RoomState, socket: IoSocket): boolean {
+  const u = room.users.get(socket.id);
+  const pid = socket.data.persistentId || u?.persistentId;
+  const uid = socket.data.userId;
+  if (room.adminIds.includes(socket.id)) return true;
+  if (pid && room.adminPersistentIds.includes(pid)) return true;
+  if (u?.role === 'owner') return true;
+  if (room.ownerId && (room.ownerId === socket.id || (uid && room.ownerId === uid) || (pid && room.ownerId === pid))) {
+    return true;
+  }
+  return false;
+}
+
+function getVoterKey(socket: IoSocket): string {
+  return socket.data.persistentId || socket.data.userId || socket.id;
+}
+
+function computeRequiredSkipVotes(totalEligible: number): number {
+  if (totalEligible <= 1) return 1;
+  return Math.max(2, Math.ceil(totalEligible * MUSIC_SKIP_THRESHOLD_RATIO));
+}
+
+function buildSkipVotePayload(room: RoomState, vote: MusicSkipVoteInternal, isNew = false): MusicSkipVoteState {
+  const totalEligible = Math.max(1, room.users.size);
+  const requiredVotes = computeRequiredSkipVotes(totalEligible);
+  const yesCount = vote.yesVoters.size;
+  const noCount = vote.noVoters.size;
+  const percent = Math.min(100, Math.round((yesCount / totalEligible) * 100));
+
+  const yesVoterIds: string[] = [];
+  for (const [k, sid] of vote.yesVoters.entries()) {
+    yesVoterIds.push(k);
+    if (sid && sid !== k) yesVoterIds.push(sid);
+  }
+  const noVoterIds: string[] = [];
+  for (const [k, sid] of vote.noVoters.entries()) {
+    noVoterIds.push(k);
+    if (sid && sid !== k) noVoterIds.push(sid);
+  }
+
+  return {
+    roomId: room.id,
+    roomName: room.name || `Sala de Música ${room.code}`,
+    token: vote.token,
+    trackTitle: vote.trackTitle,
+    initiatedBy: vote.initiatedBy,
+    initiatedBySocketId: vote.initiatedBySocketId,
+    yesCount,
+    noCount,
+    totalEligible,
+    requiredVotes,
+    percent,
+    expiresAt: vote.expiresAt,
+    yesVoterIds,
+    noVoterIds,
+    isNew,
+  };
+}
+
+function clearMusicSkipVote(
+  io: IoServer | null,
+  room: RoomState,
+  result?: MusicSkipVoteEndedPayload['result'],
+  actorName?: string
+) {
+  const active = room.skipVote;
+  if (!active) return;
+  if (active.timer) {
+    clearTimeout(active.timer);
+    active.timer = null;
+  }
+  room.skipVote = null;
+  if (io && result) {
+    io.to(room.id).emit('music_skip_vote_ended', {
+      roomId: room.id,
+      token: active.token,
+      result,
+      trackTitle: active.trackTitle,
+      actorName,
+    });
+  }
+}
+
 function clearMusicEndedVote(room: RoomState) {
   if (room.musicEndedTimer) {
     clearTimeout(room.musicEndedTimer);
@@ -450,8 +595,9 @@ function clearMusicEndedVote(room: RoomState) {
   room.currentMusicEndedVoters.clear();
 }
 
-function clearCurrentMusicState(room: RoomState) {
+function clearCurrentMusicState(room: RoomState, io?: IoServer) {
   clearMusicEndedVote(room);
+  clearMusicSkipVote(io || null, room, io ? 'cancelled' : undefined);
   room.currentMusicToken = null;
   room.currentMusicVideoId = null;
   room.currentMusicStartTime = null;
@@ -486,13 +632,17 @@ function emitCurrentMusicToSocket(targetSocket: IoSocket, room: RoomState) {
       room.currentMusicTitle || undefined
     );
   }
+  if (room.isMusicRoom && room.skipVote && room.skipVote.token === room.currentMusicToken) {
+    targetSocket.emit('music_skip_vote_update', buildSkipVotePayload(room, room.skipVote, false));
+  }
 }
 
 function playNextInQueue(io: IoServer, room: RoomState) {
   clearMusicEndedVote(room);
+  clearMusicSkipVote(io, room, 'cancelled');
   if (room.musicQueue.length === 0) {
     const prevToken = room.currentMusicToken ?? 0;
-    clearCurrentMusicState(room);
+    clearCurrentMusicState(room, io);
     io.to(room.id).emit('stop_youtube', prevToken);
     return;
   }
@@ -514,8 +664,51 @@ function playNextInQueue(io: IoServer, room: RoomState) {
 // ─── REGISTER HUB ──────────────────────────────────────────────────────────────
 
 export function registerHub(io: IoServer, supabaseClient?: any) {
+  // Limpeza periódica (a cada 10 min) de mensagens com mais de 24h (memória + Supabase)
+  const runExpiredMessagesPurge = async () => {
+    const cutoffMs = Date.now() - MESSAGE_TTL_MS;
+    const cutoffIso = new Date(cutoffMs).toISOString();
+
+    for (const room of rooms.values()) {
+      pruneExpiredRoomMessages(room);
+    }
+
+    for (const [key, list] of pendingDirectMessages.entries()) {
+      const kept = list.filter((m: any) => isMessageWithin24h(m?.createdAt));
+      if (kept.length === 0) pendingDirectMessages.delete(key);
+      else if (kept.length !== list.length) pendingDirectMessages.set(key, kept);
+    }
+
+    if (supabaseClient) {
+      try {
+        await supabaseClient.from('messages').delete().lt('created_at', cutoffIso);
+      } catch {}
+      try {
+        await supabaseClient.from('direct_messages').delete().lt('created_at', cutoffIso);
+      } catch {}
+    }
+  };
+
+  setTimeout(() => { runExpiredMessagesPurge().catch(() => {}); }, 30_000);
+  setInterval(() => { runExpiredMessagesPurge().catch(() => {}); }, 10 * 60 * 1000);
+
   io.on('connection', (socket: IoSocket) => {
-    console.log(`[+] Connected: ${socket.id}`);
+    const auth = (socket.handshake?.auth || {}) as Record<string, any>;
+    const clientMeta: ClientMeta = {
+      webVersion: typeof auth.webVersion === 'string' ? auth.webVersion : undefined,
+      nativeVersion: typeof auth.nativeVersion === 'string' ? auth.nativeVersion : undefined,
+      protocolVersion: typeof auth.protocolVersion === 'number' ? auth.protocolVersion : undefined,
+      channel: auth.channel === 'web' || auth.channel === 'github' || auth.channel === 'msstore' ? auth.channel : undefined,
+    };
+    socket.data.clientMeta = clientMeta;
+
+    console.log(
+      `[+] Connected: ${socket.id}${clientMeta.webVersion ? ` (v${clientMeta.webVersion}, channel=${clientMeta.channel || 'unknown'}, proto=${clientMeta.protocolVersion ?? '?'})` : ''}`
+    );
+
+    if (isProtocolOutdated(clientMeta)) {
+      socket.emit('client_outdated', buildOutdatedPayload(clientMeta.protocolVersion, true));
+    }
 
     if (socket.recovered) {
       console.log(`[+] Connection state recovered for socket: ${socket.id}`);
@@ -1007,14 +1200,16 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       }
       console.log(`[Room] ${socket.id} (${user.name || 'anon'}) joined ${room.isServer ? 'server' : room.isMusicRoom ? 'music room' : 'room'} ${room.id} (code: ${room.code})`);
 
-      // Send message history to newly joined user (servers only)
+      // Send message history to newly joined user (servers only — últimas 24h)
       if (room.isServer) {
+        pruneExpiredRoomMessages(room);
         if (room.messageHistory.length > 0) {
-          // Use cached in-memory history (already loaded by a previous joiner this session)
+          // Use cached in-memory history (already filtered to last 24h)
           socket.emit('message_history', room.messageHistory, room.id);
         } else if (supabaseClient) {
-          // First join this session — load history from Supabase
+          // First join this session — load last 24h history from Supabase
           try {
+            const cutoffIso = new Date(Date.now() - MESSAGE_TTL_MS).toISOString();
             const isValidUUID = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
             let roomIdForQuery = isValidUUID(room.id) ? room.id : null;
             if (!roomIdForQuery && room.code) {
@@ -1031,6 +1226,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
                 .from('messages')
                 .select('sender_name, content, created_at, msg_type, file_url, file_name, channel_id, avatar_url')
                 .eq('room_id', roomIdForQuery)
+                .gte('created_at', cutoffIso)
                 .order('created_at', { ascending: true })
                 .limit(300);
 
@@ -1039,6 +1235,7 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
                   .from('messages')
                   .select('sender_name, content, created_at')
                   .eq('room_id', roomIdForQuery)
+                  .gte('created_at', cutoffIso)
                   .order('created_at', { ascending: true })
                   .limit(300);
                 data = fb.data as any;
@@ -1046,18 +1243,22 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
               }
 
               if (!error && data && data.length > 0) {
-                room.messageHistory = data.map((m: any) => ({
-                  userName: m.sender_name,
-                  message: m.content,
-                  timestamp: new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
-                  type: m.msg_type || 'text',
-                  url: m.file_url || undefined,
-                  filename: m.file_name || undefined,
-                  channelId: m.channel_id || undefined,
-                  avatarUrl: m.avatar_url || null,
-                  sentAt: new Date(m.created_at).getTime(),
-                }));
-                socket.emit('message_history', room.messageHistory, room.id);
+                room.messageHistory = data
+                  .filter((m: any) => isMessageWithin24h(m.created_at))
+                  .map((m: any) => ({
+                    userName: m.sender_name,
+                    message: m.content,
+                    timestamp: new Date(m.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }),
+                    type: m.msg_type || 'text',
+                    url: m.file_url || undefined,
+                    filename: m.file_name || undefined,
+                    channelId: m.channel_id || undefined,
+                    avatarUrl: m.avatar_url || null,
+                    sentAt: new Date(m.created_at).getTime(),
+                  }));
+                if (room.messageHistory.length > 0) {
+                  socket.emit('message_history', room.messageHistory, room.id);
+                }
               }
             }
           } catch (dbErr) {
@@ -1644,8 +1845,9 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       });
 
       const now = Date.now();
-      // Persist message in history for server rooms (up to 500 in-memory)
+      // Persist message in history for server rooms (up to 500 in-memory, 24h TTL)
       if (room.isServer) {
+        pruneExpiredRoomMessages(room);
         if (room.messageHistory.length >= 500) {
           room.messageHistory.shift();
         }
@@ -1918,13 +2120,119 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
       }
     });
 
+    // Helper: avalia o resultado atual de uma votação de pular música na Sala de Música
+    function evaluateMusicSkipVote(room: RoomState, voterSocket: IoSocket, votedYes: boolean) {
+      const activeVote = room.skipVote;
+      if (!activeVote) return;
+      const voterName = room.users.get(voterSocket.id)?.name || user.name || 'Ouvinte';
+
+      // Dono da sala votou "Sim" -> pula imediatamente!
+      if (votedYes && isRoomOwnerForMusic(room, voterSocket)) {
+        const title = activeVote.trackTitle;
+        clearMusicSkipVote(io, room, 'passed_owner', voterName);
+        clearCurrentMusicState(room);
+        playNextInQueue(io, room);
+        io.to(room.id).emit('toast_notification', `👑 ${voterName} (dono da sala) aprovou e pulou "${title}".`, 'info');
+        return;
+      }
+
+      const totalEligible = Math.max(1, room.users.size);
+      const requiredVotes = computeRequiredSkipVotes(totalEligible);
+      const yesCount = activeVote.yesVoters.size;
+      const noCount = activeVote.noVoters.size;
+
+      // Atingiu 30% ou mais (mínimo 2 votos quando há 2+ ouvintes) -> pula!
+      if (yesCount >= requiredVotes) {
+        const pct = Math.min(100, Math.round((yesCount / totalEligible) * 100));
+        const title = activeVote.trackTitle;
+        clearMusicSkipVote(io, room, 'passed');
+        clearCurrentMusicState(room);
+        playNextInQueue(io, room);
+        io.to(room.id).emit('toast_notification', `⏭️ Votação aprovada (${yesCount}/${totalEligible} • ${pct}%)! Pulando "${title}".`, 'success');
+        return;
+      }
+
+      // Se os votos "Não" tornaram matematicamente impossível atingir o necessário -> rejeitada!
+      const remaining = Math.max(0, totalEligible - yesCount - noCount);
+      if (yesCount + remaining < requiredVotes) {
+        const title = activeVote.trackTitle;
+        clearMusicSkipVote(io, room, 'rejected');
+        io.to(room.id).emit('toast_notification', `🎵 Votação rejeitada — "${title}" continua tocando!`, 'info');
+        return;
+      }
+
+      io.to(room.id).emit('music_skip_vote_update', buildSkipVotePayload(room, activeVote, false));
+    }
+
     // ─── MUSIC ACTION ──────────────────────────────────────────────
     socket.on('music_action', (action) => {
       const room = getCurrentRoom();
       if (!room) return;
 
       if (action === 'skip') {
-        clearCurrentMusicState(room);
+        if (!room.currentMusicVideoId || room.currentMusicToken === null) return;
+
+        // Salas de Música usam votação de 30% (ou pulo imediato pelo dono da sala)
+        if (room.isMusicRoom) {
+          const actorName = room.users.get(socket.id)?.name || user.name || 'Ouvinte';
+
+          if (isRoomOwnerForMusic(room, socket)) {
+            const title = room.currentMusicTitle || 'a música atual';
+            clearMusicSkipVote(io, room, 'passed_owner', actorName);
+            clearCurrentMusicState(room);
+            playNextInQueue(io, room);
+            io.to(room.id).emit('toast_notification', `👑 ${actorName} pulou "${title}".`, 'info');
+            return;
+          }
+
+          const totalEligible = Math.max(1, room.users.size);
+          if (totalEligible <= 1) {
+            clearMusicSkipVote(io, room, 'passed', actorName);
+            clearCurrentMusicState(room);
+            playNextInQueue(io, room);
+            return;
+          }
+
+          const voterKey = getVoterKey(socket);
+          // Se já existe uma votação ativa para esta faixa, registra voto "Sim"
+          if (room.skipVote && room.skipVote.token === room.currentMusicToken) {
+            room.skipVote.noVoters.delete(voterKey);
+            room.skipVote.yesVoters.set(voterKey, socket.id);
+            evaluateMusicSkipVote(room, socket, true);
+            return;
+          }
+
+          // Inicia uma nova votação de pular música
+          clearMusicSkipVote(io, room, 'cancelled');
+          const trackTitle = room.currentMusicTitle || room.currentMusicVideoId || 'Música atual';
+          const token = room.currentMusicToken;
+          const yesVoters = new Map<string, string>();
+          yesVoters.set(voterKey, socket.id);
+
+          const voteObj: MusicSkipVoteInternal = {
+            token,
+            trackTitle,
+            initiatedBy: actorName,
+            initiatedBySocketId: socket.id,
+            yesVoters,
+            noVoters: new Map<string, string>(),
+            expiresAt: Date.now() + MUSIC_SKIP_VOTE_DURATION_MS,
+            timer: null,
+          };
+
+          voteObj.timer = setTimeout(() => {
+            if (room.skipVote === voteObj) {
+              clearMusicSkipVote(io, room, 'expired');
+              io.to(room.id).emit('toast_notification', `⏱️ Tempo esgotado — "${trackTitle}" continua tocando.`, 'info');
+            }
+          }, MUSIC_SKIP_VOTE_DURATION_MS);
+
+          room.skipVote = voteObj;
+          io.to(room.id).emit('music_skip_vote_update', buildSkipVotePayload(room, voteObj, true));
+          return;
+        }
+
+        clearCurrentMusicState(room, io);
         playNextInQueue(io, room);
       } else if (action === 'pause') {
         if (!room.currentMusicPaused) {
@@ -1944,10 +2252,67 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
         io.to(room.id).emit('music_resume');
       } else if (action === 'clear') {
         room.musicQueue = [];
-        clearCurrentMusicState(room);
+        clearCurrentMusicState(room, io);
         io.to(room.id).emit('stop_youtube', 0);
         broadcastQueueUpdate(io, room);
       }
+    });
+
+    // ─── MUSIC SKIP VOTE (SIM / NÃO — UI OU NOTIFICAÇÃO NATIVA) ────
+    socket.on('music_skip_vote', (payload) => {
+      if (!payload || (payload.vote !== 'yes' && payload.vote !== 'no')) return;
+      const room = (payload.roomId ? rooms.get(payload.roomId) : null) || getCurrentRoom();
+      if (!room || !room.isMusicRoom || !room.skipVote) return;
+      if (typeof payload.token === 'number' && payload.token > 0 && room.skipVote.token !== payload.token) {
+        return;
+      }
+
+      const voterKey = getVoterKey(socket);
+      if (payload.vote === 'yes') {
+        room.skipVote.noVoters.delete(voterKey);
+        room.skipVote.yesVoters.set(voterKey, socket.id);
+      } else {
+        room.skipVote.yesVoters.delete(voterKey);
+        room.skipVote.noVoters.set(voterKey, socket.id);
+      }
+      evaluateMusicSkipVote(room, socket, payload.vote === 'yes');
+    });
+
+    // ─── MUSIC FLOATING MESSAGES & EMOJIS ──────────────────────────
+    socket.on('send_music_floating_message', (payload) => {
+      if (!payload || typeof payload.text !== 'string') return;
+      const room = (payload.roomId ? rooms.get(payload.roomId) : null) || getCurrentRoom();
+      if (!room || !room.isMusicRoom) return;
+
+      const trimmed = payload.text.trim().slice(0, 100);
+      if (!trimmed) return;
+
+      const now = Date.now();
+      const lastAt = lastFloatingMessageAt.get(socket.id) || 0;
+      if (now - lastAt < FLOATING_MSG_RATE_LIMIT_MS) return;
+      lastFloatingMessageAt.set(socket.id, now);
+
+      const roomUser = room.users.get(socket.id) || user;
+      const senderName = (roomUser?.name || user.name || 'Ouvinte').trim();
+      const senderAvatarUrl = roomUser?.avatarUrl || user.avatarUrl || null;
+
+      // Detecta se é composta apenas de emojis/espaços (até 6 codepoints visuais) para renderizar em destaque
+      const stripped = trimmed.replace(/\s+/g, '');
+      const hasAlphaNum = /[a-zA-Z0-9\u00C0-\u024F]/.test(stripped);
+      const isEmojiOnly = !hasAlphaNum && Array.from(stripped).length <= 8;
+
+      const msg: MusicFloatingMessage = {
+        id: (typeof payload.clientId === 'string' && payload.clientId.trim()) || `fl-${now}-${Math.random().toString(36).slice(2, 7)}`,
+        roomId: room.id,
+        senderId: socket.id,
+        senderName,
+        senderAvatarUrl,
+        text: trimmed,
+        isEmojiOnly,
+        createdAt: now,
+      };
+
+      io.to(room.id).emit('music_floating_message', msg);
     });
 
     // ─── MUSIC SEEK ────────────────────────────────────────────────
@@ -2144,6 +2509,12 @@ export function registerHub(io: IoServer, supabaseClient?: any) {
 
     // ─── JOIN VOICE ────────────────────────────────────────────────
     socket.on('join_voice', () => {
+      if (isProtocolOutdated(socket.data.clientMeta)) {
+        const payload = buildOutdatedPayload(socket.data.clientMeta?.protocolVersion, true);
+        socket.emit('client_outdated', payload);
+        socket.emit('toast_notification', payload.message, 'error');
+        return;
+      }
       const room = getCurrentRoom();
       if (!room) return;
       if (room.isMusicRoom) {

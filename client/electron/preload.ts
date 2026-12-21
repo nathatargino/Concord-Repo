@@ -1,19 +1,47 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 export interface UpdateStatusInfo {
-    status: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error' | 'disabled';
+    status:
+        | 'idle'
+        | 'checking'
+        | 'available'
+        | 'downloading'
+        | 'downloaded'
+        | 'not-available'
+        | 'store-update-available'
+        | 'store-update-required'
+        | 'error'
+        | 'disabled';
     version?: string;
     percent?: number;
     message?: string;
+    updateKind?: 'ota' | 'native' | 'store';
+    mandatory?: boolean;
+    storeDeepLink?: string;
+    storeWebUrl?: string;
+}
+
+export interface VersionInfo {
+    webVersion: string;
+    nativeVersion: string;
+    isWindowsStore: boolean;
+    isOtaActive: boolean;
+    stagedOtaVersion: string | null;
+    storeProductId: string;
+    storeDeepLink: string;
+    storeWebUrl: string;
 }
 
 export interface ElectronAPI {
     getAppVersion: () => Promise<string>;
+    getVersionInfo?: () => Promise<VersionInfo>;
     isWindowsStore?: () => Promise<boolean>;
     checkForUpdates: () => void;
     getUpdateStatus?: () => Promise<UpdateStatusInfo>;
     onUpdateStatus?: (callback: (status: UpdateStatusInfo) => void) => () => void;
     installUpdate?: () => void;
+    openStoreUpdate?: () => Promise<boolean>;
+    notifyOtaHealthy?: () => void;
     onUpdateDownloaded?: (callback: (version: string) => void) => () => void;
     onUpdateMessage: (callback: (message: string) => void) => () => void;
     minimize: () => void;
@@ -65,6 +93,17 @@ export interface ElectronAPI {
     selectScreenSource?: (data: { sourceId: string; withAudio: boolean }) => Promise<boolean>;
     /** Native Windows Notifications */
     showNotification?: (options: { userName: string; message: string; roomName?: string; avatarUrl?: string | null; forceShow?: boolean }) => void;
+    showMusicVoteNotification?: (options: {
+        roomId: string;
+        roomName?: string;
+        token: number;
+        trackTitle: string;
+        initiatedBy: string;
+        yesCount: number;
+        requiredVotes: number;
+        totalEligible: number;
+    }) => void;
+    onMusicSkipVoteAction?: (callback: (data: { roomId: string; token: number; vote: 'yes' | 'no' }) => void) => () => void;
     openGoogleAuth?: (url: string) => Promise<{ success: boolean; url?: string; canceled?: boolean }>;
     cancelGoogleAuth?: () => void;
     /** Global Keyboard Shortcuts (Keybinds) */
@@ -114,6 +153,7 @@ ipcRenderer.invoke('get-initial-deep-link').then((url: string | null) => {
 
 const electronBridge: ElectronAPI = {
     getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+    getVersionInfo: () => ipcRenderer.invoke('get-version-info'),
     isWindowsStore: () => ipcRenderer.invoke('is-windows-store'),
     checkForUpdates: () => ipcRenderer.send('check-for-updates'),
     getUpdateStatus: () => ipcRenderer.invoke('get-update-status'),
@@ -125,6 +165,8 @@ const electronBridge: ElectronAPI = {
         };
     },
     installUpdate: () => ipcRenderer.send('install-update'),
+    openStoreUpdate: () => ipcRenderer.invoke('open-store-update'),
+    notifyOtaHealthy: () => ipcRenderer.send('ota-boot-healthy'),
     onUpdateDownloaded: (callback: (version: string) => void) => {
         const subscription = (_event: any, version: string) => callback(version);
         ipcRenderer.on('update-downloaded', subscription);
@@ -220,6 +262,15 @@ const electronBridge: ElectronAPI = {
     selectScreenSource: (data: { sourceId: string; withAudio: boolean }) => ipcRenderer.invoke('select-screen-source', data),
     showNotification: (options: { userName: string; message: string; roomName?: string; avatarUrl?: string | null; forceShow?: boolean }) =>
         ipcRenderer.send('show-chat-notification', options),
+    showMusicVoteNotification: (options) =>
+        ipcRenderer.send('show-music-vote-notification', options),
+    onMusicSkipVoteAction: (cb: (data: { roomId: string; token: number; vote: 'yes' | 'no' }) => void) => {
+        const subscription = (_event: any, data: { roomId: string; token: number; vote: 'yes' | 'no' }) => cb(data);
+        ipcRenderer.on('music-skip-vote-action', subscription);
+        return () => {
+            ipcRenderer.removeListener('music-skip-vote-action', subscription);
+        };
+    },
     openGoogleAuth: (url: string) => ipcRenderer.invoke('open-google-auth', url),
     cancelGoogleAuth: () => ipcRenderer.send('cancel-google-auth'),
     getKeybinds: () => ipcRenderer.invoke('get-keybinds'),

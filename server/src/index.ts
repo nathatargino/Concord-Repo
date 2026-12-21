@@ -283,6 +283,98 @@ app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// ─── UNIFIED UPDATE MANIFEST (OTA + GITHUB + MICROSOFT STORE) ─────
+const UPDATE_REPO = process.env.UPDATE_GITHUB_REPO || 'nathatargino/Concord-Repo';
+const STORE_PRODUCT_ID = process.env.STORE_PRODUCT_ID || '9NKKNDB9VNJ9';
+const MIN_PROTOCOL_VERSION = Math.max(1, Number(process.env.MIN_PROTOCOL_VERSION || 1));
+const ENV_MIN_NATIVE_VERSION = (process.env.MIN_NATIVE_VERSION || '').trim() || undefined;
+const MANIFEST_CACHE_TTL_MS = 2 * 60 * 1000;
+const MANIFEST_FORCE_REFRESH_THROTTLE_MS = 15 * 1000;
+
+interface CachedManifestState {
+  data: Record<string, unknown> | null;
+  fetchedAt: number;
+}
+const manifestCache: CachedManifestState = { data: null, fetchedAt: 0 };
+
+app.get('/api/updates/manifest', async (req, res) => {
+  const now = Date.now();
+  const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+  const cacheAge = now - manifestCache.fetchedAt;
+  const canUseCache =
+    manifestCache.data !== null &&
+    ((!forceRefresh && cacheAge < MANIFEST_CACHE_TTL_MS) ||
+      (forceRefresh && cacheAge < MANIFEST_FORCE_REFRESH_THROTTLE_MS));
+
+  if (canUseCache && manifestCache.data) {
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return res.json(manifestCache.data);
+  }
+
+  const remoteUrl =
+    process.env.OTA_MANIFEST_URL ||
+    `https://github.com/${UPDATE_REPO}/releases/latest/download/web-manifest.json`;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    const response = await fetch(remoteUrl, {
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Concord-Server-Manifest-Proxy/1.0',
+      },
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) {
+      if (manifestCache.data) {
+        return res.json(manifestCache.data);
+      }
+      return res.status(response.status === 404 ? 404 : 502).json({
+        error: 'Manifesto de atualização indisponível no momento.',
+        minProtocolVersion: MIN_PROTOCOL_VERSION,
+        storeProductId: STORE_PRODUCT_ID,
+        storeDeepLink: `ms-windows-store://pdp/?productid=${STORE_PRODUCT_ID}`,
+        storeWebUrl: `https://apps.microsoft.com/detail/${STORE_PRODUCT_ID}`,
+      });
+    }
+
+    const raw: any = await response.json();
+    const enriched: Record<string, unknown> = {
+      ...raw,
+      minProtocolVersion: Math.max(
+        MIN_PROTOCOL_VERSION,
+        Number(raw?.minProtocolVersion || 1)
+      ),
+      minNativeVersion: ENV_MIN_NATIVE_VERSION || raw?.minNativeVersion || raw?.webVersion,
+      storeProductId: raw?.storeProductId || STORE_PRODUCT_ID,
+      storeDeepLink: raw?.storeDeepLink || `ms-windows-store://pdp/?productid=${raw?.storeProductId || STORE_PRODUCT_ID}`,
+      storeWebUrl: raw?.storeWebUrl || `https://apps.microsoft.com/detail/${raw?.storeProductId || STORE_PRODUCT_ID}`,
+      cachedAt: new Date(now).toISOString(),
+    };
+
+    manifestCache.data = enriched;
+    manifestCache.fetchedAt = now;
+
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return res.json(enriched);
+  } catch (err: any) {
+    console.warn('[Updates Manifest] Falha ao buscar manifesto remoto:', err?.message || err);
+    if (manifestCache.data) {
+      return res.json(manifestCache.data);
+    }
+    return res.status(502).json({
+      error: 'Erro ao consultar manifesto de atualização.',
+      minProtocolVersion: MIN_PROTOCOL_VERSION,
+      storeProductId: STORE_PRODUCT_ID,
+      storeDeepLink: `ms-windows-store://pdp/?productid=${STORE_PRODUCT_ID}`,
+      storeWebUrl: `https://apps.microsoft.com/detail/${STORE_PRODUCT_ID}`,
+    });
+  }
+});
+
 // ─── ROOM REST ENDPOINTS ──────────────────────────────────────────
 // POST /api/rooms — Create a new room (returns room info)
 app.post('/api/rooms', async (req, res) => {

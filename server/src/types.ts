@@ -27,6 +27,43 @@ export interface MusicItem {
   title?: string;
 }
 
+export interface MusicSkipVoteState {
+  roomId: string;
+  roomName: string;
+  token: number;
+  trackTitle: string;
+  initiatedBy: string;
+  initiatedBySocketId: string;
+  yesCount: number;
+  noCount: number;
+  totalEligible: number;
+  requiredVotes: number;
+  percent: number;
+  expiresAt: number;
+  yesVoterIds: string[];
+  noVoterIds: string[];
+  isNew?: boolean;
+}
+
+export interface MusicSkipVoteEndedPayload {
+  roomId: string;
+  token: number;
+  result: 'passed' | 'passed_owner' | 'rejected' | 'expired' | 'cancelled';
+  trackTitle: string;
+  actorName?: string;
+}
+
+export interface MusicFloatingMessage {
+  id: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatarUrl?: string | null;
+  text: string;
+  isEmojiOnly: boolean;
+  createdAt: number;
+}
+
 export interface WatchSession {
   roomId: string;
   platform: 'netflix' | 'prime' | 'crunchyroll';
@@ -111,6 +148,8 @@ export interface ClientToServerEvents {
   stop_screen_share: () => void;
   music_action: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
   music_seek: (time: number) => void;
+  music_skip_vote: (payload: { vote: 'yes' | 'no'; roomId?: string; token?: number }) => void;
+  send_music_floating_message: (payload: { text: string; roomId?: string; clientId?: string }) => void;
   remove_from_queue: (token: number) => void;
   reorder_queue: (oldIndex: number, newIndex: number) => void;
   update_media_state: (micMuted: boolean, callMuted: boolean) => void;
@@ -253,6 +292,9 @@ export interface ServerToClientEvents {
   user_started_screen_share: (userId: string, userName: string) => void;
   user_stopped_screen_share: (userId: string) => void;
   music_queue_update: (queue: MusicItem[]) => void;
+  music_skip_vote_update: (voteState: MusicSkipVoteState) => void;
+  music_skip_vote_ended: (payload: MusicSkipVoteEndedPayload) => void;
+  music_floating_message: (msg: MusicFloatingMessage) => void;
   toast_notification: (message: string, type: 'success' | 'error' | 'info') => void;
   watch_session_sync: (session: WatchSession | null) => void;
   watch_session_action: (data: { action: 'play' | 'pause' | 'seek'; positionSeconds?: number; senderId: string; senderName?: string; timestamp: number }) => void;
@@ -266,6 +308,28 @@ export interface ServerToClientEvents {
   server_unmuted: () => void;
   kicked_from_voice: (byName?: string) => void;
   kicked_from_room: () => void;
+  // Update & protocol compatibility events
+  client_outdated: (payload: ClientOutdatedPayload) => void;
+}
+
+export interface ClientMeta {
+  webVersion?: string;
+  nativeVersion?: string;
+  protocolVersion?: number;
+  channel?: 'web' | 'github' | 'msstore';
+}
+
+export interface ClientOutdatedPayload {
+  reason: 'protocol' | 'native' | 'web';
+  message: string;
+  minProtocolVersion: number;
+  clientProtocolVersion?: number;
+  latestWebVersion?: string;
+  minNativeVersion?: string;
+  storeProductId: string;
+  storeDeepLink: string;
+  storeWebUrl: string;
+  blocking: boolean;
 }
 
 export interface InterServerEvents {}
@@ -276,4 +340,5 @@ export interface SocketData {
   voiceRoomId?: string;
   persistentId?: string;
   userId?: string;
+  clientMeta?: ClientMeta;
 }

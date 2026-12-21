@@ -84,25 +84,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Se tiver tokens de autenticação mas NÃO for recuperação de senha: é login com Google/OAuth!
     if (hasOAuthTokens && !isRecoveryHash) {
+        const webAppUrl = 'https://concord-repo.pages.dev/' + search + hash;
         if (resetPasswordForm) resetPasswordForm.style.display = 'none';
         if (cardHeader) {
-            cardHeader.innerHTML = '<h2>✨ Autenticado com Sucesso!</h2><p>Login realizado com sucesso. Retornando ao aplicativo Concord...</p>';
+            cardHeader.innerHTML = '<h2>✨ Autenticado com Sucesso!</h2><p>Login realizado com sucesso. Redirecionando para o Concord...</p>';
         }
         if (resetFooter) {
-            resetFooter.innerHTML = '<a href="concord://auth/callback' + search + hash + '" class="btn btn-primary" style="display:inline-block;padding:12px 24px;border-radius:12px;text-decoration:none;color:#fff;background:#7c5cff;font-weight:600;margin-top:12px;">Abrir Concord Desktop</a>';
+            resetFooter.innerHTML = '<a href="' + webAppUrl + '" class="btn btn-primary" style="display:inline-block;padding:12px 24px;border-radius:12px;text-decoration:none;color:#fff;background:#7c5cff;font-weight:600;margin-top:12px;">Continuar no Concord Web</a>';
         }
-        try {
-            fetch('http://127.0.0.1:54321/auth/token', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ hash, search })
-            }).catch(() => {});
-        } catch (e) {}
-
-        window.location.href = 'concord://auth/callback' + search + hash;
-        setTimeout(() => {
-            try { window.close(); } catch(e) {}
-        }, 1500);
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 700) : null;
+        fetch('http://127.0.0.1:54321/auth/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hash, search }),
+            signal: ctrl ? ctrl.signal : undefined
+        })
+            .then((res) => (res.ok ? res.json() : { ok: false }))
+            .then((data) => {
+                if (timer) clearTimeout(timer);
+                if (data && data.ok) {
+                    if (cardHeader) {
+                        cardHeader.innerHTML = '<h2>✨ Autenticado no Concord Desktop!</h2><p>Você já pode fechar esta aba e voltar para o aplicativo.</p>';
+                    }
+                    setTimeout(() => { try { window.close(); } catch (e) {} }, 1200);
+                    return;
+                }
+                window.location.replace(webAppUrl);
+            })
+            .catch(() => {
+                if (timer) clearTimeout(timer);
+                window.location.replace(webAppUrl);
+            });
         return;
     }
 

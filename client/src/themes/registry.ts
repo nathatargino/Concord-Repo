@@ -19,6 +19,9 @@ import { findShopThemePresetById } from './shopPresets';
 
 export const DEFAULT_THEME_PRESET_ID = classicTheme.id;
 
+/** Temas descontinuados que devem ser removidos automaticamente da biblioteca de todos os usuários. */
+export const RETIRED_THEME_IDS: ReadonlySet<string> = new Set(['lavanda-gratis']);
+
 let previewThemePreset: ThemePreset | null = null;
 export function setPreviewThemePreset(preset: ThemePreset | null): void {
   previewThemePreset = preset;
@@ -151,7 +154,13 @@ function migrateLegacyCustomThemes(themes: ThemePreset[]): ThemePreset[] {
 function readCustomThemes(): ThemePreset[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY) || '[]');
-    return Array.isArray(parsed) ? migrateLegacyCustomThemes(parsed.filter(isValidThemePreset)) : [];
+    if (!Array.isArray(parsed)) return [];
+    const valid = parsed.filter(isValidThemePreset);
+    const active = valid.filter((t) => !RETIRED_THEME_IDS.has(t.id));
+    if (active.length !== valid.length) {
+      persistCustomThemes(active);
+    }
+    return migrateLegacyCustomThemes(active);
   } catch { return []; }
 }
 
@@ -198,6 +207,7 @@ export function getAllThemePresets(): ThemePreset[] {
 }
 export function importThemePreset(input: unknown): ThemePreset {
   if (!isValidThemePreset(input)) throw new Error('Arquivo de tema inválido. Confira o modelo de exemplo.');
+  if (RETIRED_THEME_IDS.has(input.id)) throw new Error('Este tema foi descontinuado e não está mais disponível.');
   if (THEME_PRESETS.some((p) => p.id === input.id)) throw new Error('Esse identificador já pertence a um tema do Concord.');
   const themes = readCustomThemes();
   if (themes.some((p) => p.id === input.id)) throw new Error('Já existe um tema importado com esse identificador.');
@@ -229,7 +239,7 @@ export function mergeStoredCustomThemes(serialized: string): void {
   try {
     const incoming: unknown = JSON.parse(serialized);
     if (!Array.isArray(incoming)) return;
-    const validIncoming = incoming.filter(isValidThemePreset);
+    const validIncoming = incoming.filter((item): item is ThemePreset => isValidThemePreset(item) && !RETIRED_THEME_IDS.has(item.id));
     if (validIncoming.length === 0) return;
     const current = readCustomThemes();
     const existingIds = new Set(current.map((p) => p.id));
@@ -241,7 +251,7 @@ export function mergeStoredCustomThemes(serialized: string): void {
 }
 
 export function ensureKnownThemePreset(id: unknown): boolean {
-  if (typeof id !== 'string' || !id) return false;
+  if (typeof id !== 'string' || !id || RETIRED_THEME_IDS.has(id)) return false;
   if (isThemePresetId(id)) return true;
   const shopPreset = findShopThemePresetById(id);
   if (!shopPreset) return false;

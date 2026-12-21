@@ -30,4 +30,11 @@ export {
   normalizePreset,
   toggleTheme,
 } from './engine';
+export {
+  syncPurchasedThemesToLibrary,
+  ensurePurchasedIdsInLibrary,
+  ensurePurchasedProductsInLibrary,
+  getCachedPurchasedThemeIds,
+  clearPurchasedThemeCache,
+} from './purchasedSync';
 export { useThemePreferences } from './useThemePreferences';

@@ -7,7 +7,11 @@
     (function() {
       try {
         var p = localStorage.getItem('concord_theme_preset');
-        document.documentElement.setAttribute('data-theme-preset', p || 'classic');
+        if (!p || p === 'lavanda-gratis') {
+          if (p === 'lavanda-gratis') localStorage.setItem('concord_theme_preset', 'classic');
+          p = 'classic';
+        }
+        document.documentElement.setAttribute('data-theme-preset', p);
         var t = localStorage.getItem('concord_theme');
         if (t === 'light') {
           document.documentElement.setAttribute('data-theme', 'light');
@@ -22,9 +26,9 @@
       }
     })();
   </script>
-  <link rel="icon" type="image/png" href="/logo.png" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="icon" type="image/png" href="/logo.png?v=5" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=5" />
+  <link rel="shortcut icon" href="/favicon.ico?v=5" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Concord</title>
   <!-- Google Fonts Inter + Silkscreen (Tema Minecraft) -->

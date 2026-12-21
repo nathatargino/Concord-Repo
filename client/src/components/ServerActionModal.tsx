@@ -34,6 +34,9 @@ export const ServerActionModal: React.FC = () => {
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'create-server' | 'join-server' | 'create-room' | 'create-music-room'>(actionModalTab);
+  const [lastCreateTab, setLastCreateTab] = useState<'create-server' | 'create-room' | 'create-music-room'>(
+    actionModalTab === 'join-server' ? 'create-server' : actionModalTab
+  );
   const [serverNameInput, setServerNameInput] = useState('');
   const [serverLogoUrl, setServerLogoUrl] = useState('');
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -47,8 +50,18 @@ export const ServerActionModal: React.FC = () => {
   // Sync tab with store when modal opens
   React.useEffect(() => {
     setActiveTab(actionModalTab);
+    if (actionModalTab !== 'join-server') {
+      setLastCreateTab(actionModalTab);
+    }
     setError('');
   }, [actionModalTab, isActionModalOpen]);
+
+  const isJoinMode = activeTab === 'join-server';
+  const selectCreateType = (tab: 'create-server' | 'create-room' | 'create-music-room') => {
+    setLastCreateTab(tab);
+    setActiveTab(tab);
+    setError('');
+  };
 
   if (!isActionModalOpen) return null;
 
@@ -211,7 +224,11 @@ export const ServerActionModal: React.FC = () => {
         roomCode.toUpperCase().startsWith('MUS-') ||
         /[?&]music=1/i.test(raw)
       );
-      const isServerRoom = !isMusicRoom && Boolean(supabaseRoom.is_server || roomCode.startsWith('SRV-') || activeTab === 'join-server');
+      const isServerRoom = !isMusicRoom && Boolean(
+        supabaseRoom.is_server ||
+        roomCode.toUpperCase().startsWith('SRV-') ||
+        /[?&]server=1/i.test(raw)
+      );
 
       if (isServerRoom) {
         await joinServerInSupabase(roomId);
@@ -397,48 +414,90 @@ export const ServerActionModal: React.FC = () => {
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerTitle}>
-            <i className={`fa-solid fa-layer-group ${styles.headerIcon}`} />
-            <span>Adicionar ao Concord</span>
+            <i className={`fa-solid ${isJoinMode ? 'fa-arrow-right-to-bracket' : 'fa-plus-circle'} ${styles.headerIcon}`} />
+            <span>{isJoinMode ? 'Entrar com Convite' : 'Criar no Concord'}</span>
           </div>
           <button className={styles.closeBtn} onClick={closeActionModal} aria-label="Fechar">
             <i className="fa-solid fa-xmark" />
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className={styles.tabs}>
+        {/* Nível 1: Separação clara entre CRIAR e ENTRAR */}
+        <div className={styles.modeSwitchBar} role="tablist" aria-label="Ação principal">
           <button
-            className={`${styles.tabBtn} ${activeTab === 'create-server' ? styles.active : ''}`}
-            onClick={() => { setActiveTab('create-server'); setError(''); }}
+            type="button"
+            role="tab"
+            aria-selected={!isJoinMode}
+            className={`${styles.modeSwitchBtn} ${!isJoinMode ? styles.modeSwitchActive : ''}`}
+            onClick={() => { setActiveTab(lastCreateTab); setError(''); }}
           >
-            <i className="fa-solid fa-plus-circle" />
-            <span>Criar Servidor</span>
+            <i className="fa-solid fa-plus" />
+            <span>Criar Novo</span>
           </button>
           <button
-            className={`${styles.tabBtn} ${activeTab === 'join-server' ? styles.active : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={isJoinMode}
+            className={`${styles.modeSwitchBtn} ${isJoinMode ? styles.modeSwitchActive : ''}`}
             onClick={() => { setActiveTab('join-server'); setError(''); }}
           >
             <i className="fa-solid fa-arrow-right-to-bracket" />
-            <span>Entrar em Servidor</span>
-          </button>
-          <button
-            className={`${styles.tabBtn} ${activeTab === 'create-room' ? styles.active : ''}`}
-            onClick={() => { setActiveTab('create-room'); setError(''); }}
-          >
-            <i className="fa-solid fa-bolt" />
-            <span>Sala Rápida (14h)</span>
-          </button>
-          <button
-            className={`${styles.tabBtn} ${activeTab === 'create-music-room' ? styles.active : ''}`}
-            onClick={() => { setActiveTab('create-music-room'); setError(''); }}
-          >
-            <i className="fa-solid fa-music" />
-            <span>Sala de Música</span>
+            <span>Entrar com Código / Link</span>
           </button>
         </div>
 
         {/* Body Content */}
         <div className={styles.body}>
+          {/* Nível 2 (somente no modo Criar): Escolha clara do tipo a criar */}
+          {!isJoinMode && (
+            <div className={styles.createTypeSection}>
+              <span className={styles.label}>O que você deseja criar?</span>
+              <div className={styles.createTypeGrid} role="tablist" aria-label="Tipo para criar">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'create-server'}
+                  className={`${styles.typeCard} ${activeTab === 'create-server' ? styles.typeCardActive : ''}`}
+                  onClick={() => selectCreateType('create-server')}
+                >
+                  <div className={styles.typeCardIcon}>
+                    <i className="fa-solid fa-server" />
+                  </div>
+                  <span className={styles.typeCardTitle}>Servidor</span>
+                  <span className={styles.typeCardBadge}>Permanente</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'create-room'}
+                  className={`${styles.typeCard} ${activeTab === 'create-room' ? styles.typeCardActiveRoom : ''}`}
+                  onClick={() => selectCreateType('create-room')}
+                >
+                  <div className={`${styles.typeCardIcon} ${styles.typeCardIconRoom}`}>
+                    <i className="fa-solid fa-bolt" />
+                  </div>
+                  <span className={styles.typeCardTitle}>Sala Rápida</span>
+                  <span className={styles.typeCardBadge}>14 horas</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'create-music-room'}
+                  className={`${styles.typeCard} ${activeTab === 'create-music-room' ? styles.typeCardActiveMusic : ''}`}
+                  onClick={() => selectCreateType('create-music-room')}
+                >
+                  <div className={`${styles.typeCardIcon} ${styles.typeCardIconMusic}`}>
+                    <i className="fa-solid fa-music" />
+                  </div>
+                  <span className={styles.typeCardTitle}>Sala de Música</span>
+                  <span className={styles.typeCardBadge}>14 horas</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className={styles.errorBox}>
               <i className="fa-solid fa-circle-exclamation" />
@@ -448,7 +507,7 @@ export const ServerActionModal: React.FC = () => {
 
           {/* TAB 1: CRIAR SERVIDOR */}
           {activeTab === 'create-server' && (
-            <form onSubmit={handleCreateServer} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleCreateServer} className={styles.form}>
               <p className={styles.description}>
                 Servidores são permanentes, com links reutilizáveis, múltiplos canais de texto e voz, e gestão de membros.
               </p>
@@ -503,11 +562,11 @@ export const ServerActionModal: React.FC = () => {
             </form>
           )}
 
-          {/* TAB 2: ENTRAR EM SERVIDOR */}
+          {/* TAB 2: ENTRAR EM SERVIDOR / SALA */}
           {activeTab === 'join-server' && (
-            <form onSubmit={handleJoinServer} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleJoinServer} className={styles.form}>
               <p className={styles.description}>
-                Insira o código de convite (ex: <code>SRV-ABC12</code>) ou cole o link completo do servidor que você recebeu.
+                Cole o link completo ou digite o código de convite de um <strong>Servidor</strong> (<code>SRV-...</code>), <strong>Sala Rápida</strong> ou <strong>Sala de Música</strong> (<code>MUS-...</code>).
               </p>
 
               <div className={styles.formGroup}>
@@ -515,7 +574,7 @@ export const ServerActionModal: React.FC = () => {
                 <input
                   type="text"
                   className={styles.input}
-                  placeholder="https://concord-repo.pages.dev/#/room/... ou SRV-XXXXX"
+                  placeholder="https://concord-repo.pages.dev/#/room/... ou SRV-XXXXX / MUS-XXXXX"
                   value={joinCodeInput}
                   onChange={(e) => setJoinCodeInput(e.target.value)}
                   autoFocus
@@ -524,27 +583,27 @@ export const ServerActionModal: React.FC = () => {
 
               <button type="submit" className={styles.primaryBtn} disabled={loading || !joinCodeInput.trim()}>
                 {loading ? <i className="fa-solid fa-spinner fa-spin" /> : <i className="fa-solid fa-arrow-right-to-bracket" />}
-                <span>{loading ? 'Entrando...' : 'Entrar no Servidor'}</span>
+                <span>{loading ? 'Entrando...' : 'Entrar agora'}</span>
               </button>
             </form>
           )}
 
           {/* TAB 3: CRIAR SALA RÁPIDA (14h) */}
           {activeTab === 'create-room' && (
-            <form onSubmit={handleCreateTempRoom} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleCreateTempRoom} className={styles.form}>
               <div className={styles.tempRoomCard}>
                 <div className={styles.tempRoomTitle}>
                   <i className="fa-solid fa-bolt" />
                   <span>Chamada Efêmera de 14 Horas</span>
                 </div>
                 <p className={styles.description} style={{ margin: 0 }}>
-                  Perfeita para reuniões pontuais, estudos em grupo, assistir vídeos juntos e jogar com amigos sem precisar gerenciar servidores.
+                  Ideal para reuniões rápidas, jogos e assistir vídeos juntos sem gerenciar servidores.
                 </p>
                 <ul className={styles.tempRoomFeatures}>
-                  <li><i className="fa-solid fa-check" /> Áudio HD com cancelamento de ruído e eco</li>
-                  <li><i className="fa-solid fa-check" /> Compartilhamento de tela em 60 FPS</li>
-                  <li><i className="fa-solid fa-check" /> YouTube e Streaming sincronizados</li>
-                  <li><i className="fa-solid fa-check" /> Expira automaticamente após 14 horas</li>
+                  <li><i className="fa-solid fa-check" /> Áudio HD sem ruído</li>
+                  <li><i className="fa-solid fa-check" /> Tela em 60 FPS</li>
+                  <li><i className="fa-solid fa-check" /> YouTube e Streaming</li>
+                  <li><i className="fa-solid fa-check" /> Expira em 14 horas</li>
                 </ul>
               </div>
 
@@ -573,20 +632,20 @@ export const ServerActionModal: React.FC = () => {
 
           {/* TAB 4: CRIAR SALA DE MÚSICA (14h) */}
           {activeTab === 'create-music-room' && (
-            <form onSubmit={handleCreateMusicRoom} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <form onSubmit={handleCreateMusicRoom} className={styles.form}>
               <div className={`${styles.tempRoomCard} ${styles.musicRoomCard}`}>
                 <div className={`${styles.tempRoomTitle} ${styles.musicRoomTitle}`}>
                   <i className="fa-solid fa-music" />
                   <span>Sala de Música Temporária (14 Horas)</span>
                 </div>
                 <p className={styles.description} style={{ margin: 0 }}>
-                  Espaço dedicado exclusivamente para ouvir músicas do YouTube em sincronia com seus amigos, sem distrações de voz, chat ou vídeos de streaming.
+                  Ouça músicas do YouTube em sincronia com amigos, sem distrações de voz ou chat completo.
                 </p>
                 <ul className={styles.tempRoomFeatures}>
-                  <li><i className="fa-solid fa-check" /> Reprodução e fila sincronizada via YouTube</li>
-                  <li><i className="fa-solid fa-check" /> Layout musical dedicado com modo Capa e Vídeo</li>
-                  <li><i className="fa-solid fa-check" /> Sem chamada de voz, chat ou streaming externo</li>
-                  <li><i className="fa-solid fa-check" /> Expira automaticamente após 14 horas</li>
+                  <li><i className="fa-solid fa-check" /> Fila sincronizada do YouTube</li>
+                  <li><i className="fa-solid fa-check" /> Votação para pular e emojis flutuantes</li>
+                  <li><i className="fa-solid fa-check" /> Modo Capa e Vídeo</li>
+                  <li><i className="fa-solid fa-check" /> Expira em 14 horas</li>
                 </ul>
               </div>
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import styles from './LoginModal.module.css';
-import { supabase, syncProfileAfterAuth, syncCloudUserData } from '../lib/supabase';
+import { supabase, syncProfileAfterAuth, syncCloudUserData, consumeWebOAuthCallbackPayload } from '../lib/supabase';
 import { useAppStore } from '../stores/useAppStore';
 import toast from 'react-hot-toast';
 
@@ -128,7 +128,31 @@ export const LoginModal: React.FC<Props> = ({ onLogin, initialError, onClose, in
       setIsGoogleLoading(false);
     };
 
+    const handleOAuthMessage = async (event: MessageEvent) => {
+      if (!event?.data || event.data.type !== 'concord-oauth-callback') return;
+      const ok = await consumeWebOAuthCallbackPayload({
+        hash: event.data.hash,
+        search: event.data.search,
+      });
+      if (ok) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          setIsGoogleLoading(false);
+          const { username: finalName, avatarUrl: finalAvatar } = await syncProfileAfterAuth(session.user);
+          await syncCloudUserData(session.user.id);
+          if (finalName) {
+            localStorage.setItem('concord_username', finalName);
+            localStorage.setItem('concord_username_v1', finalName);
+            savePrefsToElectron({ concord_username: finalName, concord_avatar_url: finalAvatar || '' });
+            toast.success(`Conectado com sucesso como ${finalName}!`);
+            onLogin(finalName);
+          }
+        }
+      }
+    };
+
     window.addEventListener('concord:google-auth-cancelled', handleAuthCancelled);
+    window.addEventListener('message', handleOAuthMessage);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && onClose) {
@@ -142,6 +166,7 @@ export const LoginModal: React.FC<Props> = ({ onLogin, initialError, onClose, in
     window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('concord:google-auth-cancelled', handleAuthCancelled);
+      window.removeEventListener('message', handleOAuthMessage);
       window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [onClose, isGoogleLoading]);
@@ -183,7 +208,17 @@ export const LoginModal: React.FC<Props> = ({ onLogin, initialError, onClose, in
       const isElectron = /electron/i.test(navigator.userAgent) || !!(window as any).electron;
       const redirectUrl = isElectron 
         ? 'http://127.0.0.1:54321/callback' 
-        : window.location.origin;
+        : `${window.location.origin}/`;
+
+      if (!isElectron) {
+        // Na Web, salva a rota atual para restaurar após o retorno do Google OAuth na mesma aba
+        try {
+          const currentHash = window.location.hash && window.location.hash.startsWith('#/')
+            ? window.location.hash
+            : '#/';
+          sessionStorage.setItem('concord_oauth_return_path', currentHash);
+        } catch {}
+      }
 
       const { data, error: authError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -223,48 +258,8 @@ export const LoginModal: React.FC<Props> = ({ onLogin, initialError, onClose, in
           } catch {}
         }, 1000);
       } else {
-        // Abre janela/aba externa pequena centralizada no navegador
-        const width = 500;
-        const height = 650;
-        const left = Math.max(0, Math.round(window.screen.width / 2 - width / 2));
-        const top = Math.max(0, Math.round(window.screen.height / 2 - height / 2));
-        const popup = window.open(
-          data.url,
-          'concord_google_auth',
-          `width=${width},height=${height},top=${top},left=${left},status=no,resizable=yes,scrollbars=yes`
-        );
-        popupRef.current = popup;
-
-        // Monitora se o usuário fechou o popup ou se a sessão foi concluída
-        if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-        pollTimerRef.current = setInterval(async () => {
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (session?.user) {
-              if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-              pollTimerRef.current = null;
-              setIsGoogleLoading(false);
-              if (popup && !popup.closed) {
-                try { popup.close(); } catch {}
-              }
-              const { username: finalName, avatarUrl: finalAvatar } = await syncProfileAfterAuth(session.user);
-              await syncCloudUserData(session.user.id);
-              if (finalName) {
-                localStorage.setItem('concord_username', finalName);
-                localStorage.setItem('concord_username_v1', finalName);
-                savePrefsToElectron({ concord_username: finalName, concord_avatar_url: finalAvatar || '' });
-                toast.success(`Conectado com sucesso como ${finalName}!`);
-                onLogin(finalName);
-              }
-              return;
-            }
-            if (popup && popup.closed) {
-              if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-              pollTimerRef.current = null;
-              setIsGoogleLoading(false);
-            }
-          } catch {}
-        }, 1000);
+        // Na Web, redireciona na mesma aba (evita bloqueio de popup e páginas em branco)
+        window.location.assign(data.url);
       }
     } catch (err: any) {
       console.error('Google Auth error:', err);

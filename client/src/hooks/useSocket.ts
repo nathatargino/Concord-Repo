@@ -6,14 +6,14 @@ import { useAudioStore } from '../stores/useAudioStore';
 import { playLeaveSound, playScreenShareStartSound, playScreenShareStopSound } from '../utils/soundEffects';
 import { showNativeChatNotification } from '../utils/nativeNotification';
 import { notifyInChat } from '../utils/systemMessage';
-import { getOrCreatePersistentId, getSavedUsername } from '../lib/supabase';
+import { getOrCreatePersistentId, getSavedUsername, isWithinMessageTtl } from '../lib/supabase';
 import {
   handleIncomingFriendRequest,
   handleIncomingFriendResponse,
   handleIncomingFriendCancelled,
   handleIncomingDirectMessage,
 } from '../lib/socialRealtime';
-import type { ChatMessage, MusicItem, RoomInfo, ServerChannel, UserInfo, WatchSession } from '../types';
+import type { ChatMessage, MusicFloatingMessage, MusicItem, MusicSkipVoteState, RoomInfo, ServerChannel, UserInfo, WatchSession } from '../types';
 
 // We re-declare minimal event interfaces here to avoid importing server types
 interface ServerToClientEvents {
@@ -49,6 +49,15 @@ interface ServerToClientEvents {
   user_started_screen_share: (userId: string, userName: string) => void;
   user_stopped_screen_share: (userId: string) => void;
   music_queue_update: (queue: MusicItem[]) => void;
+  music_skip_vote_update: (voteState: MusicSkipVoteState) => void;
+  music_skip_vote_ended: (payload: {
+    roomId: string;
+    token: number;
+    result: 'passed' | 'passed_owner' | 'rejected' | 'expired' | 'cancelled';
+    trackTitle: string;
+    actorName?: string;
+  }) => void;
+  music_floating_message: (msg: MusicFloatingMessage) => void;
   toast_notification: (message: string, type: 'success' | 'error' | 'info') => void;
   watch_session_sync: (session: WatchSession | null) => void;
   watch_session_action: (data: { action: 'play' | 'pause' | 'seek'; positionSeconds?: number; senderId: string; senderName?: string; timestamp: number }) => void;
@@ -60,6 +69,18 @@ interface ServerToClientEvents {
   server_unmuted: () => void;
   kicked_from_voice: (byName?: string) => void;
   kicked_from_room: () => void;
+  client_outdated: (payload: {
+    reason: 'protocol' | 'native' | 'web';
+    message: string;
+    minProtocolVersion: number;
+    clientProtocolVersion?: number;
+    latestWebVersion?: string;
+    minNativeVersion?: string;
+    storeProductId: string;
+    storeDeepLink: string;
+    storeWebUrl: string;
+    blocking: boolean;
+  }) => void;
   channel_created: (channel: ServerChannel) => void;
   channel_updated: (channel: ServerChannel) => void;
   channel_deleted: (channelId: string) => void;
@@ -119,6 +140,8 @@ interface ClientToServerEvents {
   }) => void;
   music_action: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
   music_seek: (time: number) => void;
+  music_skip_vote: (payload: { vote: 'yes' | 'no'; roomId?: string; token?: number }) => void;
+  send_music_floating_message: (payload: { text: string; roomId?: string; clientId?: string }) => void;
   remove_from_queue: (token: number) => void;
   reorder_queue: (oldIndex: number, newIndex: number) => void;
   music_ended: (token: number) => void;
@@ -195,7 +218,7 @@ export interface SocketCallbacks {
 //
 // ⚠️  Se web e desktop não se enxergam na mesma sala, provavelmente estão em servidores
 //      diferentes. Certifique-se de ter um .env.local com VITE_SERVER_URL=http://localhost:3001
-import { SOCKET_URL } from '../config';
+import { SOCKET_URL, APP_WEB_VERSION, APP_PROTOCOL_VERSION } from '../config';
 
 const APP_SOCKET_START_TIME = Date.now();
 
@@ -209,6 +232,7 @@ export function useSocket(callbacks: SocketCallbacks) {
   const store = useAppStore();
 
   useEffect(() => {
+    const hasElectron = typeof window !== 'undefined' && Boolean((window as any).electronAPI || (window as any).electron);
     const socket: ConcordSocket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       reconnection: true,
@@ -217,7 +241,25 @@ export function useSocket(callbacks: SocketCallbacks) {
       reconnectionDelayMax: 10000,
       randomizationFactor: 0.5,
       timeout: 45000,
+      auth: {
+        webVersion: APP_WEB_VERSION,
+        protocolVersion: APP_PROTOCOL_VERSION,
+        channel: hasElectron ? 'github' : 'web',
+      },
     });
+
+    // Enriquecer metadados de versão/canal do Electron assim que disponíveis (para reconexões futuras)
+    if (typeof window !== 'undefined' && (window as any).electronAPI?.getVersionInfo) {
+      (window as any).electronAPI.getVersionInfo().then((info: any) => {
+        if (!info) return;
+        socket.auth = {
+          webVersion: info.webVersion || APP_WEB_VERSION,
+          nativeVersion: info.nativeVersion,
+          protocolVersion: APP_PROTOCOL_VERSION,
+          channel: info.isWindowsStore ? 'msstore' : 'github',
+        };
+      }).catch(() => {});
+    }
 
     socketRef.current = socket;
     (window as any).__concord_socket = socket;
@@ -458,23 +500,26 @@ export function useSocket(callbacks: SocketCallbacks) {
       if (!Array.isArray(history) || history.length === 0) return;
       const appState = useAppStore.getState();
       const targetRoomId = historyRoomId || appState.room?.id || appState.room?.code;
-      const loaded: ChatMessage[] = history.map((msg: any) => {
-        const isSystem = msg.userName === 'Sistema' || (msg.type as string) === 'system' || (typeof msg.message === 'string' && msg.message.startsWith('O usuário ') && msg.message.includes(' executou o comando /'));
-        return {
-          id: msg.id || `msg-hist-${msg.sentAt || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          roomId: msg.roomId || targetRoomId,
-          userName: isSystem ? 'Sistema' : msg.userName,
-          message: msg.message,
-          timestamp: msg.timestamp,
-          isSystem,
-          type: msg.type || 'text',
-          url: msg.url,
-          filename: msg.filename,
-          channelId: msg.channelId || (appState.isServer ? 'ch-geral' : undefined),
-          avatarUrl: isSystem ? null : (msg.avatarUrl || null),
-          customRole: msg.customRole || null,
-        };
-      });
+      const loaded: ChatMessage[] = history
+        .filter((msg: any) => !msg?.sentAt || isWithinMessageTtl(msg.sentAt))
+        .map((msg: any) => {
+          const isSystem = msg.userName === 'Sistema' || (msg.type as string) === 'system' || (typeof msg.message === 'string' && msg.message.startsWith('O usuário ') && msg.message.includes(' executou o comando /'));
+          return {
+            id: msg.id || `msg-hist-${msg.sentAt || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            roomId: msg.roomId || targetRoomId,
+            userName: isSystem ? 'Sistema' : msg.userName,
+            message: msg.message,
+            timestamp: msg.timestamp,
+            isSystem,
+            type: msg.type || 'text',
+            url: msg.url,
+            filename: msg.filename,
+            channelId: msg.channelId || (appState.isServer ? 'ch-geral' : undefined),
+            avatarUrl: isSystem ? null : (msg.avatarUrl || null),
+            customRole: msg.customRole || null,
+            sentAt: typeof msg.sentAt === 'number' ? msg.sentAt : Date.now(),
+          };
+        });
       const currentMsgs = appState.messages;
       const existingSignatures = new Set(
         currentMsgs.map(m => `${m.roomId || ''}_${m.userName}_${m.message}_${m.timestamp}`)
@@ -495,6 +540,7 @@ export function useSocket(callbacks: SocketCallbacks) {
 
       // Agrupar mensagens de histórico em lote para evitar renderização sequencial individual (stutter)
       if (isHistory) {
+        if (sentAt && !isWithinMessageTtl(sentAt)) return;
         const histMsg: ChatMessage = {
           id: `msg-hist-${sentAt || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           roomId: targetRoomId,
@@ -508,6 +554,7 @@ export function useSocket(callbacks: SocketCallbacks) {
           channelId: channelId || (appState.isServer ? 'ch-geral' : undefined),
           avatarUrl: isSystem ? null : (avatarUrl || null),
           customRole: customRole || null,
+          sentAt: typeof sentAt === 'number' ? sentAt : Date.now(),
         };
         historyBatchBuffer.push(histMsg);
         if (historyBatchTimer) clearTimeout(historyBatchTimer);
@@ -606,6 +653,67 @@ export function useSocket(callbacks: SocketCallbacks) {
 
     socket.on('music_queue_update', (queue) => {
       store.setMusicQueue(queue);
+    });
+
+    socket.on('music_skip_vote_update', (voteState) => {
+      if (!voteState) return;
+      useAppStore.getState().setMusicSkipVote(voteState);
+
+      // Quando uma nova votação inicia, notifica todos os ouvintes (exceto quem iniciou)
+      if (voteState.isNew && voteState.initiatedBySocketId !== socket.id) {
+        const electron =
+          typeof window !== 'undefined' ? (window as any).electronAPI || (window as any).electron : null;
+
+        if (electron?.showMusicVoteNotification) {
+          electron.showMusicVoteNotification({
+            roomId: voteState.roomId,
+            roomName: voteState.roomName,
+            token: voteState.token,
+            trackTitle: voteState.trackTitle,
+            initiatedBy: voteState.initiatedBy,
+            yesCount: voteState.yesCount,
+            requiredVotes: voteState.requiredVotes,
+            totalEligible: voteState.totalEligible,
+          });
+        } else if (typeof window !== 'undefined' && 'Notification' in window) {
+          // Fallback Web: notificação do navegador quando a aba está em segundo plano
+          if (document.hidden && Notification.permission === 'granted') {
+            try {
+              const n = new Notification(`Votação • ${voteState.roomName || 'Sala de Música'}`, {
+                body: `${voteState.initiatedBy} quer pular "${voteState.trackTitle}" (${voteState.yesCount}/${voteState.requiredVotes})`,
+                icon: '/logo.png',
+              });
+              n.onclick = () => {
+                window.focus();
+                n.close();
+              };
+            } catch {}
+          }
+        }
+
+        // Se o usuário estiver navegando fora da Sala de Música, exibe toast de alerta imediato
+        const stateNow = useAppStore.getState();
+        if (stateNow.activeRailContext === 'home' || stateNow.room?.id !== voteState.roomId) {
+          toast(`🗳️ ${voteState.initiatedBy} iniciou votação para pular "${voteState.trackTitle}"!`, {
+            duration: 5000,
+          });
+        }
+      }
+    });
+
+    socket.on('music_skip_vote_ended', (payload) => {
+      const current = useAppStore.getState().musicSkipVote;
+      if (!current || !payload || current.token === payload.token || current.roomId === payload.roomId) {
+        useAppStore.getState().setMusicSkipVote(null);
+      }
+    });
+
+    socket.on('music_floating_message', (msg) => {
+      if (!msg || !msg.text) return;
+      useAppStore.getState().addMusicFloatingMessage(msg);
+      setTimeout(() => {
+        useAppStore.getState().removeMusicFloatingMessage(msg.id);
+      }, 9000);
     });
 
     socket.on('play_youtube', (videoId, startSeconds, token, requestedBy?, title?) => {
@@ -917,6 +1025,14 @@ export function useSocket(callbacks: SocketCallbacks) {
     socket.on('kicked_from_room', () => {
       store.addSystemMessage('Você foi expulso da sala por um administrador.');
       callbacksRef.current.onKickedFromRoom?.();
+    });
+
+    socket.on('client_outdated', (payload) => {
+      if (!payload) return;
+      useAppStore.getState().setClientOutdated(payload);
+      if (typeof window !== 'undefined' && (window as any).electronAPI?.checkForUpdates) {
+        (window as any).electronAPI.checkForUpdates();
+      }
     });
 
     socket.on('server_members' as any, (members: any[]) => {

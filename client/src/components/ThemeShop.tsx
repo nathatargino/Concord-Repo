@@ -9,6 +9,11 @@ import {
   isCustomThemePreset,
   setPreviewThemePreset,
 } from '../themes/registry';
+import {
+  ensurePurchasedProductsInLibrary,
+  getCachedPurchasedThemeIds,
+  syncPurchasedThemesToLibrary,
+} from '../themes/purchasedSync';
 import { SHOP_PRODUCTS, themeForShopProduct, type ShopProduct } from '../themes/shopPresets';
 import type { ThemePreset } from '../themes/types';
 import toast from 'react-hot-toast';
@@ -26,17 +31,6 @@ const themeFor = themeForShopProduct;
 const COMBO_DISCOUNT_PERCENT = 10;
 const applyComboDiscount = (rawCents: number) =>
   rawCents > 0 ? Math.max(1, Math.round((rawCents * (100 - COMBO_DISCOUNT_PERCENT)) / 100)) : 0;
-
-let cachedPurchasesState: { userId: string; ids: string[] } | null = null;
-const readInitialPurchaseCache = (): { ids: string[]; hasCache: boolean } => {
-  try {
-    const storedUserId = typeof window !== 'undefined' ? localStorage.getItem('concord_user_id') : null;
-    if (storedUserId && cachedPurchasesState && cachedPurchasesState.userId === storedUserId) {
-      return { ids: cachedPurchasesState.ids, hasCache: true };
-    }
-  } catch { /* ignore storage access errors */ }
-  return { ids: [], hasCache: false };
-};
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value / 100);
 
@@ -91,7 +85,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const ThemeShop: React.FC = () => {
-  const initialPurchaseCache = useMemo(() => readInitialPurchaseCache(), []);
+  const initialPurchaseCache = useMemo(() => getCachedPurchasedThemeIds(), []);
   const [filter, setFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [previewing, setPreviewing] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -99,21 +93,16 @@ export const ThemeShop: React.FC = () => {
   const [purchased, setPurchased] = useState<string[]>(initialPurchaseCache.ids);
   const [isLoadingPurchases, setIsLoadingPurchases] = useState<boolean>(!initialPurchaseCache.hasCache);
   const [libraryIds, setLibraryIds] = useState<string[]>(() => getCustomThemeIds());
+  const [activePresetId, setActivePresetId] = useState<string>(() => getThemePreferences().preset);
   const [busy, setBusy] = useState<string | null>(null);
   const checkoutAbortRef = useRef<AbortController | null>(null);
+  const pixTargetRef = useRef<CheckoutTarget | null>(null);
   const loadPurchases = useCallback(async () => {
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        cachedPurchasesState = null;
-        setPurchased([]);
-        return;
-      }
-      const response = await fetch(`${SERVER_URL}/api/theme-shop/purchases`, { headers: { Authorization: `Bearer ${session.access_token}` } });
-      if (response.ok) {
-        const ids = (await response.json() as Array<{ product_id: string }>).map((item) => item.product_id);
-        cachedPurchasesState = { userId: session.user.id, ids };
-        setPurchased(ids);
+      const result = await syncPurchasedThemesToLibrary();
+      setPurchased(result.ids);
+      if (result.addedIds.length > 0) {
+        setLibraryIds(getCustomThemeIds());
       }
     } catch { /* Loja continua visível sem backend; compras aparecem ao reconectar. */ }
     finally {
@@ -144,6 +133,23 @@ export const ThemeShop: React.FC = () => {
         const order = await response.json() as { status?: string };
         if (!alive) return;
         if (order.status === 'approved') {
+          const boughtProducts = pixTargetRef.current?.products ?? [];
+          if (boughtProducts.length > 0) {
+            await ensurePurchasedProductsInLibrary(boughtProducts, session.access_token);
+            if (!alive) return;
+            const boughtIds = boughtProducts.map((p) => p.id);
+            setLibraryIds(getCustomThemeIds());
+            setPurchased((prev) => Array.from(new Set([...prev, ...boughtIds])));
+            if (activePreviewId && boughtIds.includes(activePreviewId)) {
+              const confirmedId = activePreviewId;
+              abandonThemePreviewForSelection();
+              const applied = applyThemePreferences({ preset: confirmedId });
+              setActivePresetId(applied.preset);
+              saveUserSettingsToCloud({ theme: applied.mode, themePreset: applied.preset }).catch(() => {});
+              setPreviewing(null);
+              setSecondsLeft(0);
+            }
+          }
           setPixModal((current) => (current?.stage === 'qr' && current.checkout.orderId === activeOrderId
             ? { ...current, stage: 'approved' }
             : current));
@@ -171,6 +177,12 @@ export const ThemeShop: React.FC = () => {
     window.addEventListener(CUSTOM_THEMES_CHANGED_EVENT, syncLibrary);
     return () => window.removeEventListener(CUSTOM_THEMES_CHANGED_EVENT, syncLibrary);
   }, []);
+  useEffect(() => {
+    const syncActiveTheme = () => setActivePresetId(getThemePreferences().preset);
+    syncActiveTheme();
+    window.addEventListener(THEME_CHANGED_EVENT, syncActiveTheme);
+    return () => window.removeEventListener(THEME_CHANGED_EVENT, syncActiveTheme);
+  }, []);
 
   const owned = useMemo(() => new Set(purchased), [purchased]);
   const librarySet = useMemo(() => new Set(libraryIds), [libraryIds]);
@@ -190,9 +202,9 @@ export const ThemeShop: React.FC = () => {
     [remainingComboPrice]
   );
   const ownedPaidCount = paidProducts.length - remainingPaidProducts.length;
-  const missingOwnedInLibrary = useMemo(
-    () => products.filter((product) => (product.free || owned.has(product.id)) && !librarySet.has(product.id)),
-    [owned, librarySet]
+  const missingFreeInLibrary = useMemo(
+    () => freeProducts.filter((product) => !librarySet.has(product.id)),
+    [freeProducts, librarySet]
   );
   const visibleProducts = useMemo(() => products.filter((product) => filter === 'all' || product.free === (filter === 'free')), [filter]);
   const startPreview = (product: ShopProduct) => {
@@ -222,6 +234,34 @@ export const ThemeShop: React.FC = () => {
     } catch (error) {
       if (isOwned && product.preset) return product.preset;
       throw error;
+    }
+  };
+
+  const applyShopTheme = async (product: ShopProduct) => {
+    setBusy(product.id);
+    try {
+      let targetId = product.id;
+      if (!isCustomThemePreset(product.id)) {
+        const theme = await resolveThemeForProduct(product);
+        targetId = theme.id;
+        if (!isCustomThemePreset(theme.id)) {
+          importThemePreset(theme);
+          setLibraryIds((prev) => (prev.includes(theme.id) ? prev : [...prev, theme.id]));
+        }
+      }
+      if (activePreviewId) {
+        abandonThemePreviewForSelection();
+        setPreviewing(null);
+        setSecondsLeft(0);
+      }
+      const applied = applyThemePreferences({ preset: targetId });
+      setActivePresetId(applied.preset);
+      saveUserSettingsToCloud({ theme: applied.mode, themePreset: applied.preset }).catch(() => {});
+      toast.success(`Tema “${product.name}” ativado!`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível aplicar o tema.');
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -285,6 +325,7 @@ export const ThemeShop: React.FC = () => {
   const closePixModal = () => {
     checkoutAbortRef.current?.abort();
     checkoutAbortRef.current = null;
+    pixTargetRef.current = null;
     setPixModal(null);
     setBusy(null);
   };
@@ -295,6 +336,7 @@ export const ThemeShop: React.FC = () => {
     const controller = new AbortController();
     checkoutAbortRef.current = controller;
 
+    pixTargetRef.current = target;
     setBusy(busyKey);
     setPixModal({ stage: 'generating', target });
     try {
@@ -466,15 +508,15 @@ export const ThemeShop: React.FC = () => {
                 <span>{busy === 'combo-all' ? 'Gerando Pix…' : 'Comprar todos com Pix'}</span>
               </button>
             </>
-          ) : missingOwnedInLibrary.length > 0 ? (
+          ) : missingFreeInLibrary.length > 0 ? (
             <button
               type="button"
               className={styles.comboButton}
               disabled={busy === 'combo-library'}
-              onClick={() => void addMultipleToLibrary(missingOwnedInLibrary)}
+              onClick={() => void addMultipleToLibrary(missingFreeInLibrary)}
             >
               <i className="fa-solid fa-download" />
-              <span>{busy === 'combo-library' ? 'Adicionando…' : `Adicionar todos (${missingOwnedInLibrary.length})`}</span>
+              <span>{busy === 'combo-library' ? 'Adicionando…' : `Adicionar temas grátis (${missingFreeInLibrary.length})`}</span>
             </button>
           ) : (
             <span className={styles.comboCompleteBadge}>
@@ -485,7 +527,7 @@ export const ThemeShop: React.FC = () => {
         </div>
       </section>
     )}
-    <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no máximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grátis podem ser adicionados à biblioteca; temas pagos são liberados após a confirmação do Pix.</span></div>
+    <div className={styles.notice}><i className="fa-solid fa-circle-info" /><span>O teste dura no máximo 5 minutos. No fim, o tema anterior volta automaticamente. Temas grátis podem ser adicionados à biblioteca; temas pagos vão automaticamente para a sua biblioteca após a confirmação do Pix.</span></div>
     <div className={styles.filters} role="group" aria-label="Filtrar temas">
       <span>Mostrar:</span>
       {([['all', 'Todos'], ['free', 'Grátis'], ['paid', 'Pagos']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} className={filter === value ? styles.filterActive : ''} onClick={() => setFilter(value)}>{label}</button>)}
@@ -493,6 +535,8 @@ export const ThemeShop: React.FC = () => {
     <div className={styles.grid}>{visibleProducts.map((product) => {
       const inLibrary = librarySet.has(product.id);
       const owns = owned.has(product.id);
+      const canUseDirectly = inLibrary || (!product.free && owns);
+      const isActiveTheme = activePresetId === product.id && previewing !== product.id;
       return <article key={product.id} className={styles.product}>
         <div
           className={`${styles.art} ${product.id === 'minecraft' ? styles.mcArt : ''}`}
@@ -534,8 +578,16 @@ export const ThemeShop: React.FC = () => {
           <span className={styles.badge}>{product.free ? 'GRÁTIS' : money(product.price)}</span>
         </div>
         <div className={styles.productBody}><h2>{product.name}</h2><p>{product.description}</p><div className={styles.swatches}>{[product.colors.accent, product.colors.accentAlt, product.colors.highlight].map((color) => <span key={color} style={{ background: color }} />)}</div><div className={styles.actions}>
-          <button className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
-          {inLibrary ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : isLoadingPurchases ? <button className={styles.primaryButton} disabled aria-busy="true"><i className="fa-solid fa-spinner fa-spin" /> Verificando…</button> : owns ? <button className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Baixando…' : 'Adicionar à biblioteca'}</button> : <button className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
+          {canUseDirectly ? (
+            isActiveTheme ? (
+              <button type="button" className={styles.inUseButton} disabled><i className="fa-solid fa-check-double" /> Em uso</button>
+            ) : (
+              <button type="button" className={styles.useButton} disabled={busy === product.id} onClick={() => void applyShopTheme(product)}><i className="fa-solid fa-wand-magic-sparkles" /> {busy === product.id ? 'Aplicando…' : 'Usar tema'}</button>
+            )
+          ) : (
+            <button type="button" className={styles.previewButton} onClick={() => startPreview(product)}><i className="fa-regular fa-eye" /> Testar 5 min</button>
+          )}
+          {inLibrary || (!product.free && owns) ? <span className={styles.added}><i className="fa-solid fa-check" /> Na biblioteca</span> : product.free ? <button type="button" className={styles.primaryButton} disabled={busy === product.id} onClick={() => void addToLibrary(product)}>{busy === product.id ? 'Adicionando…' : 'Adicionar à biblioteca'}</button> : isLoadingPurchases ? <button type="button" className={styles.primaryButton} disabled aria-busy="true"><i className="fa-solid fa-spinner fa-spin" /> Verificando…</button> : <button type="button" className={styles.primaryButton} disabled={busy === product.id} aria-busy={busy === product.id} onClick={() => void buyProduct(product)}><i className="fa-brands fa-pix" /> Comprar com Pix</button>}
         </div></div>
       </article>;
     })}</div>
@@ -599,23 +651,34 @@ export const ThemeShop: React.FC = () => {
                 <svg viewBox="0 0 52 52"><path d="m14 27 8 8 17-18" /></svg>
               </span>
               <h2 id="pix-title">Pagamento aprovado</h2>
-              <p className={styles.pixHint}>“{pixModal.target.label}” já está liberado para sua biblioteca.</p>
-              <button
-                type="button"
-                className={styles.primaryButton}
-                disabled={busy === 'combo-library'}
-                onClick={async () => {
-                  const targets = pixModal.target.products;
-                  await addMultipleToLibrary(targets, true);
-                  closePixModal();
-                }}
-              >
-                {busy === 'combo-library'
-                  ? 'Adicionando…'
-                  : pixModal.target.products.length > 1
-                    ? 'Adicionar todos à biblioteca'
-                    : 'Adicionar à biblioteca agora'}
-              </button>
+              <p className={styles.pixHint}>
+                {pixModal.target.products.length > 1
+                  ? `Os ${pixModal.target.products.length} temas de “${pixModal.target.label}” já foram adicionados automaticamente à sua biblioteca.`
+                  : `“${pixModal.target.label}” já foi adicionado automaticamente à sua biblioteca.`}
+              </p>
+              {pixModal.target.products.length === 1 ? (
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  disabled={busy === pixModal.target.products[0].id}
+                  onClick={async () => {
+                    const boughtProduct = pixModal.target.products[0];
+                    await applyShopTheme(boughtProduct);
+                    closePixModal();
+                  }}
+                >
+                  <i className="fa-solid fa-wand-magic-sparkles" />{' '}
+                  {busy === pixModal.target.products[0].id ? 'Aplicando…' : 'Usar tema agora'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  onClick={closePixModal}
+                >
+                  <i className="fa-solid fa-check" /> Concluir
+                </button>
+              )}
             </div>
           )}
         </section>

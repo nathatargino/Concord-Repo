@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
 import { useAppStore, isActiveMusicRoomState } from '../stores/useAppStore';
 import { useAudioStore } from '../stores/useAudioStore';
 import {
@@ -10,7 +11,7 @@ import {
   type YouTubePlaylistResult,
   type YouTubePlaylistSearchResult,
 } from '../services/youtubeSearch';
-import { formatRoomTimeRemaining } from '../lib/supabase';
+import { formatRoomTimeRemaining, getOrCreatePersistentId } from '../lib/supabase';
 import styles from './MusicRoomView.module.css';
 
 interface MusicRoomViewProps {
@@ -24,6 +25,8 @@ interface MusicRoomViewProps {
     clientRequestedBy?: string;
   }) => void;
   onMusicAction: (action: 'skip' | 'pause' | 'play' | 'clear') => void;
+  onMusicSkipVote?: (vote: 'yes' | 'no', roomId?: string, token?: number) => void;
+  onSendFloatingMessage?: (text: string, clientId?: string) => void;
   onMusicSeek: (time: number) => void;
   onRemoveFromQueue: (token: number) => void;
   onReorderQueue: (oldIndex: number, newIndex: number) => void;
@@ -33,6 +36,18 @@ interface MusicRoomViewProps {
   getYtAvailableQualities: () => string[];
   getYtQuality: () => string;
   onUnlockAudio: () => void;
+}
+
+const QUICK_EMOJIS = ['🔥', '❤️', '🎵', '😂', '👏', '🤩'];
+
+function getFloatingLaneStyle(id: string): React.CSSProperties {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0;
+  }
+  const lanes = [6, 20, 36, 52, 12, 28, 44, 58];
+  const leftPct = lanes[Math.abs(hash) % lanes.length];
+  return { left: `${leftPct}%` };
 }
 
 function extractVideoId(input: string): string | null {
@@ -83,6 +98,8 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   onRequestMusic,
   onRequestPlaylist,
   onMusicAction,
+  onMusicSkipVote,
+  onSendFloatingMessage,
   onMusicSeek,
   onRemoveFromQueue,
   onReorderQueue,
@@ -97,6 +114,7 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
     room,
     users,
     myName,
+    myAvatarUrl,
     musicQueue,
     currentVideoId,
     currentTrackTitle,
@@ -107,6 +125,10 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
     isBuffering,
     musicStartTime,
     ytAvailableQualities,
+    musicSkipVote,
+    musicFloatingMessages,
+    addMusicFloatingMessage,
+    removeMusicFloatingMessage,
   } = useAppStore();
 
   const { ytVol, setYtVol } = useAudioStore();
@@ -149,6 +171,72 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
 
   // Resolved track title fallback (keyed by videoId to avoid synchronous state reset)
   const [fetchedTitleEntry, setFetchedTitleEntry] = useState<{ videoId: string; title: string } | null>(null);
+
+  // Floating chat / emoji composer state
+  const [floatingInput, setFloatingInput] = useState('');
+  const [showFloatingEmojiPicker, setShowFloatingEmojiPicker] = useState(false);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+
+  // Vote-skip live countdown (updates every 500ms while a vote is active)
+  const [voteClockMs, setVoteClockMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    if (!musicSkipVote) return;
+    setVoteClockMs(Date.now());
+    const id = setInterval(() => setVoteClockMs(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [musicSkipVote]);
+
+  // Close floating emoji picker on outside click
+  useEffect(() => {
+    if (!showFloatingEmojiPicker) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(e.target as Node)) {
+        setShowFloatingEmojiPicker(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showFloatingEmojiPicker]);
+
+  const handleDispatchFloatingMessage = useCallback(
+    (rawText: string) => {
+      const text = rawText.trim().slice(0, 100);
+      if (!text || !onSendFloatingMessage) return;
+      onUnlockAudio();
+
+      const now = Date.now();
+      const clientId = `opt-fl-${now}-${Math.random().toString(36).slice(2, 7)}`;
+      const stripped = text.replace(/\s+/g, '');
+      const hasAlphaNum = /[a-zA-Z0-9\u00C0-\u024F]/.test(stripped);
+      const isEmojiOnly = !hasAlphaNum && Array.from(stripped).length <= 8;
+
+      // Feedback otimista instantâneo na tela
+      addMusicFloatingMessage({
+        id: clientId,
+        roomId: room?.id || '',
+        senderId: (window as any).__concord_socket?.id || 'me',
+        senderName: myName || 'Você',
+        senderAvatarUrl: myAvatarUrl || null,
+        text,
+        isEmojiOnly,
+        createdAt: now,
+      });
+      setTimeout(() => {
+        removeMusicFloatingMessage(clientId);
+      }, 9000);
+
+      onSendFloatingMessage(text, clientId);
+    },
+    [onSendFloatingMessage, onUnlockAudio, addMusicFloatingMessage, removeMusicFloatingMessage, room?.id, myName, myAvatarUrl]
+  );
+
+  const handleFloatingFormSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!floatingInput.trim()) return;
+    handleDispatchFloatingMessage(floatingInput);
+    setFloatingInput('');
+    setShowFloatingEmojiPicker(false);
+  };
 
   // Live 14h countdown timestamp
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -487,6 +575,38 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
   const displayTime = isDraggingSeek ? seekValue : effectiveCurrentTime;
   const progressPct = effectiveDuration > 0 ? Math.min(100, Math.max(0, (displayTime / effectiveDuration) * 100)) : 0;
 
+  // Identidade para estado do voto e permissão de dono da Sala de Música
+  const mySocketId = typeof window !== 'undefined' ? (window as any).__concord_socket?.id || '' : '';
+  const myPersistentId = getOrCreatePersistentId();
+  const myUserId = typeof window !== 'undefined' ? localStorage.getItem('concord_user_id') || '' : '';
+  const amRoomOwner = Boolean(
+    room &&
+      ((room.adminIds || []).includes(mySocketId) ||
+        (room.ownerId &&
+          (room.ownerId === mySocketId || room.ownerId === myPersistentId || (myUserId && room.ownerId === myUserId))))
+  );
+  const activeSkipVote =
+    musicSkipVote && (!room?.id || musicSkipVote.roomId === room.id) ? musicSkipVote : null;
+  const mySkipVoteChoice: 'yes' | 'no' | null = activeSkipVote
+    ? activeSkipVote.yesVoterIds.some(
+        (id) => id && (id === mySocketId || id === myPersistentId || (myUserId && id === myUserId))
+      )
+      ? 'yes'
+      : activeSkipVote.noVoterIds.some(
+            (id) => id && (id === mySocketId || id === myPersistentId || (myUserId && id === myUserId))
+          )
+        ? 'no'
+        : null
+    : null;
+  const skipVoteSecondsLeft = activeSkipVote
+    ? Math.max(0, Math.ceil((activeSkipVote.expiresAt - voteClockMs) / 1000))
+    : 0;
+  const skipVoteBarPct = activeSkipVote
+    ? Math.min(100, Math.round((activeSkipVote.yesCount / Math.max(1, activeSkipVote.requiredVotes)) * 100))
+    : 0;
+  const isLightTheme =
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light';
+
   return (
     <div className={styles.container} onPointerDown={onUnlockAudio}>
       {/* ── TOP BAR ── */}
@@ -650,6 +770,92 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
               </div>
             )}
 
+            {/* Vote-Skip Interactive Card */}
+            {activeSkipVote && (
+              <div className={styles.skipVoteCard} role="region" aria-label="Votação para pular música">
+                <div className={styles.skipVoteHeader}>
+                  <div className={styles.skipVoteTitleRow}>
+                    <span className={styles.skipVoteBadge}>
+                      <i className="fa-solid fa-forward-step" />
+                      <span>Votação para Pular</span>
+                    </span>
+                    <span className={styles.skipVoteTimer}>
+                      <i className="fa-regular fa-clock" />
+                      <span>{skipVoteSecondsLeft}s</span>
+                    </span>
+                  </div>
+                  <p className={styles.skipVoteDesc}>
+                    <strong>{activeSkipVote.initiatedBy}</strong> pediu para pular{' '}
+                    <span className={styles.skipVoteTrack}>"{activeSkipVote.trackTitle}"</span>
+                  </p>
+                </div>
+
+                <div className={styles.skipVoteProgressWrap}>
+                  <div className={styles.skipVoteProgressBar}>
+                    <div
+                      className={styles.skipVoteProgressFill}
+                      style={{ width: `${skipVoteBarPct}%` }}
+                    />
+                  </div>
+                  <div className={styles.skipVoteMeta}>
+                    <span>
+                      Sim: <strong>{activeSkipVote.yesCount}</strong>/{activeSkipVote.requiredVotes} ({activeSkipVote.percent}%)
+                      {activeSkipVote.noCount > 0 ? ` • Não: ${activeSkipVote.noCount}` : ''}
+                    </span>
+                    <span>{amRoomOwner ? '👑 Seu "Sim" pula na hora' : 'Meta: ≥30% ou dono'}</span>
+                  </div>
+                </div>
+
+                <div className={styles.skipVoteActions}>
+                  <button
+                    type="button"
+                    className={`${styles.skipVoteBtn} ${styles.skipVoteYesBtn} ${mySkipVoteChoice === 'yes' ? styles.skipVoteBtnSelected : ''}`}
+                    onClick={() => onMusicSkipVote?.('yes', activeSkipVote.roomId, activeSkipVote.token)}
+                  >
+                    <i className="fa-solid fa-check" />
+                    <span>{mySkipVoteChoice === 'yes' ? 'Votou Sim' : amRoomOwner ? 'Sim (Pular agora)' : 'Sim, pular'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.skipVoteBtn} ${styles.skipVoteNoBtn} ${mySkipVoteChoice === 'no' ? styles.skipVoteBtnSelected : ''}`}
+                    onClick={() => onMusicSkipVote?.('no', activeSkipVote.roomId, activeSkipVote.token)}
+                  >
+                    <i className="fa-solid fa-xmark" />
+                    <span>{mySkipVoteChoice === 'no' ? 'Votou Não' : 'Não'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Floating Short Chat Messages & Emojis Overlay */}
+            <div className={styles.floatingMessagesLayer} aria-live="polite">
+              {musicFloatingMessages
+                .filter((m) => !room?.id || !m.roomId || m.roomId === room.id)
+                .map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`${styles.floatingBubble} ${msg.isEmojiOnly ? styles.floatingBubbleEmoji : ''}`}
+                    style={getFloatingLaneStyle(msg.id)}
+                  >
+                    <div className={styles.floatingAvatar}>
+                      {msg.senderAvatarUrl ? (
+                        <img src={msg.senderAvatarUrl} alt={msg.senderName} className={styles.floatingAvatarImg} />
+                      ) : (
+                        <span className={styles.floatingAvatarFallback}>
+                          {(msg.senderName || '?').charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+                    <div className={styles.floatingContent}>
+                      <span className={styles.floatingAuthor}>{msg.senderName}</span>
+                      <span className={msg.isEmojiOnly ? styles.floatingEmojiText : styles.floatingText}>
+                        {msg.text}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+            </div>
+
             {/* Empty State when no track is playing */}
             {!currentVideoId && (
               <div className={styles.emptyStage}>
@@ -680,6 +886,73 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* FLOATING MESSAGES & QUICK EMOJIS COMPOSER BAR */}
+          <div className={styles.floatingComposerBar}>
+            <div className={styles.quickEmojiRow}>
+              {QUICK_EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  className={styles.quickEmojiBtn}
+                  onClick={() => handleDispatchFloatingMessage(emoji)}
+                  title={`Enviar reação ${emoji} flutuante`}
+                >
+                  {emoji}
+                </button>
+              ))}
+              <div className={styles.emojiPickerWrap} ref={emojiPickerRef}>
+                <button
+                  type="button"
+                  className={`${styles.quickEmojiBtn} ${styles.emojiPickerToggleBtn} ${showFloatingEmojiPicker ? styles.emojiPickerToggleActive : ''}`}
+                  onClick={() => setShowFloatingEmojiPicker((v) => !v)}
+                  title="Mais emojis"
+                  aria-label="Abrir seletor de emojis"
+                >
+                  <i className="fa-regular fa-face-smile" />
+                </button>
+                {showFloatingEmojiPicker && (
+                  <div className={styles.floatingEmojiPopover}>
+                    <EmojiPicker
+                      theme={isLightTheme ? EmojiTheme.LIGHT : EmojiTheme.DARK}
+                      width={310}
+                      height={360}
+                      searchPlaceHolder="Buscar emoji..."
+                      previewConfig={{ showPreview: false }}
+                      onEmojiClick={(emojiData) => {
+                        if (floatingInput.trim()) {
+                          setFloatingInput((prev) => `${prev}${emojiData.emoji}`.slice(0, 100));
+                        } else {
+                          handleDispatchFloatingMessage(emojiData.emoji);
+                          setShowFloatingEmojiPicker(false);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <form className={styles.floatingForm} onSubmit={handleFloatingFormSubmit}>
+              <input
+                type="text"
+                value={floatingInput}
+                onChange={(e) => setFloatingInput(e.target.value.slice(0, 100))}
+                maxLength={100}
+                placeholder="Mensagem curta flutuante..."
+                className={styles.floatingInput}
+                aria-label="Mensagem flutuante"
+              />
+              <button
+                type="submit"
+                className={styles.floatingSendBtn}
+                disabled={!floatingInput.trim()}
+                title="Enviar mensagem flutuante"
+              >
+                <i className="fa-solid fa-paper-plane" />
+              </button>
+            </form>
           </div>
 
           {/* BOTTOM PLAYER DOCK */}
@@ -784,13 +1057,17 @@ export const MusicRoomView: React.FC<MusicRoomViewProps> = ({
 
                 <button
                   type="button"
-                  className={styles.transportBtn}
+                  className={`${styles.transportBtn} ${activeSkipVote ? styles.transportBtnVoting : ''}`}
                   onClick={() => onMusicAction('skip')}
                   disabled={!currentVideoId}
                   title={
-                    musicQueue[0]?.title
-                      ? `Pular para: ${musicQueue[0].title}`
-                      : 'Pular faixa atual'
+                    amRoomOwner
+                      ? musicQueue[0]?.title
+                        ? `Pular agora para: ${musicQueue[0].title}`
+                        : 'Pular faixa atual (Dono da sala)'
+                      : activeSkipVote
+                        ? `Votar para pular (${activeSkipVote.yesCount}/${activeSkipVote.requiredVotes})`
+                        : 'Iniciar votação para pular música (30% ou dono)'
                   }
                 >
                   <i className="fa-solid fa-forward-step" />

@@ -337,6 +337,24 @@
   justify-content: center;
 }
 
+.emptyTtlNotice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--surface-card, var(--bg-elevated));
+  border: 1px solid var(--border-subtle);
+}
+
+.emptyTtlNotice i {
+  color: var(--accent-bright);
+  font-size: 12px;
+}
+
 .systemWrapper {
   display: flex;
   justify-content: center;

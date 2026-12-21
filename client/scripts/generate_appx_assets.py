@@ -44,15 +44,27 @@ def generate_assets():
     canvas_wide.save(os.path.join(appx_dir, 'Wide310x150Logo.png'), 'PNG')
     print("Generated Wide310x150Logo.png (310x150)")
 
-    # SplashScreen.png (620x300) with background color matching app #1e1f22
+    # SplashScreen.png (620x300) with transparent background
     splash_size = (620, 300)
     resized_splash = img.copy()
-    resized_splash.thumbnail((200, 200), Image.Resampling.LANCZOS)
-    canvas_splash = Image.new('RGBA', splash_size, (30, 31, 34, 255))
+    resized_splash.thumbnail((220, 220), Image.Resampling.LANCZOS)
+    canvas_splash = Image.new('RGBA', splash_size, (0, 0, 0, 0))
     offset_splash = ((splash_size[0] - resized_splash.width) // 2, (splash_size[1] - resized_splash.height) // 2)
     canvas_splash.paste(resized_splash, offset_splash, resized_splash)
     canvas_splash.save(os.path.join(appx_dir, 'SplashScreen.png'), 'PNG')
-    print("Generated SplashScreen.png (620x300)")
+    print("Generated SplashScreen.png (620x300, transparent)")
+
+    # Unplated taskbar icons (transparent background in Windows 10/11 taskbar & Start menu)
+    for ts in (16, 24, 32, 48, 64, 256):
+        for variant in ('unplated', 'lightunplated'):
+            name = f'Square44x44Logo.targetsize-{ts}_altform-{variant}.png'
+            resized_ts = img.copy()
+            resized_ts.thumbnail((ts, ts), Image.Resampling.LANCZOS)
+            canvas_ts = Image.new('RGBA', (ts, ts), (0, 0, 0, 0))
+            offset_ts = ((ts - resized_ts.width) // 2, (ts - resized_ts.height) // 2)
+            canvas_ts.paste(resized_ts, offset_ts, resized_ts)
+            canvas_ts.save(os.path.join(appx_dir, name), 'PNG')
+            print(f"Generated {name} ({ts}x{ts})")
 
     print("\nAll AppX assets generated successfully in:", appx_dir)
 

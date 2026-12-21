@@ -45,8 +45,8 @@
 .logoImg {
   width: 72px;
   height: 72px;
-  border-radius: 16px;
-  object-fit: cover;
+  object-fit: contain;
+  background: transparent;
   position: relative;
   z-index: 1;
 }
